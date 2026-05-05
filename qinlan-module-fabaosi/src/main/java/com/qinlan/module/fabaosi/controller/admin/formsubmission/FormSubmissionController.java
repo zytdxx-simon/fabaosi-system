@@ -1,0 +1,73 @@
+package com.qinlan.module.fabaosi.controller.admin.formsubmission;
+
+import cn.iocoder.yudao.framework.apilog.core.annotation.ApiAccessLog;
+import cn.iocoder.yudao.framework.common.pojo.CommonResult;
+import cn.iocoder.yudao.framework.common.pojo.PageResult;
+import com.qinlan.module.fabaosi.controller.admin.formsubmission.vo.FormSubmissionPageReqVO;
+import com.qinlan.module.fabaosi.controller.admin.formsubmission.vo.FormSubmissionRespVO;
+import com.qinlan.module.fabaosi.controller.admin.formsubmission.vo.FormSubmissionSubmitReqVO;
+import com.qinlan.module.fabaosi.service.formsubmission.FormSubmissionService;
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.Parameter;
+import io.swagger.v3.oas.annotations.tags.Tag;
+import org.springframework.security.access.prepost.PreAuthorize;
+import org.springframework.validation.annotation.Validated;
+import org.springframework.web.bind.annotation.*;
+
+import javax.annotation.Resource;
+import javax.servlet.http.HttpServletResponse;
+import javax.validation.Valid;
+import java.io.IOException;
+
+import static cn.iocoder.yudao.framework.apilog.core.enums.OperateTypeEnum.EXPORT;
+import static cn.iocoder.yudao.framework.common.pojo.CommonResult.success;
+
+@Tag(name = "管理后台 - 法报寺表单提交")
+@RestController
+@RequestMapping("/fabaosi/form-submission")
+@Validated
+public class FormSubmissionController {
+
+    @Resource
+    private FormSubmissionService submissionService;
+
+    @PostMapping("/submit")
+    @Operation(summary = "提交表单（前台填写也可调用）")
+    public CommonResult<Long> submit(@Valid @RequestBody FormSubmissionSubmitReqVO reqVO) {
+        return success(submissionService.submit(reqVO));
+    }
+
+    @GetMapping("/get")
+    @Operation(summary = "获取提交详情")
+    @Parameter(name = "id", description = "编号", required = true, example = "1024")
+    @PreAuthorize("@ss.hasPermission('fabaosi:form:submission:query')")
+    public CommonResult<FormSubmissionRespVO> get(@RequestParam("id") Long id) {
+        return success(submissionService.getSubmissionDetail(id));
+    }
+
+    @DeleteMapping("/delete")
+    @Operation(summary = "删除提交")
+    @Parameter(name = "id", description = "编号", required = true)
+    @PreAuthorize("@ss.hasPermission('fabaosi:form:submission:query')")
+    public CommonResult<Boolean> delete(@RequestParam("id") Long id) {
+        submissionService.deleteSubmission(id);
+        return success(true);
+    }
+
+    @PostMapping("/page")
+    @Operation(summary = "提交分页（POST 形式以承载字段过滤数组）")
+    @PreAuthorize("@ss.hasPermission('fabaosi:form:submission:query')")
+    public CommonResult<PageResult<FormSubmissionRespVO>> page(@Valid @RequestBody FormSubmissionPageReqVO reqVO) {
+        return success(submissionService.getSubmissionPage(reqVO));
+    }
+
+    @PostMapping("/export-excel")
+    @Operation(summary = "导出表单提交记录 Excel（动态列）")
+    @PreAuthorize("@ss.hasPermission('fabaosi:form:submission:export')")
+    @ApiAccessLog(operateType = EXPORT)
+    public void exportExcel(@Valid @RequestBody FormSubmissionPageReqVO reqVO,
+                            HttpServletResponse response) throws IOException {
+        submissionService.exportSubmissionExcel(reqVO, response);
+    }
+
+}

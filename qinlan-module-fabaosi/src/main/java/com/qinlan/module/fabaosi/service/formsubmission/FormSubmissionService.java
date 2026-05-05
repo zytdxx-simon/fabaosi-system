@@ -1,0 +1,32 @@
+package com.qinlan.module.fabaosi.service.formsubmission;
+
+import cn.iocoder.yudao.framework.common.pojo.PageResult;
+import com.qinlan.module.fabaosi.controller.admin.formsubmission.vo.FormSubmissionPageReqVO;
+import com.qinlan.module.fabaosi.controller.admin.formsubmission.vo.FormSubmissionRespVO;
+import com.qinlan.module.fabaosi.controller.admin.formsubmission.vo.FormSubmissionSubmitReqVO;
+import com.qinlan.module.fabaosi.dal.dataobject.formsubmission.FormSubmissionDO;
+
+import javax.servlet.http.HttpServletResponse;
+import javax.validation.Valid;
+import java.io.IOException;
+
+public interface FormSubmissionService {
+
+    /** 提交表单（写主表 + EAV 明细）. */
+    Long submit(@Valid FormSubmissionSubmitReqVO reqVO);
+
+    /** 获取提交（含字段值）. */
+    FormSubmissionRespVO getSubmissionDetail(Long id);
+
+    /** 删除提交（连同明细）. */
+    void deleteSubmission(Long id);
+
+    /** 分页查询，支持按字段值搜索. */
+    PageResult<FormSubmissionRespVO> getSubmissionPage(FormSubmissionPageReqVO reqVO);
+
+    /** 导出（动态列）. */
+    void exportSubmissionExcel(FormSubmissionPageReqVO reqVO, HttpServletResponse response) throws IOException;
+
+    FormSubmissionDO getSubmission(Long id);
+
+}

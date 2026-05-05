@@ -794,6 +794,40 @@ const remainingRouter: AppRouteRecordRaw[] = [
         }
       }
     ]
+  },
+  {
+    path: '/fabaosi',
+    component: Layout,
+    name: 'FabaosiHidden',
+    meta: { hidden: true },
+    children: [
+      {
+        path: 'form/design/:id?',
+        component: () => import('@/views/fabaosi/form/FormDesigner.vue'),
+        name: 'FabaosiFormDesigner',
+        meta: {
+          title: '表单设计',
+          noCache: true,
+          hidden: true,
+          canTo: true,
+          icon: 'ep:edit',
+          activeMenu: '/fabaosi/form'
+        }
+      },
+      {
+        path: 'form/fill/:id',
+        component: () => import('@/views/fabaosi/form/Fill.vue'),
+        name: 'FabaosiFormFill',
+        meta: {
+          title: '填写表单',
+          noCache: true,
+          hidden: true,
+          canTo: true,
+          icon: 'ep:edit',
+          activeMenu: '/fabaosi/form'
+        }
+      }
+    ]
   }
 ]
 

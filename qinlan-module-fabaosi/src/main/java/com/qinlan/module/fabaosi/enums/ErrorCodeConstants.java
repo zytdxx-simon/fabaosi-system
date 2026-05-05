@@ -1,0 +1,29 @@
+package com.qinlan.module.fabaosi.enums;
+
+import cn.iocoder.yudao.framework.common.exception.ErrorCode;
+
+/**
+ * Fabaosi error codes.
+ */
+public interface ErrorCodeConstants {
+
+    // ========== Activity 1-200-001-000 ==========
+    ErrorCode ACTIVITY_NOT_EXISTS = new ErrorCode(1_200_001_000, "活动不存在");
+
+    // ========== Form Field Definition 1-200-002-000 ==========
+    ErrorCode FORM_FIELD_DEF_NOT_EXISTS = new ErrorCode(1_200_002_000, "基础字段不存在");
+    ErrorCode FORM_FIELD_DEF_CODE_DUPLICATE = new ErrorCode(1_200_002_001, "字段编码已存在");
+    ErrorCode FORM_FIELD_DEF_OPTION_REQUIRED = new ErrorCode(1_200_002_002, "枚举字段必须配置选项来源");
+    ErrorCode FORM_FIELD_DEF_IN_USE = new ErrorCode(1_200_002_003, "字段被表单引用，无法删除");
+
+    // ========== Form 1-200-003-000 ==========
+    ErrorCode FORM_NOT_EXISTS = new ErrorCode(1_200_003_000, "表单不存在");
+    ErrorCode FORM_DISABLED = new ErrorCode(1_200_003_001, "表单已停用");
+    ErrorCode FORM_FIELD_EMPTY = new ErrorCode(1_200_003_002, "表单字段不能为空");
+
+    // ========== Form Submission 1-200-004-000 ==========
+    ErrorCode FORM_SUBMISSION_NOT_EXISTS = new ErrorCode(1_200_004_000, "表单提交记录不存在");
+    ErrorCode FORM_SUBMISSION_FIELD_REQUIRED = new ErrorCode(1_200_004_001, "字段[{}]不能为空");
+    ErrorCode FORM_SUBMISSION_FIELD_INVALID = new ErrorCode(1_200_004_002, "字段[{}]的值不合法：{}");
+
+}
