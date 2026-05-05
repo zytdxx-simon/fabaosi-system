@@ -3,7 +3,6 @@ package cn.iocoder.yudao.module.system.controller.admin.user.vo.profile;
 import io.swagger.v3.oas.annotations.media.Schema;
 import lombok.Data;
 import org.hibernate.validator.constraints.Length;
-import org.hibernate.validator.constraints.URL;
 
 import javax.validation.constraints.Email;
 import javax.validation.constraints.Size;
@@ -30,7 +29,7 @@ public class UserProfileUpdateReqVO {
     private Integer sex;
 
     @Schema(description = "角色头像", example = "https://www.iocoder.cn/1.png")
-    @URL(message = "头像地址格式不正确")
+    @Size(max = 2000, message = "头像地址长度不能超过 2000 个字符")
     private String avatar;
 
 }

@@ -27,6 +27,10 @@ public class FileUploadReqVO {
     }
 
     public static boolean isDirectoryValid(String directory) {
+        // 如果 directory 为空，直接返回 true
+        if (StrUtil.isEmpty(directory)) {
+            return true;
+        }
         // 1. 不能包含 .. 防止目录穿越
         // 2. 不能以 / 或 \ 开头，防止上传到根目录
         return !StrUtil.contains(directory, "..")

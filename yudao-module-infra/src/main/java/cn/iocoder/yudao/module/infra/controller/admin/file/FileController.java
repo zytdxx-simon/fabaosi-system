@@ -47,11 +47,15 @@ public class FileController {
     @Operation(summary = "上传文件", description = "模式一：后端上传文件")
     @Parameter(name = "file", description = "文件附件", required = true,
             schema = @Schema(type = "string", format = "binary"))
-    public CommonResult<String> uploadFile(@Valid FileUploadReqVO uploadReqVO) throws Exception {
-        MultipartFile file = uploadReqVO.getFile();
+    public CommonResult<String> uploadFile(@RequestParam("file") MultipartFile file,
+                                           @RequestParam(value = "directory", required = false) String directory) throws Exception {
+        // 校验 directory 格式
+        if (!FileUploadReqVO.isDirectoryValid(directory)) {
+            throw new IllegalArgumentException("文件目录不正确");
+        }
         byte[] content = IoUtil.readBytes(file.getInputStream());
         return success(fileService.createFile(content, file.getOriginalFilename(),
-                uploadReqVO.getDirectory(), file.getContentType()));
+                directory, file.getContentType()));
     }
 
     @GetMapping("/presigned-url")

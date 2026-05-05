@@ -52,3 +52,18 @@ application-my.yaml
 
 /yudao-ui-app/unpackage/
 **/.DS_Store
+
+######################################################################
+# Local / generated workspace files
+
+.claude/
+.gitee/
+upload/
+
+yudao-ui-admin-vue3/node_modules/
+yudao-ui-admin-vue3/dist/
+yudao-ui-admin-vue3/dist-ssr/
+yudao-ui-admin-vue3/dist*/
+yudao-ui-admin-vue3/pnpm-debug*
+yudao-ui-admin-vue3/auto-*.d.ts
+yudao-ui-admin-vue3/.history/
