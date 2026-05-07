@@ -1,6 +1,6 @@
 <template>
   <div class="canvas">
-    <div class="title">画布（拖拽排序，点击选中）</div>
+    <div class="title">选中的字段（拖拽排序，点击修改属性）</div>
     <div v-if="items.length === 0" class="empty">从左侧字段池点击"+ 添加"加入字段</div>
     <draggable v-else
                :list="localItems"

@@ -13,7 +13,7 @@ import static cn.iocoder.yudao.framework.common.util.date.DateUtils.FORMAT_YEAR_
 @Data
 public class FormPageReqVO extends PageParam {
 
-    @Schema(description = "表单名称", example = "亲子活动报名")
+    @Schema(description = "表单名称", example = "法会活动报名")
     private String name;
 
     @Schema(description = "表单类型", example = "REGISTRATION")

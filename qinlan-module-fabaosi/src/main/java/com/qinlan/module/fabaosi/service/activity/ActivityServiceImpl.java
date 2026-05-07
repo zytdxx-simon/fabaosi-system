@@ -75,4 +75,20 @@ public class ActivityServiceImpl implements ActivityService {
         return activityMapper.selectPage(pageReqVO);
     }
 
+    @Override
+    public PageResult<ActivityDO> getPublicActivityPage(ActivityPageReqVO pageReqVO) {
+        // 公开接口：只查询未删除的活动
+        return activityMapper.selectPage(pageReqVO);
+    }
+
+    @Override
+    public ActivityDO getPublicActivity(Long id) {
+        // 公开接口：查询活动详情
+        ActivityDO activity = activityMapper.selectById(id);
+        if (activity == null) {
+            throw exception(ACTIVITY_NOT_EXISTS);
+        }
+        return activity;
+    }
+
 }

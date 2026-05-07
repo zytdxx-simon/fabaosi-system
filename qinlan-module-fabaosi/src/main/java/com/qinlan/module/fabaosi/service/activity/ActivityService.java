@@ -25,4 +25,16 @@ public interface ActivityService {
 
     PageResult<ActivityDO> getActivityPage(ActivityPageReqVO pageReqVO);
 
+    /**
+     * 获取公开活动分页（无需登录，只返回未删除的活动）
+     * 用于移动端访问
+     */
+    PageResult<ActivityDO> getPublicActivityPage(ActivityPageReqVO pageReqVO);
+
+    /**
+     * 获取公开活动详情（无需登录）
+     * 用于移动端访问
+     */
+    ActivityDO getPublicActivity(Long id);
+
 }

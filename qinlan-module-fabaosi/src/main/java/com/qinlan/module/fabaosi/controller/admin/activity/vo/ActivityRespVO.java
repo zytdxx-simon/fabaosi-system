@@ -20,6 +20,14 @@ public class ActivityRespVO {
     @ExcelProperty("标题")
     private String title;
 
+    @Schema(description = "作者", example = "张三")
+    @ExcelProperty("作者")
+    private String author;
+
+    @Schema(description = "封面图片URL")
+    @ExcelProperty("封面图片")
+    private String coverImage;
+
     @Schema(description = "描述", example = "面向初学者的禅修体验")
     @ExcelProperty("描述")
     private String description;
@@ -28,11 +36,11 @@ public class ActivityRespVO {
     @ExcelProperty("图文内容")
     private String graphicContent;
 
-    @Schema(description = "活动介绍", requiredMode = Schema.RequiredMode.REQUIRED)
+    @Schema(description = "活动介绍")
     @ExcelProperty("活动介绍")
     private String introduction;
 
-    @Schema(description = "参与人数", requiredMode = Schema.RequiredMode.REQUIRED, example = "30")
+    @Schema(description = "参与人数", example = "30")
     @ExcelProperty("参与人数")
     private Integer participantCount;
 
@@ -40,9 +48,13 @@ public class ActivityRespVO {
     @ExcelProperty("要求")
     private String requirements;
 
-    @Schema(description = "是否住宿", requiredMode = Schema.RequiredMode.REQUIRED, example = "true")
+    @Schema(description = "是否住宿", example = "true")
     @ExcelProperty("是否住宿")
     private Boolean needAccommodation;
+
+    @Schema(description = "是否有报名表单", example = "true")
+    @ExcelProperty("是否有报名表单")
+    private Boolean hasRegistrationForm;
 
     @Schema(description = "关联报名表单编号", example = "2048")
     @ExcelProperty("关联报名表单编号")

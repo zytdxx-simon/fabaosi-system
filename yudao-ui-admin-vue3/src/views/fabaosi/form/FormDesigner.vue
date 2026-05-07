@@ -3,13 +3,14 @@
     <!-- 顶部：表单元数据 + 操作按钮 -->
     <el-form ref="metaFormRef" :model="meta" :rules="metaRules" label-width="100px" inline>
       <el-form-item label="表单名称" prop="name">
-        <el-input v-model="meta.name" placeholder="如 亲子活动报名" class="!w-260px" />
+        <el-input v-model="meta.name" placeholder="如 法会活动报名" class="!w-260px" />
       </el-form-item>
-      <el-form-item label="表单类型" prop="formType">
+      <!-- 表单类型暂时隐藏 -->
+      <!-- <el-form-item label="表单类型" prop="formType">
         <el-select v-model="meta.formType" placeholder="选择类型" clearable class="!w-180px">
           <el-option v-for="d in formTypeOptions" :key="d.value" :label="d.label" :value="d.value" />
         </el-select>
-      </el-form-item>
+      </el-form-item> -->
       <el-form-item label="状态" prop="status">
         <el-radio-group v-model="meta.status">
           <el-radio :value="0">启用</el-radio>
@@ -153,7 +154,7 @@ const onSave = async () => {
     const data: FormSaveVO = {
       id: meta.id,
       name: meta.name,
-      formType: meta.formType,
+      // formType: meta.formType,  // 不提交表单类型
       remark: meta.remark,
       status: meta.status,
       fields: canvasItems.value.map((it, idx) => ({

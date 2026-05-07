@@ -7,17 +7,22 @@
       :rules="formRules"
       label-width="120px"
     >
+      <!-- 1. 标题 -->
       <el-form-item label="标题" prop="title">
         <el-input v-model="formData.title" placeholder="请输入活动标题" />
       </el-form-item>
-      <el-form-item label="描述" prop="description">
-        <el-input
-          v-model="formData.description"
-          placeholder="请输入活动描述"
-          type="textarea"
-          :rows="3"
-        />
+      
+      <!-- 2. 作者 -->
+      <el-form-item label="作者" prop="author">
+        <el-input v-model="formData.author" placeholder="请输入作者" />
       </el-form-item>
+      
+      <!-- 3. 封面图片 -->
+      <el-form-item label="封面图片" prop="coverImage">
+        <UploadImg v-model="formData.coverImage" :limit="1" />
+      </el-form-item>
+      
+      <!-- 4. 图文内容 -->
       <el-form-item label="图文内容" prop="graphicContent">
         <Editor
           v-model="formData.graphicContent"
@@ -26,14 +31,8 @@
           directory="fabaosi-activity"
         />
       </el-form-item>
-      <el-form-item label="活动介绍" prop="introduction">
-        <el-input
-          v-model="formData.introduction"
-          placeholder="请输入活动介绍"
-          type="textarea"
-          :rows="4"
-        />
-      </el-form-item>
+      
+      <!-- 5. 参与人数和是否住宿 -->
       <el-row :gutter="16">
         <el-col :span="12">
           <el-form-item label="参与人数" prop="participantCount">
@@ -55,15 +54,19 @@
           </el-form-item>
         </el-col>
       </el-row>
-      <el-form-item label="要求" prop="requirements">
-        <el-input
-          v-model="formData.requirements"
-          placeholder="请输入活动要求"
-          type="textarea"
-          :rows="3"
+      
+      <!-- 6. 是否有报名表单 -->
+      <el-form-item label="报名表单" prop="hasRegistrationForm">
+        <el-switch
+          v-model="formData.hasRegistrationForm"
+          active-text="是"
+          inactive-text="否"
+          @change="handleFormSwitchChange"
         />
       </el-form-item>
-      <el-form-item label="选择表单" prop="registrationFormId">
+      
+      <!-- 7. 选择表单（仅当有报名表单时显示） -->
+      <el-form-item label="选择表单" prop="registrationFormId" v-if="formData.hasRegistrationForm">
         <el-select
           v-model="formData.registrationFormId"
           placeholder="请选择报名表单"
@@ -79,6 +82,34 @@
           />
         </el-select>
       </el-form-item>
+      
+      <!-- 8. 要求（隐藏） -->
+      <el-form-item label="要求" prop="requirements" v-show="false">
+        <el-input
+          v-model="formData.requirements"
+          placeholder="请输入活动要求"
+          type="textarea"
+          :rows="3"
+        />
+      </el-form-item>
+      
+      <!-- 隐藏的字段：描述和活动介绍 -->
+      <el-form-item label="描述" prop="description" v-show="false">
+        <el-input
+          v-model="formData.description"
+          placeholder="请输入活动描述"
+          type="textarea"
+          :rows="3"
+        />
+      </el-form-item>
+      <el-form-item label="活动介绍" prop="introduction" v-show="false">
+        <el-input
+          v-model="formData.introduction"
+          placeholder="请输入活动介绍"
+          type="textarea"
+          :rows="4"
+        />
+      </el-form-item>
     </el-form>
     <template #footer>
       <el-button :loading="formLoading" type="primary" @click="submitForm">确 定</el-button>
@@ -89,6 +120,7 @@
 
 <script lang="ts" setup>
 import { Editor } from '@/components/Editor'
+import { UploadImg } from '@/components/UploadFile'
 import { ActivityApi, ActivityVO } from '@/api/fabaosi/activity'
 import { FormApi, FormVO } from '@/api/fabaosi/form'
 
@@ -104,19 +136,20 @@ const formType = ref('')
 const formData = ref<ActivityVO>({
   id: undefined,
   title: '',
+  author: '',
+  coverImage: '',
   description: '',
   graphicContent: '',
   introduction: '',
   participantCount: 0,
   requirements: '',
   needAccommodation: false,
+  hasRegistrationForm: false,
   registrationFormId: undefined
 })
 const formRules = reactive({
-  title: [{ required: true, message: '标题不能为空', trigger: 'blur' }],
-  introduction: [{ required: true, message: '活动介绍不能为空', trigger: 'blur' }],
-  participantCount: [{ required: true, message: '参与人数不能为空', trigger: 'blur' }],
-  needAccommodation: [{ required: true, message: '是否住宿不能为空', trigger: 'change' }]
+  title: [{ required: true, message: '标题不能为空', trigger: 'blur' }]
+  // introduction 和 participantCount 去掉必填
 })
 const formRef = ref()
 
@@ -132,6 +165,14 @@ const loadFormList = async () => {
     formList.value = data.list || []
   } finally {
     formListLoading.value = false
+  }
+}
+
+/** 处理报名表单开关变化 */
+const handleFormSwitchChange = (val: boolean) => {
+  if (!val) {
+    // 如果关闭开关，清空选择的表单
+    formData.value.registrationFormId = undefined
   }
 }
 
@@ -181,12 +222,15 @@ const resetForm = () => {
   formData.value = {
     id: undefined,
     title: '',
+    author: '',
+    coverImage: '',
     description: '',
     graphicContent: '',
     introduction: '',
     participantCount: 0,
     requirements: '',
     needAccommodation: false,
+    hasRegistrationForm: false,
     registrationFormId: undefined
   }
   formRef.value?.resetFields()

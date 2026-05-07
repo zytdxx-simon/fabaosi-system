@@ -18,27 +18,32 @@ public class ActivitySaveReqVO {
     @NotEmpty(message = "标题不能为空")
     private String title;
 
+    @Schema(description = "作者", example = "张三")
+    private String author;
+
+    @Schema(description = "封面图片URL", example = "https://example.com/cover.jpg")
+    private String coverImage;
+
     @Schema(description = "描述", example = "面向初学者的禅修体验")
     private String description;
 
     @Schema(description = "图文内容")
     private String graphicContent;
 
-    @Schema(description = "活动介绍", requiredMode = Schema.RequiredMode.REQUIRED)
-    @NotEmpty(message = "活动介绍不能为空")
+    @Schema(description = "活动介绍")
     private String introduction;
 
-    @Schema(description = "参与人数", requiredMode = Schema.RequiredMode.REQUIRED, example = "30")
-    @NotNull(message = "参与人数不能为空")
-    @Min(value = 0, message = "参与人数不能小于 0")
+    @Schema(description = "参与人数", example = "30")
     private Integer participantCount;
 
     @Schema(description = "要求", example = "身心健康，请着宽松衣物")
     private String requirements;
 
-    @Schema(description = "是否住宿", requiredMode = Schema.RequiredMode.REQUIRED, example = "true")
-    @NotNull(message = "是否住宿不能为空")
+    @Schema(description = "是否住宿", example = "true")
     private Boolean needAccommodation;
+
+    @Schema(description = "是否有报名表单", example = "true")
+    private Boolean hasRegistrationForm;
 
     @Schema(description = "关联报名表单编号", example = "2048")
     private Long registrationFormId;

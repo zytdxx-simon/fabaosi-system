@@ -4,12 +4,15 @@ import request from '@/config/axios'
 export interface ActivityVO {
   id: number | undefined
   title: string
+  author?: string
+  coverImage?: string
   description: string
   graphicContent: string
   introduction: string
   participantCount: number | undefined
   requirements: string
   needAccommodation: boolean
+  hasRegistrationForm?: boolean
   registrationFormId: number | undefined
   createTime?: Date
 }

@@ -105,8 +105,6 @@
       <el-table-column type="selection" width="55" />
       <el-table-column label="编号" align="center" prop="id" width="90" />
       <el-table-column label="标题" align="center" prop="title" min-width="180" />
-      <el-table-column label="描述" align="center" prop="description" min-width="220" />
-      <el-table-column label="活动介绍" align="center" prop="introduction" min-width="220" />
       <el-table-column label="参与人数" align="center" prop="participantCount" width="100" />
       <el-table-column label="是否住宿" align="center" prop="needAccommodation" width="100">
         <template #default="scope">
@@ -127,8 +125,15 @@
         width="180"
         :formatter="dateFormatter"
       />
-      <el-table-column label="操作" align="center" fixed="right" width="150">
+      <el-table-column label="操作" align="center" fixed="right" width="200">
         <template #default="scope">
+          <el-button
+            link
+            type="success"
+            @click="openView(scope.row.id)"
+          >
+            查看
+          </el-button>
           <el-button
             link
             type="primary"
@@ -157,6 +162,7 @@
   </ContentWrap>
 
   <ActivityForm ref="formRef" @success="getList" />
+  <ActivityView ref="viewRef" />
 </template>
 
 <script lang="ts" setup>
@@ -165,6 +171,7 @@ import download from '@/utils/download'
 import { ActivityApi, ActivityVO } from '@/api/fabaosi/activity'
 import { FormApi, FormVO } from '@/api/fabaosi/form'
 import ActivityForm from './ActivityForm.vue'
+import ActivityView from './ActivityView.vue'
 
 defineOptions({ name: 'FabaosiActivity' })
 
@@ -233,6 +240,12 @@ const resetQuery = () => {
 const formRef = ref()
 const openForm = (type: string, id?: number) => {
   formRef.value.open(type, id)
+}
+
+/** 查看 */
+const viewRef = ref()
+const openView = (id: number) => {
+  viewRef.value.open(id)
 }
 
 /** 删除 */

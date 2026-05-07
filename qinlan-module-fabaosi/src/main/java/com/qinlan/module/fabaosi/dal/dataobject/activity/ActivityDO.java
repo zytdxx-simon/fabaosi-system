@@ -29,6 +29,14 @@ public class ActivityDO extends BaseDO {
      */
     private String title;
     /**
+     * Author.
+     */
+    private String author;
+    /**
+     * Cover image URL.
+     */
+    private String coverImage;
+    /**
      * Description.
      */
     private String description;
@@ -52,6 +60,10 @@ public class ActivityDO extends BaseDO {
      * Whether accommodation is provided or needed.
      */
     private Boolean needAccommodation;
+    /**
+     * Whether has registration form.
+     */
+    private Boolean hasRegistrationForm;
     /**
      * Related registration form ID.
      */
