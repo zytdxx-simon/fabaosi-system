@@ -114,4 +114,11 @@ public interface DictDataService {
      */
     List<DictDataDO> getDictDataListByDictType(String dictType);
 
+    /**
+     * 删除指定字典类型下的所有字典数据
+     *
+     * @param dictType 字典类型
+     */
+    void deleteDictDataByDictType(String dictType);
+
 }

@@ -79,25 +79,21 @@ public class DictTypeServiceImpl implements DictTypeService {
     public void deleteDictType(Long id) {
         // 校验是否存在
         DictTypeDO dictType = validateDictTypeExists(id);
-        // 校验是否有字典数据
-        if (dictDataService.getDictDataCountByDictType(dictType.getType()) > 0) {
-            throw exception(DICT_TYPE_HAS_CHILDREN);
-        }
-        // 删除字典类型
+        // 先删除该字典类型下的所有字典数据
+        dictDataService.deleteDictDataByDictType(dictType.getType());
+        // 再删除字典类型
         dictTypeMapper.updateToDelete(id, LocalDateTime.now());
     }
 
     @Override
     public void deleteDictTypeList(List<Long> ids) {
-        // 1. 校验是否有字典数据
+        // 1. 先批量删除所有字典数据
         List<DictTypeDO> dictTypes = dictTypeMapper.selectByIds(ids);
-        dictTypes.forEach(dictType -> {
-            if (dictDataService.getDictDataCountByDictType(dictType.getType()) > 0) {
-                throw exception(DICT_TYPE_HAS_CHILDREN);
-            }
-        });
+        dictTypes.forEach(dictType -> 
+            dictDataService.deleteDictDataByDictType(dictType.getType())
+        );
 
-        // 2. 批量删除字典类型
+        // 2. 再批量删除字典类型
         LocalDateTime now = LocalDateTime.now();
         ids.forEach(id -> dictTypeMapper.updateToDelete(id, now));
     }

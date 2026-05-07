@@ -193,6 +193,7 @@ import { ElMessage } from 'element-plus'
 import { ActivityApi, ActivityVO } from '@/api/fabaosi/activity'
 import { FormApi, FormDetailVO } from '@/api/fabaosi/form'
 import { FormSubmissionApi } from '@/api/fabaosi/formsubmission'
+import { getDictOptions } from '@/utils/dict'
 
 defineOptions({ name: 'ActivityView' })
 
@@ -272,8 +273,13 @@ const loadRegistrationForm = async (formId: number) => {
 /** 解析选项 */
 const parseOptions = (field: any) => {
   try {
-    if (field.optionItems) {
+    // 如果是手动选项
+    if (field.optionSource === 'MANUAL' && field.optionItems) {
       return JSON.parse(field.optionItems)
+    }
+    // 如果是字典选项
+    else if (field.optionSource === 'DICT' && field.optionDictType) {
+      return getDictOptions(field.optionDictType)
     }
     return []
   } catch {

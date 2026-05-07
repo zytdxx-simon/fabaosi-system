@@ -34,7 +34,7 @@
     </el-form>
 
     <div class="designer-body">
-      <FieldPalette :fields="palette" :loading="paletteLoading" @add="addField" />
+      <FieldPalette :fields="palette" :loading="paletteLoading" @add="addField" @refresh="loadPalette" />
       <DesignCanvas v-model:items="canvasItems" v-model:selectedIndex="selectedIndex" />
       <FieldSettings v-model:item="currentItem" />
     </div>

@@ -46,4 +46,8 @@ public interface DictDataMapper extends BaseMapperX<DictDataDO> {
                 .eqIfPresent(DictDataDO::getDictType, dictType));
     }
 
+    default void deleteByDictType(String dictType) {
+        delete(new LambdaQueryWrapper<DictDataDO>().eq(DictDataDO::getDictType, dictType));
+    }
+
 }
