@@ -26,4 +26,7 @@ public interface ErrorCodeConstants {
     ErrorCode FORM_SUBMISSION_FIELD_REQUIRED = new ErrorCode(1_200_004_001, "字段[{}]不能为空");
     ErrorCode FORM_SUBMISSION_FIELD_INVALID = new ErrorCode(1_200_004_002, "字段[{}]的值不合法：{}");
 
+    // ========== Wechat Link 1-200-005-000 ==========
+    ErrorCode WECHAT_LINK_NOT_EXISTS = new ErrorCode(1_200_005_000, "公众号链接不存在");
+
 }
