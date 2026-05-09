@@ -157,11 +157,13 @@ public class DictTypeServiceImplTest extends BaseDbUnitTest {
         dictTypeMapper.insert(dbDictType);// @Sql: 先插入出一条存在的数据
         // 准备参数
         Long id = dbDictType.getId();
-        // mock 方法
+        // mock 方法 - 有字典数据也可以直接删除
         when(dictDataService.getDictDataCountByDictType(eq(dbDictType.getType()))).thenReturn(1L);
 
-        // 调用, 并断言异常
-        assertServiceException(() -> dictTypeService.deleteDictType(id), DICT_TYPE_HAS_CHILDREN);
+        // 调用 - 直接删除，不抛异常
+        dictTypeService.deleteDictType(id);
+        // 校验数据不存在了
+        assertNull(dictTypeMapper.selectById(id));
     }
 
     @Test

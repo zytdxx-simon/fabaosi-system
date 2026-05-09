@@ -21,6 +21,22 @@ export const FormSubmissionApi = {
     return await request.post({ url: '/fabaosi/form-submission/submit', data })
   },
 
+  // 检查姓名是否已报名
+  checkDuplicate: async (formId: number, bizType: string, bizId: number, name: string) => {
+    return await request.get({ 
+      url: '/fabaosi/form-submission/check-duplicate',
+      params: { formId, bizType, bizId, name }
+    })
+  },
+
+  // 更新报名状态
+  updateStatus: async (id: number, status: number) => {
+    return await request.put({ 
+      url: '/fabaosi/form-submission/update-status',
+      params: { id, status }
+    })
+  },
+
   // 获取提交详情
   get: async (id: number) => {
     return await request.get({ url: '/fabaosi/form-submission/get?id=' + id })
@@ -38,6 +54,6 @@ export const FormSubmissionApi = {
 
   // 导出Excel
   exportExcel: async (data: any) => {
-    return await request.download({ url: '/fabaosi/form-submission/export-excel', data })
+    return await request.download({ url: '/fabaosi/form-submission/export-excel', method: 'POST', data })
   }
 }

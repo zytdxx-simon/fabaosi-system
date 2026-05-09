@@ -15,11 +15,14 @@ import com.qinlan.module.fabaosi.dal.dataobject.form.FormFieldDO;
 import com.qinlan.module.fabaosi.dal.dataobject.formfield.FormFieldDefDO;
 import com.qinlan.module.fabaosi.dal.dataobject.formsubmission.FormSubmissionDO;
 import com.qinlan.module.fabaosi.dal.dataobject.formsubmission.FormSubmissionValueDO;
+import com.qinlan.module.fabaosi.dal.dataobject.dict.FabaosiDictDataDO;
 import com.qinlan.module.fabaosi.dal.mysql.formsubmission.FormSubmissionMapper;
 import com.qinlan.module.fabaosi.dal.mysql.formsubmission.FormSubmissionValueMapper;
+import com.qinlan.module.fabaosi.dal.mysql.dict.FabaosiDictDataMapper;
 import com.qinlan.module.fabaosi.enums.formfield.FormFieldEnums;
 import com.qinlan.module.fabaosi.service.form.FormService;
 import com.qinlan.module.fabaosi.service.formfield.FormFieldDefService;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.validation.annotation.Validated;
@@ -41,6 +44,7 @@ import java.util.stream.Collectors;
 import static cn.iocoder.yudao.framework.common.exception.util.ServiceExceptionUtil.exception;
 import static com.qinlan.module.fabaosi.enums.ErrorCodeConstants.*;
 
+@Slf4j
 @Service
 @Validated
 public class FormSubmissionServiceImpl implements FormSubmissionService {
@@ -56,6 +60,9 @@ public class FormSubmissionServiceImpl implements FormSubmissionService {
 
     @Resource
     private FormFieldDefService fieldDefService;
+
+    @Resource
+    private FabaosiDictDataMapper fabaosiDictDataMapper;
 
     @Override
     @Transactional(rollbackFor = Exception.class)
@@ -74,12 +81,17 @@ public class FormSubmissionServiceImpl implements FormSubmissionService {
                 incoming.put(v.getFieldCode(), v.getValue());
             }
         }
+
+        // 检查是否已经报名（根据姓名字段）
+        checkDuplicateSubmission(reqVO, defMap, incoming);
+
         // 写主表
         FormSubmissionDO submission = FormSubmissionDO.builder()
                 .formId(form.getId())
                 .bizType(reqVO.getBizType())
                 .bizId(reqVO.getBizId())
                 .submitTime(LocalDateTime.now())
+                .status(1) // 默认状态：1-已通过
                 .build();
         submissionMapper.insert(submission);
 
@@ -105,6 +117,114 @@ public class FormSubmissionServiceImpl implements FormSubmissionService {
             valueMapper.insertBatch(rows);
         }
         return submission.getId();
+    }
+
+    /**
+     * 检查重复报名
+     * 根据姓名字段检查同一活动是否已经报名
+     */
+    private void checkDuplicateSubmission(FormSubmissionSubmitReqVO reqVO, 
+                                          Map<Long, FormFieldDefDO> defMap, 
+                                          Map<String, String> incoming) {
+        // 只在活动报名时检查
+        if (StrUtil.isBlank(reqVO.getBizType()) || reqVO.getBizId() == null) {
+            return;
+        }
+
+        // 查找姓名字段 - 尝试多种可能的字段code
+        String nameValue = null;
+        String nameFieldCode = null;
+        
+        // 尝试常见的姓名字段code
+        for (String possibleCode : Arrays.asList("name", "Name", "NAME", "xingming", "姓名")) {
+            if (incoming.containsKey(possibleCode)) {
+                nameValue = incoming.get(possibleCode);
+                nameFieldCode = possibleCode;
+                break;
+            }
+        }
+        
+        if (StrUtil.isBlank(nameValue)) {
+            return;
+        }
+
+        // 查询同一活动、同一表单的所有报名记录
+        List<FormSubmissionDO> existingSubmissions = submissionMapper.selectList(
+                Wrappers.<FormSubmissionDO>lambdaQuery()
+                        .eq(FormSubmissionDO::getFormId, reqVO.getFormId())
+                        .eq(FormSubmissionDO::getBizType, reqVO.getBizType())
+                        .eq(FormSubmissionDO::getBizId, reqVO.getBizId())
+        );
+        
+        if (CollUtil.isEmpty(existingSubmissions)) {
+            return;
+        }
+
+        // 检查这些报名记录中是否有相同的姓名
+        Set<Long> submissionIds = CollectionUtils.convertSet(existingSubmissions, FormSubmissionDO::getId);
+        List<FormSubmissionValueDO> existingValues = valueMapper.selectList(
+                Wrappers.<FormSubmissionValueDO>lambdaQuery()
+                        .in(FormSubmissionValueDO::getSubmissionId, new ArrayList<>(submissionIds))
+                        .eq(FormSubmissionValueDO::getFieldCode, nameFieldCode)
+                        .eq(FormSubmissionValueDO::getValueString, nameValue)
+        );
+
+        if (CollUtil.isNotEmpty(existingValues)) {
+            log.info("检测到重复报名: formId={}, bizType={}, bizId={}, name={}", 
+                    reqVO.getFormId(), reqVO.getBizType(), reqVO.getBizId(), nameValue);
+            throw exception(FORM_SUBMISSION_DUPLICATE_NAME, nameValue);
+        }
+    }
+
+    @Override
+    public boolean checkDuplicateName(Long formId, String bizType, Long bizId, String name) {
+        if (StrUtil.isBlank(bizType) || bizId == null || StrUtil.isBlank(name)) {
+            return false;
+        }
+
+        // 查询同一活动、同一表单的所有报名记录
+        List<FormSubmissionDO> existingSubmissions = submissionMapper.selectList(
+                Wrappers.<FormSubmissionDO>lambdaQuery()
+                        .eq(FormSubmissionDO::getFormId, formId)
+                        .eq(FormSubmissionDO::getBizType, bizType)
+                        .eq(FormSubmissionDO::getBizId, bizId)
+        );
+
+        if (CollUtil.isEmpty(existingSubmissions)) {
+            return false;
+        }
+
+        // 尝试常见的姓名字段code
+        for (String nameFieldCode : Arrays.asList("name", "Name", "NAME", "xingming", "姓名")) {
+            Set<Long> submissionIds = CollectionUtils.convertSet(existingSubmissions, FormSubmissionDO::getId);
+            List<FormSubmissionValueDO> existingValues = valueMapper.selectList(
+                    Wrappers.<FormSubmissionValueDO>lambdaQuery()
+                            .in(FormSubmissionValueDO::getSubmissionId, new ArrayList<>(submissionIds))
+                            .eq(FormSubmissionValueDO::getFieldCode, nameFieldCode)
+                            .eq(FormSubmissionValueDO::getValueString, name)
+            );
+
+            if (CollUtil.isNotEmpty(existingValues)) {
+                log.info("检测到重复姓名: formId={}, bizType={}, bizId={}, name={}, fieldCode={}",
+                        formId, bizType, bizId, name, nameFieldCode);
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    @Override
+    public void updateSubmissionStatus(Long id, Integer status) {
+        FormSubmissionDO submission = submissionMapper.selectById(id);
+        if (submission == null) {
+            throw exception(FORM_SUBMISSION_NOT_EXISTS);
+        }
+        
+        submission.setStatus(status);
+        submissionMapper.updateById(submission);
+        
+        log.info("更新报名状态: id={}, status={}", id, status);
     }
 
     private FormSubmissionValueDO buildValueRow(Long submissionId, Long formId,
@@ -175,6 +295,7 @@ public class FormSubmissionServiceImpl implements FormSubmissionService {
         r.setBizId(sub.getBizId());
         r.setSubmitterUserId(sub.getSubmitterUserId());
         r.setSubmitTime(sub.getSubmitTime());
+        r.setStatus(sub.getStatus());
         List<FormSubmissionRespVO.ValueVO> vs = new ArrayList<>();
         Map<String, Object> map = new HashMap<>();
         if (values != null) {
@@ -359,6 +480,12 @@ public class FormSubmissionServiceImpl implements FormSubmissionService {
             row.add(r.getSubmitTime() == null ? "" : r.getSubmitTime().format(fmt));
             for (String code : codes) {
                 Object v = r.getValueMap() == null ? null : r.getValueMap().get(code);
+                // 对于字典类型的字段，将value转换为label
+                com.qinlan.module.fabaosi.controller.admin.form.vo.FormDetailRespVO.FieldDetailVO field = 
+                        fields.stream().filter(f -> f.getFieldCode().equals(code)).findFirst().orElse(null);
+                if (field != null && "DICT".equals(field.getOptionSource()) && field.getOptionDictType() != null && v != null) {
+                    v = convertDictValueToLabel(field.getOptionDictType(), v);
+                }
                 row.add(v == null ? "" : (v instanceof LocalDateTime ? ((LocalDateTime) v).format(fmt) : v.toString()));
             }
             data.add(row);
@@ -377,6 +504,28 @@ public class FormSubmissionServiceImpl implements FormSubmissionService {
     @Override
     public FormSubmissionDO getSubmission(Long id) {
         return submissionMapper.selectById(id);
+    }
+
+    /**
+     * 将字典value转换为label
+     */
+    private String convertDictValueToLabel(String dictType, Object value) {
+        if (value == null) return "";
+        String valueStr = value.toString();
+        
+        try {
+            // 查询字典数据
+            List<FabaosiDictDataDO> dictDataList = fabaosiDictDataMapper.selectListByDictType(dictType);
+            for (FabaosiDictDataDO dictData : dictDataList) {
+                if (dictData.getValue().equals(valueStr)) {
+                    return dictData.getLabel();
+                }
+            }
+        } catch (Exception e) {
+            log.warn("转换字典值失败: dictType={}, value={}", dictType, valueStr);
+        }
+        
+        return valueStr;
     }
 
     // 防止 Wrappers 未使用警告

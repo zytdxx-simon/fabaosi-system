@@ -826,6 +826,17 @@ const remainingRouter: AppRouteRecordRaw[] = [
           icon: 'ep:edit',
           activeMenu: '/fabaosi/form'
         }
+      },
+      {
+        path: 'wechat-link',
+        component: () => import('@/views/fabaosi/wechatlink/index.vue'),
+        name: 'FabaosiWechatLink',
+        meta: {
+          title: '公众号菜单地址',
+          noCache: false,
+          icon: 'ep:link',
+          canTo: true
+        }
       }
     ]
   }

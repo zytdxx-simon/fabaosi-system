@@ -29,4 +29,10 @@ public interface FormSubmissionService {
 
     FormSubmissionDO getSubmission(Long id);
 
+    /** 检查姓名是否已报名. */
+    boolean checkDuplicateName(Long formId, String bizType, Long bizId, String name);
+
+    /** 更新报名状态. */
+    void updateSubmissionStatus(Long id, Integer status);
+
 }

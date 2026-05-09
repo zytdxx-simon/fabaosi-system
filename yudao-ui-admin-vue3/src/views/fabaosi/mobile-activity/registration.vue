@@ -1,173 +1,169 @@
 <template>
-  <div class="mobile-activity-registration" v-loading="loading">
-    <!-- 活动信息卡片 -->
-    <van-cell-group inset class="activity-info-card">
-      <div class="activity-header">
-        <h2 class="activity-title">{{ activity.title }}</h2>
-        <p v-if="activity.author" class="activity-author">{{ activity.author }}</p>
-      </div>
-    </van-cell-group>
+  <div class="mobile-activity-registration">
+    <header class="detail-nav">
+      <button class="nav-btn" type="button" aria-label="返回" @click="goBack">
+        <van-icon name="arrow-left" />
+      </button>
+      <button class="nav-btn" type="button" aria-label="活动详情" @click="goToDetail">
+        <van-icon name="description-o" />
+      </button>
+    </header>
 
-    <!-- 报名表单 -->
-    <van-cell-group inset v-if="registrationForm" class="form-card">
-      <div class="form-header">
-        <h3 class="form-title">报名信息</h3>
-        <p class="form-tip">请认真填写以下信息</p>
-      </div>
+    <main class="scroll-container" v-loading="loading">
+      <article class="registration-shell">
+        <section class="activity-hero">
+          <p class="eyebrow">活动报名</p>
+          <h1 class="activity-title">{{ activity.title }}</h1>
+          <div class="activity-meta">
+            <span v-if="activity.author" class="meta-item author">{{ activity.author }}</span>
+            <span v-if="activity.createTime" class="meta-item">{{ formatDateTime(activity.createTime) }}</span>
+            <span class="meta-item">参与 {{ activity.participantCount || 0 }} 人</span>
+          </div>
+        </section>
 
-      <van-form @submit="onSubmit" class="registration-form">
-        <div v-for="field in registrationForm.fields" :key="field.id" class="form-field">
-          <!-- 单行文本 -->
-          <van-field
-            v-if="field.widgetType === 'INPUT'"
-            v-model="formData['field_' + field.fieldCode]"
-            :label="field.label"
-            :placeholder="field.placeholder || '请输入' + field.label"
-            :required="field.required"
-            :maxlength="field.maxLength"
-          />
+        <section v-if="activity.coverImage" class="cover-section">
+          <van-image :src="activity.coverImage" fit="cover" class="cover-image" />
+        </section>
 
-          <!-- 多行文本 -->
-          <van-field
-            v-else-if="field.widgetType === 'TEXTAREA'"
-            v-model="formData['field_' + field.fieldCode]"
-            :label="field.label"
-            type="textarea"
-            :rows="3"
-            :placeholder="field.placeholder || '请输入' + field.label"
-            :required="field.required"
-            :maxlength="field.maxLength"
-          />
+        <section v-if="registrationForm" class="form-card">
+          <div class="form-header">
+            <span class="form-kicker">Registration</span>
+            <h2 class="form-title">填写报名信息</h2>
+            <p class="form-tip">请确认信息准确，带星号字段为必填。</p>
+          </div>
 
-          <!-- 数字 -->
-          <van-field
-            v-else-if="field.widgetType === 'NUMBER'"
-            v-model="formData['field_' + field.fieldCode]"
-            :label="field.label"
-            type="number"
-            :placeholder="field.placeholder || '请输入' + field.label"
-            :required="field.required"
-          />
+          <van-form @submit="onSubmit" class="registration-form">
+            <div v-for="field in registrationForm.fields" :key="field.id" class="form-field">
+              <van-field
+                v-if="field.widgetType === 'INPUT'"
+                v-model="formData['field_' + field.fieldCode]"
+                :label="field.label"
+                :placeholder="field.placeholder || '请输入' + field.label"
+                :required="field.required"
+                :maxlength="field.maxLength"
+              />
 
-          <!-- 单选框 -->
-          <van-field
-            v-else-if="field.widgetType === 'RADIO'"
-            :label="field.label"
-            :required="field.required"
-          >
-            <template #input>
-              <van-radio-group v-model="formData['field_' + field.fieldCode]">
-                <van-radio
-                  v-for="item in parseOptions(field)"
-                  :key="item.value"
-                  :name="item.value"
-                >
-                  {{ item.label }}
-                </van-radio>
-              </van-radio-group>
-            </template>
-          </van-field>
+              <van-field
+                v-else-if="field.widgetType === 'TEXTAREA'"
+                v-model="formData['field_' + field.fieldCode]"
+                :label="field.label"
+                type="textarea"
+                :rows="4"
+                autosize
+                :placeholder="field.placeholder || '请输入' + field.label"
+                :required="field.required"
+                :maxlength="field.maxLength"
+              />
 
-          <!-- 下拉框 -->
-          <van-field
-            v-else-if="field.widgetType === 'SELECT'"
-            v-model="formData['field_' + field.fieldCode]"
-            :label="field.label"
-            :placeholder="field.placeholder || '请选择' + field.label"
-            :required="field.required"
-            is-link
-            readonly
-            @click="showPicker = true; currentField = field.fieldCode"
-          />
+              <van-field
+                v-else-if="field.widgetType === 'NUMBER'"
+                v-model="formData['field_' + field.fieldCode]"
+                :label="field.label"
+                type="number"
+                :placeholder="field.placeholder || '请输入' + field.label"
+                :required="field.required"
+              />
 
-          <!-- 复选框 -->
-          <van-field
-            v-else-if="field.widgetType === 'CHECKBOX'"
-            :label="field.label"
-            :required="field.required"
-          >
-            <template #input>
-              <van-checkbox-group v-model="formData['field_' + field.fieldCode]">
-                <van-checkbox
-                  v-for="item in parseOptions(field)"
-                  :key="item.value"
-                  :name="item.value"
-                >
-                  {{ item.label }}
-                </van-checkbox>
-              </van-checkbox-group>
-            </template>
-          </van-field>
+              <van-field
+                v-else-if="field.widgetType === 'RADIO'"
+                :label="field.label"
+                :required="field.required"
+              >
+                <template #input>
+                  <van-radio-group v-model="formData['field_' + field.fieldCode]" class="option-group">
+                    <van-radio v-for="item in parseOptions(field)" :key="item.value" :name="item.value">
+                      {{ item.label }}
+                    </van-radio>
+                  </van-radio-group>
+                </template>
+              </van-field>
 
-          <!-- 日期 -->
-          <van-field
-            v-else-if="field.widgetType === 'DATE'"
-            v-model="formData['field_' + field.fieldCode]"
-            :label="field.label"
-            :placeholder="field.placeholder || '请选择日期'"
-            :required="field.required"
-            is-link
-            readonly
-            @click="showDatePicker = true; datePickerType = 'date'; currentField = field.fieldCode"
-          />
+              <van-field
+                v-else-if="field.widgetType === 'SELECT'"
+                :model-value="getDisplayLabel(field, formData['field_' + field.fieldCode])"
+                :label="field.label"
+                :placeholder="field.placeholder || '请选择' + field.label"
+                :required="field.required"
+                is-link
+                readonly
+                @click="openPicker(field)"
+              />
 
-          <!-- 日期时间 -->
-          <van-field
-            v-else-if="field.widgetType === 'DATETIME'"
-            v-model="formData['field_' + field.fieldCode]"
-            :label="field.label"
-            :placeholder="field.placeholder || '请选择日期时间'"
-            :required="field.required"
-            is-link
-            readonly
-            @click="showDatePicker = true; datePickerType = 'datetime'; currentField = field.fieldCode"
-          />
+              <van-field
+                v-else-if="field.widgetType === 'CHECKBOX'"
+                :label="field.label"
+                :required="field.required"
+              >
+                <template #input>
+                  <van-checkbox-group
+                    v-model="formData['field_' + field.fieldCode]"
+                    class="option-group"
+                  >
+                    <van-checkbox v-for="item in parseOptions(field)" :key="item.value" :name="item.value">
+                      {{ item.label }}
+                    </van-checkbox>
+                  </van-checkbox-group>
+                </template>
+              </van-field>
 
-          <!-- 默认文本输入 -->
-          <van-field
-            v-else
-            v-model="formData['field_' + field.fieldCode]"
-            :label="field.label"
-            :placeholder="field.placeholder || '请输入' + field.label"
-            :required="field.required"
-          />
-        </div>
+              <van-field
+                v-else-if="field.widgetType === 'DATE'"
+                v-model="formData['field_' + field.fieldCode]"
+                :label="field.label"
+                :placeholder="field.placeholder || '请选择日期'"
+                :required="field.required"
+                is-link
+                readonly
+                @click="openDatePicker(field.fieldCode, 'date')"
+              />
 
-        <!-- 提交按钮 -->
-        <div class="submit-btn-wrapper">
-          <van-button
-            round
-            block
-            type="primary"
-            native-type="submit"
-            :loading="submitLoading"
-            loading-text="提交中..."
-          >
-            确认报名
-          </van-button>
-        </div>
-      </van-form>
-    </van-cell-group>
+              <van-field
+                v-else-if="field.widgetType === 'DATETIME'"
+                v-model="formData['field_' + field.fieldCode]"
+                :label="field.label"
+                :placeholder="field.placeholder || '请选择日期时间'"
+                :required="field.required"
+                is-link
+                readonly
+                @click="openDatePicker(field.fieldCode, 'datetime')"
+              />
 
-    <!-- 日期选择器 -->
-    <van-popup v-model:show="showDatePicker" position="bottom">
+              <van-field
+                v-else
+                v-model="formData['field_' + field.fieldCode]"
+                :label="field.label"
+                :placeholder="field.placeholder || '请输入' + field.label"
+                :required="field.required"
+              />
+            </div>
+
+            <div class="submit-btn-wrapper">
+              <van-button
+                round
+                block
+                native-type="submit"
+                :loading="submitLoading"
+                loading-text="提交中..."
+                class="submit-btn"
+              >
+                确认报名
+              </van-button>
+            </div>
+          </van-form>
+        </section>
+      </article>
+    </main>
+
+    <van-popup v-model:show="showDatePicker" position="bottom" round>
       <van-date-picker
-        v-if="datePickerType === 'date'"
         v-model="currentDateValue"
-        @confirm="onDateConfirm"
-        @cancel="showDatePicker = false"
-      />
-      <van-datetime-picker
-        v-else
-        v-model="currentDateValue"
-        type="datetime"
+        :type="pickerType"
         @confirm="onDateConfirm"
         @cancel="showDatePicker = false"
       />
     </van-popup>
 
-    <!-- 下拉选择器 -->
-    <van-popup v-model:show="showPicker" position="bottom">
+    <van-popup v-model:show="showPicker" position="bottom" round>
       <van-picker
         :columns="pickerOptions"
         @confirm="onPickerConfirm"
@@ -181,9 +177,10 @@
 import { ref, reactive, onMounted, computed } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { MobileActivityApi, MobileActivityVO } from '@/api/fabaosi/mobile-activity'
-import { FormApi, FormDetailVO } from '@/api/fabaosi/form'
+import { FormApi, FormDetailFieldVO, FormDetailVO } from '@/api/fabaosi/form'
 import { FormSubmissionApi } from '@/api/fabaosi/formsubmission'
 import { showToast, showSuccessToast } from 'vant'
+import { getStrDictOptions } from '@/utils/dict'
 
 defineOptions({ name: 'MobileActivityRegistration' })
 
@@ -199,9 +196,12 @@ const formData = reactive<Record<string, any>>({})
 const showPicker = ref(false)
 const showDatePicker = ref(false)
 const currentField = ref('')
-const datePickerType = ref('date')
-const currentDateValue = ref(new Date())
+const datePickerType = ref<'date' | 'datetime'>('date')
+const currentDateValue = ref<string[]>([])
 const pickerOptions = ref<{ text: string; value: string }[]>([])
+
+// 计算属性：日期选择器类型
+const pickerType = computed(() => datePickerType.value)
 
 onMounted(async () => {
   const activityId = Number(route.params.activityId)
@@ -243,15 +243,56 @@ onMounted(async () => {
   }
 })
 
-const parseOptions = (field: any) => {
+const formatDateTime = (value?: string) => {
+  if (!value) return ''
+  const date = new Date(value)
+  if (Number.isNaN(date.getTime())) return value
+  const year = date.getFullYear()
+  const month = `${date.getMonth() + 1}`.padStart(2, '0')
+  const day = `${date.getDate()}`.padStart(2, '0')
+  const hours = `${date.getHours()}`.padStart(2, '0')
+  const minutes = `${date.getMinutes()}`.padStart(2, '0')
+  return `${year}年${month}月${day}日 ${hours}:${minutes}`
+}
+
+const parseOptions = (field: FormDetailFieldVO) => {
   try {
-    if (field.optionItems) {
+    // 如果是字典选项
+    if (field.optionSource === 'DICT' && field.optionDictType) {
+      return getStrDictOptions(field.optionDictType as any)
+    }
+    // 如果是手动选项
+    if (field.optionSource === 'MANUAL' && field.optionItems) {
       return JSON.parse(field.optionItems)
     }
     return []
   } catch {
     return []
   }
+}
+
+// 获取显示标签
+const getDisplayLabel = (field: FormDetailFieldVO, value: any): string => {
+  if (!value && value !== 0) return ''
+  const options = parseOptions(field)
+  const option = options.find((item: any) => item.value === value || item.value === String(value))
+  return option ? option.label : value
+}
+
+const openPicker = (field: FormDetailFieldVO) => {
+  currentField.value = field.fieldCode
+  pickerOptions.value = parseOptions(field).map((item: any) => ({
+    text: item.label,
+    value: item.value
+  }))
+  showPicker.value = true
+}
+
+const openDatePicker = (fieldCode: string, type: 'date' | 'datetime') => {
+  showDatePicker.value = true
+  datePickerType.value = type
+  currentField.value = fieldCode
+  initCurrentDateValue(type)
 }
 
 const onPickerConfirm = ({ selectedOptions }: any) => {
@@ -263,7 +304,14 @@ const onPickerConfirm = ({ selectedOptions }: any) => {
 
 const onDateConfirm = ({ selectedValues }: any) => {
   if (selectedValues) {
-    const date = new Date(selectedValues[0], selectedValues[1] - 1, selectedValues[2] || 1)
+    const year = Number(selectedValues[0])
+    const month = Number(selectedValues[1])
+    const day = Number(selectedValues[2]) || 1
+    const hour = Number(selectedValues[3]) || 0
+    const minute = Number(selectedValues[4]) || 0
+    
+    const date = new Date(year, month - 1, day, hour, minute)
+    
     if (datePickerType.value === 'date') {
       formData['field_' + currentField.value] = formatDate(date, 'YYYY-MM-DD')
     } else {
@@ -288,6 +336,26 @@ const formatDate = (date: Date, format: string) => {
     .replace('HH', hours)
     .replace('mm', minutes)
     .replace('ss', seconds)
+}
+
+// 初始化日期选择器的值
+const initCurrentDateValue = (type: 'date' | 'datetime') => {
+  const now = new Date()
+  if (type === 'date') {
+    currentDateValue.value = [
+      String(now.getFullYear()),
+      String(now.getMonth() + 1).padStart(2, '0'),
+      String(now.getDate()).padStart(2, '0')
+    ]
+  } else {
+    currentDateValue.value = [
+      String(now.getFullYear()),
+      String(now.getMonth() + 1).padStart(2, '0'),
+      String(now.getDate()).padStart(2, '0'),
+      String(now.getHours()).padStart(2, '0'),
+      String(now.getMinutes()).padStart(2, '0')
+    ]
+  }
 }
 
 const onSubmit = async () => {
@@ -342,71 +410,305 @@ const onSubmit = async () => {
     submitLoading.value = false
   }
 }
+
+const goBack = () => {
+  router.back()
+}
+
+const goToDetail = () => {
+  if (!activity.value.id) return
+  router.push(`/mobile/activity/detail/${activity.value.id}`)
+}
 </script>
 
 <style scoped lang="scss">
 .mobile-activity-registration {
-  min-height: 100vh;
-  background: #f5f5f5;
-  padding-bottom: 20px;
+  --detail-bg: #151515;
+  --detail-panel: #1f1d19;
+  --detail-text: #e9e4da;
+  --detail-muted: #8c8982;
+  --detail-gold: #d7aa4d;
+  --detail-gold-strong: #f2c45b;
+  --field-bg: rgba(255, 255, 255, 0.06);
 
-  .activity-info-card {
-    margin: 12px;
+  position: relative;
+  height: 100vh;
+  overflow: hidden;
+  background:
+    radial-gradient(circle at 18% 18%, rgba(215, 170, 77, 0.14), transparent 28%),
+    linear-gradient(180deg, #181818 0%, var(--detail-bg) 58%, #101010 100%);
+  color: var(--detail-text);
+}
 
-    .activity-header {
-      padding: 16px;
-      background: white;
+.detail-nav {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  z-index: 10;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  height: 72px;
+  padding: 18px 18px 0;
+  pointer-events: none;
+}
 
-      .activity-title {
-        margin: 0 0 8px 0;
-        font-size: 20px;
-        font-weight: bold;
-        color: #333;
-      }
+.nav-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 38px;
+  height: 38px;
+  padding: 0;
+  border: 0;
+  border-radius: 999px;
+  background: rgba(0, 0, 0, 0.18);
+  color: #f2f0ea;
+  font-size: 25px;
+  pointer-events: auto;
+  backdrop-filter: blur(8px);
 
-      .activity-author {
-        margin: 0;
-        font-size: 14px;
-        color: #666;
-      }
-    }
+  &:active {
+    transform: scale(0.96);
+    opacity: 0.78;
+  }
+}
+
+.scroll-container {
+  height: 100%;
+  overflow-y: auto;
+  overflow-x: hidden;
+  -webkit-overflow-scrolling: touch;
+  scroll-behavior: smooth;
+
+  &::-webkit-scrollbar {
+    display: none;
   }
 
-  .form-card {
-    margin: 12px;
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
 
-    .form-header {
-      padding: 16px;
-      background: white;
-      border-bottom: 1px solid #f0f0f0;
+.registration-shell {
+  max-width: 760px;
+  min-height: 100%;
+  margin: 0 auto;
+  padding: 104px 18px 34px;
+}
 
-      .form-title {
-        margin: 0 0 4px 0;
-        font-size: 18px;
-        font-weight: bold;
-        color: #333;
-      }
+.activity-hero {
+  margin-bottom: 26px;
+}
 
-      .form-tip {
-        margin: 0;
-        font-size: 13px;
-        color: #999;
-      }
-    }
+.eyebrow {
+  display: inline-flex;
+  margin: 0 0 12px;
+  padding: 5px 12px;
+  border: 1px solid rgba(215, 170, 77, 0.3);
+  border-radius: 999px;
+  background: rgba(215, 170, 77, 0.1);
+  color: var(--detail-gold-strong);
+  font-size: 13px;
+  letter-spacing: 1.5px;
+}
 
-    .registration-form {
-      padding: 16px;
-      background: white;
+.activity-title {
+  margin: 0;
+  color: #eee9df;
+  font-size: 30px;
+  font-weight: 650;
+  line-height: 1.38;
+  letter-spacing: 0.5px;
+  word-break: break-word;
+}
 
-      .form-field {
-        margin-bottom: 16px;
-      }
+.activity-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px 16px;
+  margin-top: 18px;
+  color: var(--detail-muted);
+  font-size: 16px;
+  line-height: 1.5;
+}
 
-      .submit-btn-wrapper {
-        margin-top: 24px;
-        padding-top: 16px;
-      }
-    }
+.meta-item.author {
+  color: #b8d4e8;
+}
+
+.cover-section {
+  position: relative;
+  margin: 0 auto 24px;
+  overflow: hidden;
+  border-radius: 18px;
+  background: #2a261f;
+  box-shadow: 0 18px 44px rgba(0, 0, 0, 0.36);
+
+  &::before {
+    position: absolute;
+    inset: 0;
+    z-index: 1;
+    pointer-events: none;
+    content: '';
+    box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.06);
+  }
+}
+
+.cover-image {
+  display: block;
+  width: 100%;
+  min-height: 180px;
+  max-height: 360px;
+
+  :deep(img) {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+  }
+}
+
+.form-card {
+  overflow: hidden;
+  border: 1px solid rgba(215, 170, 77, 0.22);
+  border-radius: 22px;
+  background:
+    linear-gradient(135deg, rgba(215, 170, 77, 0.14), rgba(255, 255, 255, 0.035)),
+    var(--detail-panel);
+  box-shadow: 0 20px 48px rgba(0, 0, 0, 0.28);
+}
+
+.form-header {
+  padding: 22px 20px 16px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+.form-kicker {
+  color: var(--detail-gold);
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 1.4px;
+  text-transform: uppercase;
+}
+
+.form-title {
+  margin: 8px 0 6px;
+  color: #efe8dc;
+  font-size: 22px;
+  font-weight: 650;
+  line-height: 1.3;
+}
+
+.form-tip {
+  margin: 0;
+  color: #9f988d;
+  font-size: 14px;
+  line-height: 1.5;
+}
+
+.registration-form {
+  padding: 18px 16px 20px;
+}
+
+.form-field {
+  margin-bottom: 14px;
+}
+
+.option-group {
+  display: grid;
+  gap: 10px;
+  width: 100%;
+}
+
+.submit-btn-wrapper {
+  margin-top: 24px;
+}
+
+.submit-btn {
+  height: 52px;
+  border: 0;
+  background: linear-gradient(135deg, #f0c35f 0%, #b98023 100%);
+  color: #1d1609;
+  font-size: 18px;
+  font-weight: 700;
+  letter-spacing: 1px;
+  box-shadow: 0 10px 24px rgba(185, 128, 35, 0.34);
+
+  &:active {
+    transform: translateY(1px);
+    box-shadow: 0 6px 16px rgba(185, 128, 35, 0.28);
+  }
+}
+
+:deep(.van-cell) {
+  align-items: flex-start;
+  padding: 14px 14px;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  border-radius: 16px;
+  background: var(--field-bg);
+  color: var(--detail-text);
+
+  &::after {
+    display: none;
+  }
+}
+
+:deep(.van-field__label) {
+  width: 6.4em;
+  color: #cfc6b8;
+  font-size: 15px;
+  line-height: 26px;
+}
+
+:deep(.van-field__control) {
+  color: #f3efe7;
+  font-size: 15px;
+
+  &::placeholder {
+    color: #777169;
+  }
+}
+
+:deep(.van-field__right-icon) {
+  color: var(--detail-gold);
+}
+
+:deep(.van-field__error-message) {
+  color: #ffb3a7;
+}
+
+:deep(.van-cell--required::before) {
+  color: var(--detail-gold-strong);
+}
+
+:deep(.van-radio__label),
+:deep(.van-checkbox__label) {
+  color: #d8d2c7;
+  line-height: 1.5;
+}
+
+:deep(.van-radio__icon--checked .van-icon),
+:deep(.van-checkbox__icon--checked .van-icon) {
+  border-color: var(--detail-gold);
+  background: var(--detail-gold);
+}
+
+:deep(.van-popup) {
+  background: #f7f1e6;
+}
+
+@media (max-width: 375px) {
+  .registration-shell {
+    padding-right: 16px;
+    padding-left: 16px;
+  }
+
+  .activity-title {
+    font-size: 28px;
+  }
+
+  .activity-meta {
+    font-size: 15px;
   }
 }
 </style>

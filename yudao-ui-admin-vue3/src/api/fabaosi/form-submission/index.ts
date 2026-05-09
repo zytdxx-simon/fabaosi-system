@@ -55,6 +55,6 @@ export const FormSubmissionApi = {
     return await request.post({ url: '/fabaosi/form-submission/page', data })
   },
   exportExcel: async (data: FormSubmissionPageReqVO) => {
-    return await request.download({ url: '/fabaosi/form-submission/export-excel', data })
+    return await request.download({ url: '/fabaosi/form-submission/export-excel', method: 'POST', data })
   }
 }

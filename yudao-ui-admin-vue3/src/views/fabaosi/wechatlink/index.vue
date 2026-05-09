@@ -147,30 +147,20 @@
         </div>
       </div>
       <div class="mobile-content">
-        <div class="info-item">
-          <span class="info-label">链接名称：</span>
-          <span class="info-value">{{ previewData.name }}</span>
-        </div>
-        <div class="info-item">
-          <span class="info-label">链接URL：</span>
-          <span class="info-value url-text">{{ buildFullUrl(previewData) }}</span>
-        </div>
-        <div v-if="previewData.params" class="info-item">
-          <span class="info-label">链接参数：</span>
-          <pre class="params-json">{{ formatJson(previewData.params) }}</pre>
-        </div>
-        <div v-if="previewData.remark" class="info-item">
-          <span class="info-label">备注：</span>
-          <span class="info-value">{{ previewData.remark }}</span>
-        </div>
-        <div class="preview-actions">
-          <el-button type="primary" @click="copyUrl">
-            <Icon icon="ep:document-copy" /> 复制完整URL
-          </el-button>
-          <el-button @click="openInNewTab">
-            <Icon icon="ep:refresh" /> 在新窗口打开
-          </el-button>
-        </div>
+        <iframe 
+          :src="buildFullUrl(previewData)" 
+          class="mobile-iframe"
+          frameborder="0"
+          scrolling="auto"
+        ></iframe>
+      </div>
+      <div class="mobile-footer">
+        <el-button @click="copyUrl" type="primary" size="small">
+          <Icon icon="ep:document-copy" /> 复制URL
+        </el-button>
+        <el-button @click="openInNewTab" size="small">
+          <Icon icon="ep:refresh" /> 新窗口打开
+        </el-button>
       </div>
     </div>
   </el-dialog>
@@ -277,8 +267,36 @@ const handlePreview = (row: WechatLinkVO) => {
 
 /** 构建完整URL */
 const buildFullUrl = (data: WechatLinkVO) => {
+  if (!data.url) return ''
+  
+  // 如果URL已经是完整路径（以http开头），直接使用
+  if (data.url.startsWith('http://') || data.url.startsWith('https://')) {
+    let fullUrl = data.url
+    
+    // 如果有参数，添加到URL后面
+    if (data.params) {
+      try {
+        const params = JSON.parse(data.params)
+        const queryString = Object.keys(params)
+          .map(key => `${key}=${encodeURIComponent(params[key])}`)
+          .join('&')
+        if (queryString) {
+          fullUrl += (data.url.includes('?') ? '&' : '?') + queryString
+        }
+      } catch (e) {
+        console.error('参数解析失败', e)
+      }
+    }
+    
+    console.log('完整URL（绝对路径）:', fullUrl)
+    return fullUrl
+  }
+  
+  // 相对路径，拼接当前域名
   const baseUrl = window.location.origin
-  let fullUrl = baseUrl + data.url
+  // 确保 URL 以 / 开头
+  let path = data.url.startsWith('/') ? data.url : '/' + data.url
+  let fullUrl = baseUrl + path
   
   // 如果有参数，添加到URL后面
   if (data.params) {
@@ -295,6 +313,7 @@ const buildFullUrl = (data: WechatLinkVO) => {
     }
   }
   
+  console.log('完整URL（相对路径）:', fullUrl)
   return fullUrl
 }
 
@@ -362,52 +381,27 @@ onMounted(() => {
   }
   
   .mobile-content {
-    padding: 16px;
-    background: #f5f5f5;
-    min-height: 400px;
+    height: 600px;
+    background: #fff;
     
-    .info-item {
-      background: #fff;
-      padding: 12px;
-      margin-bottom: 12px;
-      border-radius: 8px;
-      
-      .info-label {
-        font-size: 14px;
-        color: #666;
-        font-weight: 500;
-      }
-      
-      .info-value {
-        font-size: 14px;
-        color: #333;
-        word-break: break-all;
-        
-        &.url-text {
-          color: #409eff;
-        }
-      }
-      
-      .params-json {
-        margin-top: 8px;
-        padding: 8px;
-        background: #f5f5f5;
-        border-radius: 4px;
-        font-size: 12px;
-        color: #666;
-        white-space: pre-wrap;
-        word-break: break-all;
-      }
+    .mobile-iframe {
+      width: 100%;
+      height: 100%;
+      border: none;
     }
+  }
+  
+  .mobile-footer {
+    padding: 12px;
+    background: #fff;
+    border-top: 1px solid #e4e7ed;
+    display: flex;
+    gap: 8px;
+    justify-content: center;
     
-    .preview-actions {
-      margin-top: 20px;
-      display: flex;
-      gap: 12px;
-      
-      .el-button {
-        flex: 1;
-      }
+    .el-button {
+      flex: 1;
+      max-width: 150px;
     }
   }
 }

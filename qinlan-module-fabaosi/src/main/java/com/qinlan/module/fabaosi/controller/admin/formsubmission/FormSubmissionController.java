@@ -37,6 +37,16 @@ public class FormSubmissionController {
         return success(submissionService.submit(reqVO));
     }
 
+    @GetMapping("/check-duplicate")
+    @Operation(summary = "检查姓名是否已报名")
+    public CommonResult<Boolean> checkDuplicate(
+            @RequestParam("formId") Long formId,
+            @RequestParam("bizType") String bizType,
+            @RequestParam("bizId") Long bizId,
+            @RequestParam("name") String name) {
+        return success(submissionService.checkDuplicateName(formId, bizType, bizId, name));
+    }
+
     @GetMapping("/get")
     @Operation(summary = "获取提交详情")
     @Parameter(name = "id", description = "编号", required = true, example = "1024")
@@ -51,6 +61,18 @@ public class FormSubmissionController {
     @PreAuthorize("@ss.hasPermission('fabaosi:form:submission:query')")
     public CommonResult<Boolean> delete(@RequestParam("id") Long id) {
         submissionService.deleteSubmission(id);
+        return success(true);
+    }
+
+    @PutMapping("/update-status")
+    @Operation(summary = "更新报名状态")
+    @Parameter(name = "id", description = "编号", required = true)
+    @Parameter(name = "status", description = "状态：1-已通过，2-已拒绝", required = true)
+    @PreAuthorize("@ss.hasPermission('fabaosi:form:submission:update')")
+    public CommonResult<Boolean> updateStatus(
+            @RequestParam("id") Long id,
+            @RequestParam("status") Integer status) {
+        submissionService.updateSubmissionStatus(id, status);
         return success(true);
     }
 

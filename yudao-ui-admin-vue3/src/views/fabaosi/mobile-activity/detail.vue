@@ -1,97 +1,296 @@
 <template>
-  <div class="mobile-activity-detail" v-loading="loading">
-    <!-- 封面图 -->
-    <div v-if="activity.coverImage" class="cover-image-wrapper">
-      <van-image
-        :src="activity.coverImage"
-        width="100%"
-        height="220"
-        fit="cover"
+  <div class="mobile-activity-detail">
+    <header class="detail-nav">
+      <button class="nav-btn" type="button" aria-label="返回" @click="goBack">
+        <van-icon name="arrow-left" />
+      </button>
+      <button class="nav-btn" type="button" aria-label="更多" @click="handleShare">
+        <van-icon name="ellipsis" />
+      </button>
+    </header>
+
+    <main ref="scrollRef" class="scroll-container" v-loading="loading">
+      <article class="article-shell">
+        <section class="article-header">
+          <h1 class="article-title">{{ activity.title }}</h1>
+          <div class="article-meta">
+            <span v-if="activity.author" class="meta-item author">{{ activity.author }}</span>
+            <span v-if="activity.createTime" class="meta-item">{{ formatDateTime(activity.createTime) }}</span>
+            <span class="meta-item">参与 {{ activity.participantCount || 0 }} 人</span>
+          </div>
+        </section>
+
+        <section v-if="activity.coverImage" class="cover-section">
+          <van-image :src="activity.coverImage" fit="cover" class="cover-image" />
+        </section>
+
+        <section class="content-section">
+          <div v-if="activity.graphicContent" class="rich-content" v-html="activity.graphicContent"></div>
+          <div v-else class="empty-content">
+            {{ activity.description || activity.introduction || '暂无活动详情' }}
+          </div>
+        </section>
+
+        <section v-if="activity.hasRegistrationForm" class="registration-section">
+          <!-- 未报名时显示报名按钮 -->
+          <button v-if="!registrationVisible && !hasRegistered" class="registration-btn" type="button" @click="openRegistration">
+            <span>立即报名</span>
+            <van-icon name="arrow-down" />
+          </button>
+          <p v-if="!registrationVisible && !hasRegistered" class="registration-tip">
+            点击后在当前页面填写报名表单，无需跳转页面。
+          </p>
+
+          <!-- 报名成功后显示友好提示 -->
+          <div v-if="hasRegistered" class="registration-success">
+            <van-icon name="checked" size="48" color="#07c160" />
+            <h3 class="success-title">报名成功</h3>
+            <p class="success-message">您已成功报名本次活动</p>
+            <p class="success-tip">请准时参加活动，如有疑问请联系客服</p>
+            <div class="continue-btn-wrapper">
+              <van-button round block @click="continueRegistration" class="continue-btn">
+                继续报名
+              </van-button>
+            </div>
+          </div>
+
+          <div v-if="registrationVisible" ref="registrationFormRef" class="form-card">
+            <div class="form-header">
+              <span class="form-kicker">Registration</span>
+              <h2 class="form-title">填写报名信息</h2>
+              <p class="form-tip">请确认信息准确，带星号字段为必填。</p>
+            </div>
+
+            <div v-if="formLoading" class="form-loading">报名表单加载中...</div>
+
+            <van-form v-else-if="registrationForm" @submit="onSubmit" class="registration-form">
+              <div v-for="field in registrationForm.fields" :key="field.id" class="form-field">
+                <van-field
+                  v-if="field.widgetType === 'INPUT'"
+                  v-model="formData['field_' + field.fieldCode]"
+                  :label="field.label"
+                  :placeholder="field.placeholder || '请输入' + field.label"
+                  :required="field.required"
+                  :maxlength="field.maxLength"
+                  :error-message="nameErrorMap[field.fieldCode]"
+                  @blur="checkNameDuplicate(field)"
+                />
+
+                <van-field
+                  v-else-if="field.widgetType === 'TEXTAREA'"
+                  v-model="formData['field_' + field.fieldCode]"
+                  :label="field.label"
+                  type="textarea"
+                  :rows="4"
+                  autosize
+                  :placeholder="field.placeholder || '请输入' + field.label"
+                  :required="field.required"
+                  :maxlength="field.maxLength"
+                />
+
+                <van-field
+                  v-else-if="field.widgetType === 'NUMBER'"
+                  v-model="formData['field_' + field.fieldCode]"
+                  :label="field.label"
+                  type="number"
+                  :placeholder="field.placeholder || '请输入' + field.label"
+                  :required="field.required"
+                />
+
+                <van-field
+                  v-else-if="field.widgetType === 'RADIO'"
+                  :label="field.label"
+                  :required="field.required"
+                >
+                  <template #input>
+                    <van-radio-group v-model="formData['field_' + field.fieldCode]" class="option-group">
+                      <van-radio v-for="item in parseOptions(field)" :key="item.value" :name="item.value">
+                        {{ item.label }}
+                      </van-radio>
+                    </van-radio-group>
+                  </template>
+                </van-field>
+
+                <van-field
+                  v-else-if="field.widgetType === 'SELECT'"
+                  :model-value="getDisplayLabel(field, formData['field_' + field.fieldCode])"
+                  :label="field.label"
+                  :placeholder="field.placeholder || '请选择' + field.label"
+                  :required="field.required"
+                  is-link
+                  readonly
+                  @click="openPicker(field)"
+                />
+
+                <van-field
+                  v-else-if="field.widgetType === 'CHECKBOX'"
+                  :label="field.label"
+                  :required="field.required"
+                >
+                  <template #input>
+                    <van-checkbox-group
+                      v-model="formData['field_' + field.fieldCode]"
+                      class="option-group"
+                    >
+                      <van-checkbox v-for="item in parseOptions(field)" :key="item.value" :name="item.value">
+                        {{ item.label }}
+                      </van-checkbox>
+                    </van-checkbox-group>
+                  </template>
+                </van-field>
+
+                <van-field
+                  v-else-if="field.widgetType === 'DATE'"
+                  v-model="formData['field_' + field.fieldCode]"
+                  :label="field.label"
+                  :placeholder="field.placeholder || '请选择日期'"
+                  :required="field.required"
+                  is-link
+                  readonly
+                  @click="openDatePicker(field.fieldCode, 'date')"
+                />
+
+                <van-field
+                  v-else-if="field.widgetType === 'DATETIME'"
+                  v-model="formData['field_' + field.fieldCode]"
+                  :label="field.label"
+                  :placeholder="field.placeholder || '请选择日期时间'"
+                  :required="field.required"
+                  is-link
+                  readonly
+                  @click="openDatePicker(field.fieldCode, 'datetime')"
+                />
+
+                <van-field
+                  v-else
+                  v-model="formData['field_' + field.fieldCode]"
+                  :label="field.label"
+                  :placeholder="field.placeholder || '请输入' + field.label"
+                  :required="field.required"
+                />
+              </div>
+
+              <div class="submit-btn-wrapper">
+                <van-button
+                  round
+                  block
+                  native-type="submit"
+                  :loading="submitLoading"
+                  loading-text="提交中..."
+                  class="submit-btn"
+                >
+                  提交报名
+                </van-button>
+              </div>
+            </van-form>
+
+            <div v-else class="form-loading">暂无可填写的报名表单。</div>
+          </div>
+        </section>
+
+        <nav class="article-pager" aria-label="上一篇下一篇">
+          <button
+            class="pager-item"
+            type="button"
+            :disabled="!previousActivity"
+            @click="goToNeighbor(previousActivity)"
+          >
+            <span class="pager-label">上一篇</span>
+            <span class="pager-title">{{ previousActivity?.title || '没有上一篇了' }}</span>
+          </button>
+          <button
+            class="pager-item"
+            type="button"
+            :disabled="!nextActivity"
+            @click="goToNeighbor(nextActivity)"
+          >
+            <span class="pager-label">下一篇</span>
+            <span class="pager-title">{{ nextActivity?.title || '没有下一篇了' }}</span>
+          </button>
+        </nav>
+      </article>
+    </main>
+
+    <van-popup v-model:show="showDatePicker" position="bottom" round>
+      <van-date-picker
+        v-model="currentDateValue"
+        :type="pickerType"
+        @confirm="onDateConfirm"
+        @cancel="showDatePicker = false"
       />
-    </div>
+    </van-popup>
 
-    <!-- 活动基本信息 -->
-    <van-cell-group inset class="info-group">
-      <div class="activity-title-section">
-        <h1 class="activity-title">{{ activity.title }}</h1>
-        <p v-if="activity.author" class="activity-author">
-          <van-icon name="user-o" /> {{ activity.author }}
-        </p>
-      </div>
-
-      <van-cell title="参与人数" :value="`${activity.participantCount || 0}人`">
-        <template #icon>
-          <van-icon name="friends-o" color="#1989fa" size="20" />
-        </template>
-      </van-cell>
-
-      <van-cell v-if="activity.needAccommodation" title="住宿安排">
-        <template #value>
-          <van-tag type="success" size="medium">提供住宿</van-tag>
-        </template>
-      </van-cell>
-
-      <van-cell v-if="activity.hasRegistrationForm" title="报名状态">
-        <template #value>
-          <van-tag type="primary" size="medium">开放报名</van-tag>
-        </template>
-      </van-cell>
-    </van-cell-group>
-
-    <!-- 图文内容 -->
-    <van-cell-group inset v-if="activity.graphicContent" class="content-group">
-      <div class="section-header">
-        <h2 class="section-title">活动详情</h2>
-      </div>
-      <div class="rich-content" v-html="activity.graphicContent"></div>
-    </van-cell-group>
-
-    <!-- 分享提示 -->
-    <van-cell-group inset class="share-group">
-      <div class="share-tip">
-        <van-icon name="share-o" size="20" />
-        <span>点击右上角可分享给好友</span>
-      </div>
-    </van-cell-group>
-
-    <!-- 底部操作栏 -->
-    <van-action-bar>
-      <van-action-bar-icon
-        icon="share-o"
-        text="分享"
-        @click="handleShare"
+    <van-popup v-model:show="showPicker" position="bottom" round>
+      <van-picker
+        :columns="pickerOptions"
+        @confirm="onPickerConfirm"
+        @cancel="showPicker = false"
       />
-      <van-action-bar-button
-        v-if="activity.hasRegistrationForm"
-        type="danger"
-        text="立即报名"
-        @click="goToRegistration"
-      />
-      <van-action-bar-button
-        v-else
-        type="primary"
-        text="返回列表"
-        @click="goBack"
-      />
-    </van-action-bar>
+    </van-popup>
   </div>
 </template>
 
 <script setup lang="ts">
-import { ref, onMounted } from 'vue'
+import { computed, nextTick, onMounted, reactive, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { MobileActivityApi, MobileActivityVO } from '@/api/fabaosi/mobile-activity'
-import { showToast } from 'vant'
+import { FormApi, FormDetailFieldVO, FormDetailVO } from '@/api/fabaosi/form'
+import { FormSubmissionApi } from '@/api/fabaosi/formsubmission'
+import { showSuccessToast, showToast } from 'vant'
+import { getStrDictOptions } from '@/utils/dict'
 
 defineOptions({ name: 'MobileActivityDetail' })
 
 const route = useRoute()
 const router = useRouter()
 const loading = ref(false)
+const formLoading = ref(false)
+const submitLoading = ref(false)
 const activity = ref<MobileActivityVO>({} as MobileActivityVO)
+const activityList = ref<MobileActivityVO[]>([])
+const scrollRef = ref<HTMLElement | null>(null)
+const registrationFormRef = ref<HTMLElement | null>(null)
+const registrationVisible = ref(false)
+const registrationForm = ref<FormDetailVO | null>(null)
+const formData = reactive<Record<string, any>>({})
+const showPicker = ref(false)
+const showDatePicker = ref(false)
+const currentField = ref('')
+const datePickerType = ref<'date' | 'datetime'>('date')
+const currentDateValue = ref<string[]>([])
+const pickerOptions = ref<{ text: string; value: string }[]>([])
 
-onMounted(async () => {
-  const id = Number(route.params.id)
+// 报名状态
+const hasRegistered = ref(false)
+
+// 姓名重复检测错误提示
+const nameErrorMap = reactive<Record<string, string>>({})
+
+const pickerType = computed(() => datePickerType.value)
+
+const sortedActivityList = computed(() => {
+  return [...activityList.value].sort((a, b) => {
+    const timeA = new Date(a.createTime || 0).getTime()
+    const timeB = new Date(b.createTime || 0).getTime()
+    return timeB - timeA
+  })
+})
+
+const currentIndex = computed(() => {
+  return sortedActivityList.value.findIndex((item) => item.id === activity.value.id)
+})
+
+const previousActivity = computed(() => {
+  if (currentIndex.value <= 0) return null
+  return sortedActivityList.value[currentIndex.value - 1]
+})
+
+const nextActivity = computed(() => {
+  if (currentIndex.value < 0) return null
+  return sortedActivityList.value[currentIndex.value + 1] || null
+})
+
+const loadActivity = async (id: number) => {
   if (!id) {
     showToast('活动ID无效')
     return
@@ -99,17 +298,302 @@ onMounted(async () => {
 
   loading.value = true
   try {
-    activity.value = await MobileActivityApi.getPublicDetail(id)
+    const [detail, listData] = await Promise.all([
+      MobileActivityApi.getPublicDetail(id),
+      MobileActivityApi.getPublicList({
+        pageNo: 1,
+        pageSize: 100
+      })
+    ])
+    activity.value = detail
+    activityList.value = listData?.list || []
+    registrationVisible.value = false
+    registrationForm.value = null
+    Object.keys(formData).forEach((key) => delete formData[key])
+
+    await nextTick()
+    scrollRef.value?.scrollTo({ top: 0, behavior: 'auto' })
   } catch (error) {
     console.error('加载活动详情失败:', error)
     showToast('加载失败，请重试')
   } finally {
     loading.value = false
   }
-})
+}
 
-const goToRegistration = () => {
-  router.push(`/mobile/activity/registration/${activity.value.id}`)
+const formatDateTime = (value?: string) => {
+  if (!value) return ''
+  const date = new Date(value)
+  if (Number.isNaN(date.getTime())) return value
+  const year = date.getFullYear()
+  const month = `${date.getMonth() + 1}`.padStart(2, '0')
+  const day = `${date.getDate()}`.padStart(2, '0')
+  const hours = `${date.getHours()}`.padStart(2, '0')
+  const minutes = `${date.getMinutes()}`.padStart(2, '0')
+  return `${year}年${month}月${day}日 ${hours}:${minutes}`
+}
+
+const parseOptions = (field: FormDetailFieldVO) => {
+  try {
+    // 如果是字典选项
+    if (field.optionSource === 'DICT' && field.optionDictType) {
+      return getStrDictOptions(field.optionDictType as any)
+    }
+    // 如果是手动选项
+    if (field.optionSource === 'MANUAL' && field.optionItems) {
+      return JSON.parse(field.optionItems)
+    }
+    return []
+  } catch {
+    return []
+  }
+}
+
+// 获取显示标签
+const getDisplayLabel = (field: FormDetailFieldVO, value: any): string => {
+  if (!value && value !== 0) return ''
+  const options = parseOptions(field)
+  const option = options.find((item: any) => item.value === value || item.value === String(value))
+  return option ? option.label : value
+}
+
+const initFormData = (formDetail: FormDetailVO) => {
+  Object.keys(formData).forEach((key) => delete formData[key])
+  formDetail.fields.forEach((field) => {
+    const fieldKey = 'field_' + field.fieldCode
+    if (field.widgetType === 'CHECKBOX') {
+      formData[fieldKey] = []
+    } else if (field.defaultValue) {
+      formData[fieldKey] = field.defaultValue
+    } else {
+      formData[fieldKey] = ''
+    }
+  })
+}
+
+const loadRegistrationForm = async () => {
+  if (registrationForm.value || !activity.value.registrationFormId) return
+
+  formLoading.value = true
+  try {
+    const formDetail = await FormApi.detail(activity.value.registrationFormId)
+    registrationForm.value = formDetail
+    initFormData(formDetail)
+  } catch (error) {
+    console.error('加载报名表单失败:', error)
+    showToast('报名表单加载失败，请重试')
+  } finally {
+    formLoading.value = false
+  }
+}
+
+const openRegistration = async () => {
+  registrationVisible.value = true
+  await loadRegistrationForm()
+  await nextTick()
+  registrationFormRef.value?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+}
+
+// 继续报名
+const continueRegistration = async () => {
+  // 清空表单，重新填写
+  registrationVisible.value = true
+  // 清空姓名错误提示
+  Object.keys(nameErrorMap).forEach(key => delete nameErrorMap[key])
+  if (registrationForm.value) {
+    initFormData(registrationForm.value)
+  } else {
+    await loadRegistrationForm()
+  }
+  await nextTick()
+  registrationFormRef.value?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+}
+
+// 检查姓名是否重复
+const checkNameDuplicate = async (field: FormDetailFieldVO) => {
+  // 只检查姓名字段
+  const nameFieldCodes = ['name', 'Name', 'NAME', 'xingming', '姓名']
+  if (!nameFieldCodes.includes(field.fieldCode)) {
+    return
+  }
+
+  const nameValue = formData['field_' + field.fieldCode]
+  if (!nameValue || !nameValue.trim()) {
+    // 清空错误
+    delete nameErrorMap[field.fieldCode]
+    return
+  }
+
+  try {
+    const isDuplicate = await FormSubmissionApi.checkDuplicate(
+      registrationForm.value!.id!,
+      'activity',
+      activity.value.id,
+      nameValue.trim()
+    )
+
+    if (isDuplicate) {
+      nameErrorMap[field.fieldCode] = `${nameValue}本次活动已经报名`
+    } else {
+      delete nameErrorMap[field.fieldCode]
+    }
+  } catch (error) {
+    console.error('检查姓名重复失败:', error)
+  }
+}
+
+const openPicker = (field: FormDetailFieldVO) => {
+  currentField.value = field.fieldCode
+  pickerOptions.value = parseOptions(field).map((item: any) => ({
+    text: item.label,
+    value: item.value
+  }))
+  showPicker.value = true
+}
+
+const openDatePicker = (fieldCode: string, type: 'date' | 'datetime') => {
+  showDatePicker.value = true
+  datePickerType.value = type
+  currentField.value = fieldCode
+  initCurrentDateValue(type)
+}
+
+const onPickerConfirm = ({ selectedOptions }: any) => {
+  if (selectedOptions && selectedOptions[0]) {
+    formData['field_' + currentField.value] = selectedOptions[0].value
+  }
+  showPicker.value = false
+}
+
+const onDateConfirm = ({ selectedValues }: any) => {
+  if (selectedValues) {
+    const year = Number(selectedValues[0])
+    const month = Number(selectedValues[1])
+    const day = Number(selectedValues[2]) || 1
+    const hour = Number(selectedValues[3]) || 0
+    const minute = Number(selectedValues[4]) || 0
+    const date = new Date(year, month - 1, day, hour, minute)
+
+    if (datePickerType.value === 'date') {
+      formData['field_' + currentField.value] = formatDate(date, 'YYYY-MM-DD')
+    } else {
+      formData['field_' + currentField.value] = formatDate(date, 'YYYY-MM-DD HH:mm:ss')
+    }
+  }
+  showDatePicker.value = false
+}
+
+const formatDate = (date: Date, format: string) => {
+  const year = date.getFullYear()
+  const month = String(date.getMonth() + 1).padStart(2, '0')
+  const day = String(date.getDate()).padStart(2, '0')
+  const hours = String(date.getHours()).padStart(2, '0')
+  const minutes = String(date.getMinutes()).padStart(2, '0')
+  const seconds = String(date.getSeconds()).padStart(2, '0')
+
+  return format
+    .replace('YYYY', String(year))
+    .replace('MM', month)
+    .replace('DD', day)
+    .replace('HH', hours)
+    .replace('mm', minutes)
+    .replace('ss', seconds)
+}
+
+const initCurrentDateValue = (type: 'date' | 'datetime') => {
+  const now = new Date()
+  if (type === 'date') {
+    currentDateValue.value = [
+      String(now.getFullYear()),
+      String(now.getMonth() + 1).padStart(2, '0'),
+      String(now.getDate()).padStart(2, '0')
+    ]
+  } else {
+    currentDateValue.value = [
+      String(now.getFullYear()),
+      String(now.getMonth() + 1).padStart(2, '0'),
+      String(now.getDate()).padStart(2, '0'),
+      String(now.getHours()).padStart(2, '0'),
+      String(now.getMinutes()).padStart(2, '0')
+    ]
+  }
+}
+
+const onSubmit = async () => {
+  if (!registrationForm.value) return
+
+  for (const field of registrationForm.value.fields) {
+    if (field.required) {
+      const fieldKey = 'field_' + field.fieldCode
+      const value = formData[fieldKey]
+      if (!value || (Array.isArray(value) && value.length === 0)) {
+        showToast(`请填写${field.label}`)
+        return
+      }
+    }
+  }
+
+  // 提交前检查是否有姓名重复错误
+  const nameFieldCodes = ['name', 'Name', 'NAME', 'xingming', '姓名']
+  for (const fieldCode of nameFieldCodes) {
+    if (nameErrorMap[fieldCode]) {
+      showToast(nameErrorMap[fieldCode])
+      return
+    }
+  }
+
+  submitLoading.value = true
+  try {
+    const values = registrationForm.value.fields.map((field) => {
+      const fieldKey = 'field_' + field.fieldCode
+      let value = formData[fieldKey]
+
+      if (field.widgetType === 'CHECKBOX' && Array.isArray(value)) {
+        value = JSON.stringify(value)
+      }
+
+      return {
+        fieldCode: field.fieldCode,
+        value: value !== undefined && value !== null ? String(value) : ''
+      }
+    })
+
+    await FormSubmissionApi.submit({
+      formId: registrationForm.value.id!,
+      bizType: 'activity',
+      bizId: activity.value.id,
+      values
+    })
+
+    showSuccessToast('报名成功')
+    hasRegistered.value = true // 标记已报名
+    registrationVisible.value = false
+    registrationForm.value = null
+    Object.keys(formData).forEach((key) => delete formData[key])
+  } catch (error: any) {
+    console.error('报名失败:', error)
+    // 处理重复报名错误
+    const errorMsg = error?.message || error?.response?.data?.msg || ''
+    
+    // 检查是否是重复报名错误（支持多种格式）
+    if (errorMsg.includes('已报名本次活动') || errorMsg.includes('已经报名')) {
+      // 提取姓名：错误格式为"[张三]已报名本次活动"
+      const match = errorMsg.match(/\[(.+?)\]/)
+      const name = match ? match[1] : '您'
+      showToast(`${name}本次活动已经报名`)
+      return // 直接返回，不再显示其他提示
+    }
+    
+    // 其他错误才显示通用提示
+    showToast('报名失败，请重试')
+  } finally {
+    submitLoading.value = false
+  }
+}
+
+const goToNeighbor = (target?: MobileActivityVO | null) => {
+  if (!target?.id) return
+  router.push(`/mobile/activity/detail/${target.id}`)
 }
 
 const goBack = () => {
@@ -119,94 +603,503 @@ const goBack = () => {
 const handleShare = () => {
   showToast('请使用右上角分享')
 }
+
+onMounted(() => {
+  loadActivity(Number(route.params.id))
+})
+
+watch(
+  () => route.params.id,
+  (id) => {
+    loadActivity(Number(id))
+  }
+)
 </script>
 
 <style scoped lang="scss">
 .mobile-activity-detail {
-  min-height: 100vh;
-  background: #f5f5f5;
-  padding-bottom: 60px;
+  --detail-bg: #151515;
+  --detail-panel: #1f1d19;
+  --detail-text: #e9e4da;
+  --detail-muted: #8c8982;
+  --detail-gold: #d7aa4d;
+  --detail-gold-strong: #f2c45b;
+  --field-bg: rgba(255, 255, 255, 0.06);
 
-  .cover-image-wrapper {
+  position: relative;
+  height: 100vh;
+  overflow: hidden;
+  background:
+    radial-gradient(circle at 18% 18%, rgba(215, 170, 77, 0.14), transparent 28%),
+    linear-gradient(180deg, #181818 0%, var(--detail-bg) 58%, #101010 100%);
+  color: var(--detail-text);
+}
+
+.detail-nav {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  z-index: 10;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  height: 72px;
+  padding: 18px 18px 0;
+  pointer-events: none;
+}
+
+.nav-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 38px;
+  height: 38px;
+  padding: 0;
+  border: 0;
+  border-radius: 999px;
+  background: rgba(0, 0, 0, 0.18);
+  color: #f2f0ea;
+  font-size: 28px;
+  pointer-events: auto;
+  backdrop-filter: blur(8px);
+
+  &:active {
+    transform: scale(0.96);
+    opacity: 0.78;
+  }
+}
+
+.scroll-container {
+  height: 100%;
+  overflow-y: auto;
+  overflow-x: hidden;
+  -webkit-overflow-scrolling: touch;
+  scroll-behavior: smooth;
+
+  &::-webkit-scrollbar {
+    display: none;
+  }
+
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+
+.article-shell {
+  max-width: 760px;
+  min-height: 100%;
+  margin: 0 auto;
+  padding: 108px 18px 34px;
+}
+
+.article-header {
+  margin-bottom: 34px;
+}
+
+.article-title {
+  margin: 0;
+  color: #eee9df;
+  font-size: 31px;
+  font-weight: 650;
+  line-height: 1.38;
+  letter-spacing: 0.5px;
+  word-break: break-word;
+}
+
+.article-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px 16px;
+  margin-top: 18px;
+  color: var(--detail-muted);
+  font-size: 16px;
+  line-height: 1.5;
+}
+
+.meta-item.author {
+  color: #b8d4e8;
+}
+
+.cover-section {
+  position: relative;
+  margin: 0 auto 28px;
+  overflow: hidden;
+  border-radius: 18px;
+  background: #2a261f;
+  box-shadow: 0 18px 44px rgba(0, 0, 0, 0.36);
+
+  &::before {
+    position: absolute;
+    inset: 0;
+    z-index: 1;
+    pointer-events: none;
+    content: '';
+    box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.06);
+  }
+}
+
+.cover-image {
+  display: block;
+  width: 100%;
+  min-height: 260px;
+  max-height: 560px;
+
+  :deep(img) {
     width: 100%;
+    height: 100%;
+    object-fit: cover;
+  }
+}
+
+.content-section {
+  margin-top: 22px;
+}
+
+.rich-content {
+  color: #d8d2c7;
+  font-size: 17px;
+  line-height: 1.9;
+  word-break: break-word;
+
+  :deep(*) {
+    max-width: 100%;
+  }
+
+  :deep(p) {
+    margin: 14px 0;
+  }
+
+  :deep(img) {
+    display: block;
+    max-width: 100%;
+    height: auto;
+    margin: 18px auto;
+    border-radius: 14px;
+  }
+
+  :deep(a) {
+    color: var(--detail-gold-strong);
+  }
+
+  :deep(blockquote) {
+    margin: 18px 0;
+    padding: 12px 16px;
+    border-left: 3px solid var(--detail-gold);
+    background: rgba(255, 255, 255, 0.05);
+    color: #c9c1b3;
+  }
+
+  :deep(table) {
+    width: 100%;
+    margin: 16px 0;
     overflow: hidden;
+    border-collapse: collapse;
+    border-radius: 10px;
   }
 
-  .info-group {
-    margin: 12px;
+  :deep(td),
+  :deep(th) {
+    padding: 9px;
+    border: 1px solid rgba(255, 255, 255, 0.14);
+  }
+}
 
-    .activity-title-section {
-      padding: 20px 16px 16px;
-      background: white;
+.empty-content {
+  padding: 22px;
+  border: 1px dashed rgba(215, 170, 77, 0.32);
+  border-radius: 16px;
+  color: #bdb4a6;
+  font-size: 16px;
+  line-height: 1.8;
+  background: rgba(255, 255, 255, 0.035);
+}
 
-      .activity-title {
-        margin: 0 0 12px 0;
-        font-size: 22px;
-        font-weight: bold;
-        color: #333;
-        line-height: 1.4;
-      }
+.registration-section {
+  margin: 34px 0 26px;
+  padding: 18px;
+  border: 1px solid rgba(215, 170, 77, 0.28);
+  border-radius: 20px;
+  background:
+    linear-gradient(135deg, rgba(215, 170, 77, 0.18), rgba(255, 255, 255, 0.04)),
+    var(--detail-panel);
+  box-shadow: 0 18px 40px rgba(0, 0, 0, 0.24);
+}
 
-      .activity-author {
-        margin: 0;
-        font-size: 14px;
-        color: #666;
-        display: flex;
-        align-items: center;
-        gap: 4px;
-      }
-    }
+.registration-btn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  width: 100%;
+  height: 52px;
+  padding: 0 22px;
+  border: 0;
+  border-radius: 999px;
+  background: linear-gradient(135deg, #f0c35f 0%, #b98023 100%);
+  color: #1d1609;
+  font-size: 18px;
+  font-weight: 700;
+  letter-spacing: 1px;
+  box-shadow: 0 10px 24px rgba(185, 128, 35, 0.34);
+
+  &:active {
+    transform: translateY(1px);
+    box-shadow: 0 6px 16px rgba(185, 128, 35, 0.28);
+  }
+}
+
+.registration-tip {
+  margin: 12px 4px 0;
+  color: #9f988d;
+  font-size: 13px;
+  line-height: 1.5;
+  text-align: center;
+}
+
+// 报名成功提示
+.registration-success {
+  padding: 40px 20px;
+  text-align: center;
+  background: rgba(7, 193, 96, 0.08);
+  border-radius: 16px;
+  border: 2px solid rgba(7, 193, 96, 0.3);
+
+  .success-title {
+    margin: 16px 0 12px;
+    font-size: 24px;
+    font-weight: bold;
+    color: #07c160;
   }
 
-  .content-group {
-    margin: 12px;
-    padding: 16px;
-    background: white;
-    border-radius: 12px;
-
-    .section-header {
-      margin-bottom: 16px;
-      padding-bottom: 12px;
-      border-bottom: 2px solid #1989fa;
-
-      .section-title {
-        margin: 0;
-        font-size: 18px;
-        font-weight: bold;
-        color: #333;
-      }
-    }
-
-    .rich-content {
-      font-size: 15px;
-      line-height: 1.8;
-      color: #666;
-
-      :deep(img) {
-        max-width: 100%;
-        height: auto;
-        border-radius: 8px;
-        margin: 12px 0;
-      }
-
-      :deep(p) {
-        margin: 12px 0;
-      }
-    }
+  .success-message {
+    margin: 0 0 12px;
+    font-size: 16px;
+    color: #333;
+    line-height: 1.6;
   }
 
-  .share-group {
-    margin: 12px;
+  .success-tip {
+    margin: 0 0 20px;
+    font-size: 14px;
+    color: #666;
+    line-height: 1.5;
+  }
 
-    .share-tip {
-      padding: 16px;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      gap: 8px;
-      color: #666;
-      font-size: 14px;
+  // 继续报名按钮包装器
+  .continue-btn-wrapper {
+    margin-top: 24px;
+  }
+
+  // 继续报名按钮
+  .continue-btn {
+    height: 52px;
+    border: 0;
+    background: linear-gradient(135deg, #07c160 0%, #05a850 100%);
+    color: white;
+    font-size: 18px;
+    font-weight: 700;
+    letter-spacing: 1px;
+    box-shadow: 0 10px 24px rgba(7, 193, 96, 0.34);
+
+    &:active {
+      transform: translateY(1px);
+      box-shadow: 0 6px 16px rgba(7, 193, 96, 0.28);
     }
+  }
+}
+
+.form-card {
+  overflow: hidden;
+  border: 1px solid rgba(215, 170, 77, 0.22);
+  border-radius: 18px;
+  background:
+    linear-gradient(135deg, rgba(215, 170, 77, 0.14), rgba(255, 255, 255, 0.035)),
+    var(--detail-panel);
+}
+
+.form-header {
+  padding: 18px 2px 16px;
+}
+
+.form-kicker {
+  color: var(--detail-gold);
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 1.4px;
+  text-transform: uppercase;
+}
+
+.form-title {
+  margin: 8px 0 6px;
+  color: #efe8dc;
+  font-size: 22px;
+  font-weight: 650;
+  line-height: 1.3;
+}
+
+.form-tip {
+  margin: 0;
+  color: #9f988d;
+  font-size: 14px;
+  line-height: 1.5;
+}
+
+.registration-form {
+  padding: 2px 0 4px;
+}
+
+.form-field {
+  margin-bottom: 14px;
+}
+
+.option-group {
+  display: grid;
+  gap: 10px;
+  width: 100%;
+}
+
+.submit-btn-wrapper {
+  margin-top: 24px;
+}
+
+.submit-btn {
+  height: 52px;
+  border: 0;
+  background: linear-gradient(135deg, #f0c35f 0%, #b98023 100%);
+  color: #1d1609;
+  font-size: 18px;
+  font-weight: 700;
+  letter-spacing: 1px;
+  box-shadow: 0 10px 24px rgba(185, 128, 35, 0.34);
+
+  &:active {
+    transform: translateY(1px);
+    box-shadow: 0 6px 16px rgba(185, 128, 35, 0.28);
+  }
+}
+
+.form-loading {
+  padding: 20px 0 8px;
+  color: #bdb4a6;
+  font-size: 15px;
+  text-align: center;
+}
+
+:deep(.van-cell) {
+  align-items: flex-start;
+  padding: 14px 14px;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  border-radius: 16px;
+  background: var(--field-bg);
+  color: var(--detail-text);
+
+  &::after {
+    display: none;
+  }
+}
+
+:deep(.van-field__label) {
+  width: 6.4em;
+  color: #cfc6b8;
+  font-size: 15px;
+  line-height: 26px;
+}
+
+:deep(.van-field__control) {
+  color: #f3efe7;
+  font-size: 15px;
+
+  &::placeholder {
+    color: #777169;
+  }
+}
+
+:deep(.van-field__right-icon) {
+  color: var(--detail-gold);
+}
+
+:deep(.van-field__error-message) {
+  color: #ffb3a7;
+}
+
+:deep(.van-cell--required::before) {
+  color: var(--detail-gold-strong);
+}
+
+:deep(.van-radio__label),
+:deep(.van-checkbox__label) {
+  color: #d8d2c7;
+  line-height: 1.5;
+}
+
+:deep(.van-radio__icon--checked .van-icon),
+:deep(.van-checkbox__icon--checked .van-icon) {
+  border-color: var(--detail-gold);
+  background: var(--detail-gold);
+}
+
+:deep(.van-popup) {
+  background: #f7f1e6;
+}
+
+.article-pager {
+  display: grid;
+  gap: 12px;
+  margin-top: 28px;
+  padding-top: 18px;
+  border-top: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+.pager-item {
+  display: grid;
+  grid-template-columns: 72px 1fr;
+  gap: 12px;
+  align-items: center;
+  width: 100%;
+  min-height: 54px;
+  padding: 13px 14px;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  border-radius: 14px;
+  background: rgba(255, 255, 255, 0.045);
+  color: inherit;
+  text-align: left;
+
+  &:not(:disabled):active {
+    background: rgba(215, 170, 77, 0.12);
+  }
+
+  &:disabled {
+    color: #64615b;
+  }
+}
+
+.pager-label {
+  color: var(--detail-gold);
+  font-size: 14px;
+  white-space: nowrap;
+}
+
+.pager-title {
+  overflow: hidden;
+  color: currentColor;
+  font-size: 15px;
+  line-height: 1.45;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+@media (max-width: 375px) {
+  .article-shell {
+    padding-right: 16px;
+    padding-left: 16px;
+  }
+
+  .article-title {
+    font-size: 28px;
+  }
+
+  .article-meta {
+    font-size: 15px;
   }
 }
 </style>

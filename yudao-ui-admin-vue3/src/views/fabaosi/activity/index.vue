@@ -130,9 +130,9 @@
           <el-button
             link
             type="success"
-            @click="openView(scope.row.id)"
+            @click="openSubmissionList(scope.row)"
           >
-            查看
+            查看报名
           </el-button>
           <el-button
             link
@@ -163,6 +163,7 @@
 
   <ActivityForm ref="formRef" @success="getList" />
   <ActivityView ref="viewRef" />
+  <SubmissionListDialog ref="submissionListRef" />
 </template>
 
 <script lang="ts" setup>
@@ -172,6 +173,7 @@ import { ActivityApi, ActivityVO } from '@/api/fabaosi/activity'
 import { FormApi, FormVO } from '@/api/fabaosi/form'
 import ActivityForm from './ActivityForm.vue'
 import ActivityView from './ActivityView.vue'
+import SubmissionListDialog from './SubmissionListDialog.vue'
 
 defineOptions({ name: 'FabaosiActivity' })
 
@@ -246,6 +248,12 @@ const openForm = (type: string, id?: number) => {
 const viewRef = ref()
 const openView = (id: number) => {
   viewRef.value.open(id)
+}
+
+/** 查看报名列表 */
+const submissionListRef = ref()
+const openSubmissionList = (activity: ActivityVO) => {
+  submissionListRef.value.open(activity)
 }
 
 /** 删除 */
