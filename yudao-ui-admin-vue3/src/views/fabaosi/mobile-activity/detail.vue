@@ -33,13 +33,21 @@
 
         <section v-if="activity.hasRegistrationForm" class="registration-section">
           <!-- 未报名时显示报名按钮 -->
-          <button v-if="!registrationVisible && !hasRegistered" class="registration-btn" type="button" @click="openRegistration">
+          <button v-if="!registrationVisible && !hasRegistered && !isActivityFull" class="registration-btn" type="button" @click="openRegistration">
             <span>立即报名</span>
             <van-icon name="arrow-down" />
           </button>
-          <p v-if="!registrationVisible && !hasRegistered" class="registration-tip">
+          <p v-if="!registrationVisible && !hasRegistered && !isActivityFull" class="registration-tip">
             点击后在当前页面填写报名表单，无需跳转页面。
           </p>
+
+          <!-- 人数已满提示 -->
+          <div v-if="!registrationVisible && !hasRegistered && isActivityFull" class="activity-full-tip">
+            <van-icon name="info-o" size="32" color="#ff976a" />
+            <h3 class="full-title">人数已满</h3>
+            <p class="full-message">本次活动报名人数已达上限</p>
+            <p class="full-tip">请关注其他活动或联系客服咨询</p>
+          </div>
 
           <!-- 报名成功后显示友好提示 -->
           <div v-if="hasRegistered" class="registration-success">
@@ -56,7 +64,6 @@
 
           <div v-if="registrationVisible" ref="registrationFormRef" class="form-card">
             <div class="form-header">
-              <span class="form-kicker">Registration</span>
               <h2 class="form-title">填写报名信息</h2>
               <p class="form-tip">请确认信息准确，带星号字段为必填。</p>
             </div>
@@ -69,6 +76,7 @@
                   v-if="field.widgetType === 'INPUT'"
                   v-model="formData['field_' + field.fieldCode]"
                   :label="field.label"
+                  :label-class="field.required ? 'required-label' : ''"
                   :placeholder="field.placeholder || '请输入' + field.label"
                   :required="field.required"
                   :maxlength="field.maxLength"
@@ -267,6 +275,15 @@ const hasRegistered = ref(false)
 const nameErrorMap = reactive<Record<string, string>>({})
 
 const pickerType = computed(() => datePickerType.value)
+
+// 判断活动是否人数已满
+const isActivityFull = computed(() => {
+  if (!activity.value.participantCount || activity.value.participantCount === 0) {
+    return false // 0或null表示无限制
+  }
+  const registered = activity.value.registeredCount || 0
+  return registered >= activity.value.participantCount
+})
 
 const sortedActivityList = computed(() => {
   return [...activityList.value].sort((a, b) => {
@@ -522,11 +539,25 @@ const initCurrentDateValue = (type: 'date' | 'datetime') => {
 const onSubmit = async () => {
   if (!registrationForm.value) return
 
+  // 验证必填字段
   for (const field of registrationForm.value.fields) {
     if (field.required) {
       const fieldKey = 'field_' + field.fieldCode
       const value = formData[fieldKey]
-      if (!value || (Array.isArray(value) && value.length === 0)) {
+      
+      // 检查字段是否为空
+      let isEmpty = false
+      if (value === undefined || value === null || value === '') {
+        isEmpty = true
+      } else if (Array.isArray(value) && value.length === 0) {
+        // 复选框等数组类型
+        isEmpty = true
+      } else if (typeof value === 'string' && value.trim() === '') {
+        // 字符串只包含空格
+        isEmpty = true
+      }
+      
+      if (isEmpty) {
         showToast(`请填写${field.label}`)
         return
       }
@@ -823,6 +854,15 @@ watch(
     linear-gradient(135deg, rgba(215, 170, 77, 0.18), rgba(255, 255, 255, 0.04)),
     var(--detail-panel);
   box-shadow: 0 18px 40px rgba(0, 0, 0, 0.24);
+
+  // 必填字段红色星号样式
+  :deep(.van-field) {
+    &[required] .van-field__label::before {
+      content: '*';
+      color: #ee0a24;
+      margin-right: 2px;
+    }
+  }
 }
 
 .registration-btn {
@@ -854,6 +894,36 @@ watch(
   font-size: 13px;
   line-height: 1.5;
   text-align: center;
+}
+
+// 人数已满提示
+.activity-full-tip {
+  padding: 40px 20px;
+  text-align: center;
+  background: rgba(255, 151, 106, 0.08);
+  border-radius: 16px;
+  border: 2px solid rgba(255, 151, 106, 0.3);
+
+  .full-title {
+    margin: 16px 0 12px;
+    font-size: 24px;
+    font-weight: bold;
+    color: #ff976a;
+  }
+
+  .full-message {
+    margin: 0 0 12px;
+    font-size: 16px;
+    color: #333;
+    line-height: 1.6;
+  }
+
+  .full-tip {
+    margin: 0;
+    font-size: 14px;
+    color: #999;
+    line-height: 1.5;
+  }
 }
 
 // 报名成功提示

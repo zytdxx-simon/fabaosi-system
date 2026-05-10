@@ -16,7 +16,7 @@ public class ActivityPageReqVO extends PageParam {
     @Schema(description = "标题", example = "禅修")
     private String title;
 
-    @Schema(description = "是否住宿", example = "true")
+    @Schema(description = "允许住宿", example = "true")
     private Boolean needAccommodation;
 
     @Schema(description = "关联报名表单编号", example = "2048")

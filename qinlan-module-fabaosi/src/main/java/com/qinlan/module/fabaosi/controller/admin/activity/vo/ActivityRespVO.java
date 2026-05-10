@@ -44,12 +44,15 @@ public class ActivityRespVO {
     @ExcelProperty("参与人数")
     private Integer participantCount;
 
+    @Schema(description = "已报名人数", example = "15")
+    private Integer registeredCount;
+
     @Schema(description = "要求", example = "身心健康，请着宽松衣物")
     @ExcelProperty("要求")
     private String requirements;
 
-    @Schema(description = "是否住宿", example = "true")
-    @ExcelProperty("是否住宿")
+    @Schema(description = "允许住宿", example = "true")
+    @ExcelProperty("允许住宿")
     private Boolean needAccommodation;
 
     @Schema(description = "是否有报名表单", example = "true")

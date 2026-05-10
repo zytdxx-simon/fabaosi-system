@@ -49,6 +49,7 @@ export interface MobileActivityVO {
   graphicContent?: string
   introduction?: string
   participantCount?: number
+  registeredCount?: number
   requirements?: string
   needAccommodation?: boolean
   hasRegistrationForm?: boolean

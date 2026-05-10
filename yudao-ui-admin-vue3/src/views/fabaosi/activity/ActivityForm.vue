@@ -41,11 +41,13 @@
               :min="0"
               :precision="0"
               class="!w-100%"
+              placeholder="0表示无限制"
             />
+            <div class="el-form-item__tip">提示：0 表示无人数限制</div>
           </el-form-item>
         </el-col>
         <el-col :span="12">
-          <el-form-item label="是否住宿" prop="needAccommodation">
+          <el-form-item label="允许住宿" prop="needAccommodation">
             <el-switch
               v-model="formData.needAccommodation"
               active-text="是"

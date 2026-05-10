@@ -27,6 +27,8 @@ public interface ErrorCodeConstants {
     ErrorCode FORM_SUBMISSION_FIELD_REQUIRED = new ErrorCode(1_200_004_001, "字段[{}]不能为空");
     ErrorCode FORM_SUBMISSION_FIELD_INVALID = new ErrorCode(1_200_004_002, "字段[{}]的值不合法：{}");
     ErrorCode FORM_SUBMISSION_DUPLICATE_NAME = new ErrorCode(1_200_004_003, "[{}]已报名本次活动");
+    ErrorCode FORM_SUBMISSION_IN_BLACKLIST = new ErrorCode(1_200_004_004, "[{}]已被拒绝，原因：{}");
+    ErrorCode FORM_SUBMISSION_ACTIVITY_FULL = new ErrorCode(1_200_004_005, "活动人数已满，无法报名");
 
     // ========== Wechat Link 1-200-005-000 ==========
     ErrorCode WECHAT_LINK_NOT_EXISTS = new ErrorCode(1_200_005_000, "公众号链接不存在");

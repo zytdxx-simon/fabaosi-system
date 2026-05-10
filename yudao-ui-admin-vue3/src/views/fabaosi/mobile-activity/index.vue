@@ -67,7 +67,7 @@
 </template>
 
 <script setup lang="ts">
-import { computed, ref } from 'vue'
+import { computed, ref, onActivated } from 'vue'
 import { useRouter } from 'vue-router'
 import { MobileActivityApi, MobileActivityVO } from '@/api/fabaosi/mobile-activity'
 
@@ -84,6 +84,7 @@ const pageNo = ref(1)
 const pageSize = 10
 const sortOrder = ref<SortOrder>('desc')
 const total = ref(0)
+let hasLoaded = false // 标记是否已经加载过数据
 
 const displayList = computed(() => {
   const sorted = [...list.value]
@@ -96,6 +97,12 @@ const displayList = computed(() => {
 })
 
 const onLoad = async () => {
+  // 如果已经加载完成所有数据，不再加载
+  if (finished.value) {
+    loading.value = false
+    return
+  }
+
   try {
     const data = await MobileActivityApi.getPublicList({
       pageNo: pageNo.value,
@@ -104,15 +111,22 @@ const onLoad = async () => {
     total.value = data.total || 0
 
     if (refreshing.value) {
+      // 下拉刷新：替换数据
       list.value = data.list || []
       refreshing.value = false
+    } else if (pageNo.value === 1) {
+      // 首次加载：替换数据
+      list.value = data.list || []
     } else {
+      // 加载更多：追加数据
       list.value.push(...(data.list || []))
     }
 
     loading.value = false
+    hasLoaded = true
 
-    if (list.value.length >= data.total) {
+    // 判断是否还有更多数据
+    if (list.value.length >= data.total || (data.list || []).length === 0) {
       finished.value = true
     } else {
       pageNo.value++
@@ -130,8 +144,21 @@ const onRefresh = async () => {
   total.value = 0
   pageNo.value = 1
   finished.value = false
+  hasLoaded = false
   await onLoad()
 }
+
+// 组件激活时重置状态（针对 keep-alive）
+onActivated(() => {
+  if (hasLoaded) {
+    list.value = []
+    total.value = 0
+    pageNo.value = 1
+    finished.value = false
+    hasLoaded = false
+    onLoad()
+  }
+})
 
 const toggleSortOrder = () => {
   sortOrder.value = sortOrder.value === 'desc' ? 'asc' : 'desc'

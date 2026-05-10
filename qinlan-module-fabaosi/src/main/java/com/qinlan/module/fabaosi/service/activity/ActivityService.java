@@ -37,4 +37,11 @@ public interface ActivityService {
      */
     ActivityDO getPublicActivity(Long id);
 
+    /**
+     * 获取活动已报名人数
+     * @param activityId 活动ID
+     * @return 已报名人数
+     */
+    Long getRegisteredCount(Long activityId);
+
 }

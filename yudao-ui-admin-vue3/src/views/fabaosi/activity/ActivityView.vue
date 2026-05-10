@@ -30,12 +30,12 @@
       </div>
 
       <!-- 参与人数 -->
-      <div v-if="activityData.participantCount" class="activity-info">
+      <div class="activity-info">
         <span class="info-label">参与人数：</span>
-        <span class="info-value">{{ activityData.participantCount }}人</span>
+        <span class="info-value">{{ activityData.participantCount === 0 ? '无限制' : activityData.participantCount + '人' }}</span>
       </div>
 
-      <!-- 是否住宿 -->
+      <!-- 允许住宿 -->
       <div v-if="activityData.needAccommodation" class="activity-info">
         <span class="info-label">住宿安排：</span>
         <el-tag type="success" size="small">提供住宿</el-tag>

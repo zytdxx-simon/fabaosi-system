@@ -1,0 +1,20 @@
+CREATE TABLE IF NOT EXISTS `fabaosi_blacklist` (
+  `id` bigint NOT NULL AUTO_INCREMENT COMMENT '编号',
+  `name` varchar(100) DEFAULT NULL COMMENT '姓名',
+  `phone` varchar(20) DEFAULT NULL COMMENT '手机号',
+  `reason` varchar(500) DEFAULT NULL COMMENT '拒绝原因',
+  `submission_id` bigint DEFAULT NULL COMMENT '关联的报名ID',
+  `activity_id` varchar(50) DEFAULT NULL COMMENT '关联的活动ID（"ALL"表示全局黑名单）',
+  `blacklist_type` varchar(20) NOT NULL DEFAULT 'this_activity' COMMENT '黑名单类型：this_activity-当前活动黑名单，all_activity-所有活动黑名单',
+  `creator` varchar(64) DEFAULT '' COMMENT '创建者',
+  `create_time` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '创建时间',
+  `updater` varchar(64) DEFAULT '' COMMENT '更新者',
+  `update_time` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP COMMENT '更新时间',
+  `deleted` bit(1) NOT NULL DEFAULT b'0' COMMENT '是否删除',
+  `tenant_id` bigint NOT NULL DEFAULT 1 COMMENT '租户编号',
+  PRIMARY KEY (`id`),
+  KEY `idx_name` (`name`),
+  KEY `idx_phone` (`phone`),
+  KEY `idx_activity_id` (`activity_id`),
+  KEY `idx_submission_id` (`submission_id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='黑名单表';

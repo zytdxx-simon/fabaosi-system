@@ -40,10 +40,10 @@
                  @click="handleDeleteBatch" v-hasPermi="['fabaosi:form:delete']">
         <Icon icon="ep:delete" class="mr-5px" /> 批量删除
       </el-button>
-      <el-button type="success" plain :loading="exportLoading" @click="handleExport"
+      <!-- <el-button type="success" plain :loading="exportLoading" @click="handleExport"
                  v-hasPermi="['fabaosi:form:export']">
         <Icon icon="ep:download" class="mr-5px" /> 导出
-      </el-button>
+      </el-button> -->
     </div>
 
     <el-table v-loading="loading" :data="list" :stripe="true" :show-overflow-tooltip="true"
@@ -67,13 +67,14 @@
       </el-table-column>
       <el-table-column label="创建人" align="center" prop="creator" width="120" />
       <el-table-column label="创建时间" align="center" prop="createTime" width="180" :formatter="dateFormatter" />
-      <el-table-column label="操作" align="center" fixed="right" width="240">
+      <el-table-column label="操作" align="center" fixed="right" width="260">
         <template #default="scope">
           <el-button link type="primary" @click="openDesigner(scope.row.id)"
                      v-hasPermi="['fabaosi:form:update']">设计</el-button>
-          <el-button link type="primary" @click="openFill(scope.row.id)">填写</el-button>
-          <el-button link type="primary" @click="openSubmissions(scope.row)"
-                     v-hasPermi="['fabaosi:form:submission:query']">提交记录</el-button>
+          <!-- <el-button link type="primary" @click="openFill(scope.row.id)">填写</el-button> -->
+          <!-- <el-button link type="primary" @click="openSubmissions(scope.row)"
+                     v-hasPermi="['fabaosi:form:submission:query']">提交记录</el-button> -->
+          <el-button link type="primary" @click="openRelatedActivities(scope.row)">关联活动</el-button>
           <el-button link type="danger" @click="handleDelete(scope.row.id)"
                      v-hasPermi="['fabaosi:form:delete']">删除</el-button>
         </template>
@@ -85,6 +86,7 @@
 
   <SubmissionList ref="submissionListRef" />
   <FieldManagementDialog ref="fieldManagementDialogRef" />
+  <FormRelatedActivitiesDialog ref="relatedActivitiesDialogRef" />
 </template>
 
 <script lang="ts" setup>
@@ -94,6 +96,7 @@ import { useRouter } from 'vue-router'
 import { FormApi, FormVO } from '@/api/fabaosi/form'
 import SubmissionList from './SubmissionList.vue'
 import FieldManagementDialog from '../form-field/FieldManagementDialog.vue'
+import FormRelatedActivitiesDialog from './FormRelatedActivitiesDialog.vue'
 
 defineOptions({ name: 'FabaosiForm' })
 
@@ -140,6 +143,9 @@ const openSubmissions = (row: FormVO) => submissionListRef.value.open(row)
 
 const fieldManagementDialogRef = ref()
 const openFieldManagement = () => fieldManagementDialogRef.value.open()
+
+const relatedActivitiesDialogRef = ref()
+const openRelatedActivities = (row: FormVO) => relatedActivitiesDialogRef.value.open({ id: row.id!, name: row.name! })
 
 const handleDelete = async (id: number) => {
   try {

@@ -9,6 +9,7 @@ import com.qinlan.module.fabaosi.dal.dataobject.formsubmission.FormSubmissionDO;
 import javax.servlet.http.HttpServletResponse;
 import javax.validation.Valid;
 import java.io.IOException;
+import java.util.List;
 
 public interface FormSubmissionService {
 
@@ -34,5 +35,8 @@ public interface FormSubmissionService {
 
     /** 更新报名状态. */
     void updateSubmissionStatus(Long id, Integer status);
+
+    /** 批量更新报名状态 */
+    void batchUpdateSubmissionStatus(List<Long> ids, Integer status, String reason, Boolean addToBlacklist, Long activityId);
 
 }

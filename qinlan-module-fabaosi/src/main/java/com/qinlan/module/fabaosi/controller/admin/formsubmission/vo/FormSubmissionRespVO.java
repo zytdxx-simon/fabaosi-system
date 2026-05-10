@@ -32,6 +32,12 @@ public class FormSubmissionRespVO {
     @Schema(description = "状态：0-待审核，1-已通过，2-已拒绝")
     private Integer status;
 
+    @Schema(description = "是否在黑名单中")
+    private Boolean isBlacklisted;
+
+    @Schema(description = "拒绝原因")
+    private String rejectReason;
+
     @Schema(description = "字段值列表")
     private List<ValueVO> values;
 

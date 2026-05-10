@@ -39,7 +39,7 @@ public class ActivitySaveReqVO {
     @Schema(description = "要求", example = "身心健康，请着宽松衣物")
     private String requirements;
 
-    @Schema(description = "是否住宿", example = "true")
+    @Schema(description = "允许住宿", example = "true")
     private Boolean needAccommodation;
 
     @Schema(description = "是否有报名表单", example = "true")

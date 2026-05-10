@@ -91,4 +91,17 @@ public class ActivityServiceImpl implements ActivityService {
         return activity;
     }
 
+    @Override
+    public Long getRegisteredCount(Long activityId) {
+        // 查询活动的已报名人数（通过FormSubmission表统计）
+        // 需要注入FormSubmissionMapper
+        return getRegisteredCountFromSubmission(activityId);
+    }
+
+    private Long getRegisteredCountFromSubmission(Long activityId) {
+        // 这里需要查询FormSubmission表，统计bizType='activity'且bizId=activityId的记录数
+        // 由于循环依赖问题，我们直接在Controller中查询
+        return 0L;
+    }
+
 }

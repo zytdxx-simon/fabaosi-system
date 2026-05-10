@@ -19,6 +19,22 @@
         >
           <Icon icon="ep:download" class="mr-5px" /> 导出报名信息
         </el-button>
+        <el-button
+          type="primary"
+          plain
+          :disabled="selectedIds.length === 0"
+          @click="handleBatchApprove"
+        >
+          <Icon icon="ep:check" class="mr-5px" /> 批量通过
+        </el-button>
+        <el-button
+          type="danger"
+          plain
+          :disabled="selectedIds.length === 0"
+          @click="handleBatchReject"
+        >
+          <Icon icon="ep:close" class="mr-5px" /> 批量拒绝
+        </el-button>
       </div>
 
       <!-- 报名列表 -->
@@ -28,8 +44,20 @@
         :show-overflow-tooltip="true"
         height="100%"
         class="submission-table"
+        @selection-change="handleSelectionChange"
       >
+        <el-table-column type="selection" width="55" align="center" />
         <el-table-column label="序号" type="index" width="60" align="center" />
+        
+        <!-- 黑名单标记 -->
+        <el-table-column label="黑名单" align="center" width="100">
+          <template #default="scope">
+            <el-tag v-if="scope.row.isBlacklisted" type="danger" size="small" effect="dark">
+              黑名单
+            </el-tag>
+            <span v-else class="text-gray-400">-</span>
+          </template>
+        </el-table-column>
         
         <!-- 动态字段列 -->
         <el-table-column
@@ -52,23 +80,40 @@
 
         <el-table-column label="状态" align="center" prop="status" width="100">
           <template #default="scope">
-            <el-tag :type="scope.row.status === 1 ? 'success' : scope.row.status === 2 ? 'danger' : 'info'">
-              {{ scope.row.status === 1 ? '已通过' : scope.row.status === 2 ? '已拒绝' : '待审核' }}
+            <el-tag :type="scope.row.status === SUBMISSION_STATUS.APPROVED ? 'success' : scope.row.status === SUBMISSION_STATUS.REJECTED ? 'danger' : 'info'">
+              {{ scope.row.status === SUBMISSION_STATUS.APPROVED ? '已通过' : scope.row.status === SUBMISSION_STATUS.REJECTED ? '已拒绝' : '待审核' }}
             </el-tag>
           </template>
         </el-table-column>
 
-        <el-table-column label="操作" align="center" width="150" fixed="right">
+        <el-table-column label="拒绝原因" align="center" min-width="150">
+          <template #default="scope">
+            <span v-if="scope.row.status === SUBMISSION_STATUS.REJECTED && scope.row.rejectReason" class="text-danger">
+              {{ scope.row.rejectReason }}
+            </span>
+            <span v-else class="text-gray-400">-</span>
+          </template>
+        </el-table-column>
+
+        <el-table-column label="操作" align="center" width="200" fixed="right">
           <template #default="scope">
             <el-button
-              v-if="scope.row.status !== 2"
+              v-if="scope.row.status !== SUBMISSION_STATUS.APPROVED"
+              link
+              type="success"
+              @click="handleApprove(scope.row)"
+            >
+              通过
+            </el-button>
+            <el-button
+              v-if="scope.row.status !== SUBMISSION_STATUS.REJECTED"
               link
               type="danger"
               @click="handleReject(scope.row)"
             >
               拒绝
             </el-button>
-            <span v-else class="text-gray-400">已拒绝</span>
+            <span v-if="scope.row.status === SUBMISSION_STATUS.APPROVED && scope.row.status === SUBMISSION_STATUS.REJECTED" class="text-gray-400">-</span>
           </template>
         </el-table-column>
       </el-table>
@@ -81,6 +126,47 @@
         @pagination="getList"
       />
     </div>
+  </el-dialog>
+
+  <!-- 批量拒绝对话框 -->
+  <el-dialog
+    v-model="rejectDialogVisible"
+    title="批量拒绝"
+    width="500px"
+    :close-on-click-modal="false"
+  >
+    <el-form label-width="100px">
+      <el-form-item label="拒绝原因" required>
+        <el-input
+          v-model="rejectReason"
+          type="textarea"
+          :rows="3"
+          placeholder="请输入拒绝原因"
+        />
+      </el-form-item>
+      <el-form-item label="黑名单类型" required>
+        <el-radio-group v-model="blacklistType">
+          <el-radio :label="1">当前活动黑名单</el-radio>
+          <el-radio :label="2">所有活动黑名单</el-radio>
+        </el-radio-group>
+      </el-form-item>
+      <el-form-item>
+        <el-alert
+          v-if="blacklistType === 'all_activity'"
+          type="warning"
+          :closable="false"
+          show-icon
+        >
+          <template #default>
+            选择“所有活动黑名单”后，该用户将无法报名任何活动
+          </template>
+        </el-alert>
+      </el-form-item>
+    </el-form>
+    <template #footer>
+      <el-button @click="rejectDialogVisible = false">取消</el-button>
+      <el-button type="danger" @click="doBatchReject">确定拒绝</el-button>
+    </template>
   </el-dialog>
 </template>
 
@@ -95,6 +181,13 @@ import { getStrDictOptions } from '@/utils/dict'
 
 defineOptions({ name: 'SubmissionListDialog' })
 
+// 报名状态枚举
+const SUBMISSION_STATUS = {
+  PENDING: 0,    // 待审核
+  APPROVED: 1,   // 已通过
+  REJECTED: 2    // 已拒绝
+} as const
+
 const dialogVisible = ref(false)
 const loading = ref(false)
 const exportLoading = ref(false)
@@ -102,6 +195,10 @@ const activityData = ref<ActivityVO>()
 const submissionList = ref<any[]>([])
 const total = ref(0)
 const registrationForm = ref<FormDetailVO | null>(null)
+const selectedIds = ref<number[]>([]) // 选中的报名ID列表
+const rejectDialogVisible = ref(false) // 拒绝对话框
+const rejectReason = ref('') // 拒绝原因
+const blacklistType = ref<string>('this_activity') // 黑名单类型：this_activity-当前活动，all_activity-所有活动
 
 const queryParams = reactive({
   pageNo: 1,
@@ -225,13 +322,33 @@ const handleReject = async (row: any) => {
       type: 'warning'
     })
     
-    await FormSubmissionApi.updateStatus(row.id, 2) // 2表示已拒绝
+    await FormSubmissionApi.updateStatus(row.id, SUBMISSION_STATUS.REJECTED) // 已拒绝
     ElMessage.success('已拒绝')
     await getList()
   } catch (error) {
     if (error !== 'cancel') {
       console.error('拒绝失败:', error)
       ElMessage.error('拒绝失败')
+    }
+  }
+}
+
+/** 通过报名 */
+const handleApprove = async (row: any) => {
+  try {
+    await ElMessageBox.confirm('确定要通过此报名吗？', '提示', {
+      confirmButtonText: '确定',
+      cancelButtonText: '取消',
+      type: 'warning'
+    })
+    
+    await FormSubmissionApi.updateStatus(row.id, SUBMISSION_STATUS.APPROVED) // 已通过
+    ElMessage.success('已通过')
+    await getList()
+  } catch (error) {
+    if (error !== 'cancel') {
+      console.error('通过失败:', error)
+      ElMessage.error('通过失败')
     }
   }
 }
@@ -261,6 +378,86 @@ const handleClose = () => {
   submissionList.value = []
   dynamicColumns.value = []
   registrationForm.value = null
+  selectedIds.value = []
+}
+
+/** 选择变化 */
+const handleSelectionChange = (selection: any[]) => {
+  selectedIds.value = selection.map(item => item.id)
+}
+
+/** 批量通过 */
+const handleBatchApprove = async () => {
+  if (selectedIds.value.length === 0) {
+    ElMessage.warning('请选择要通过的报名')
+    return
+  }
+  
+  try {
+    await ElMessageBox.confirm(`确定要通过选中的 ${selectedIds.value.length} 条报名吗？`, '提示', {
+      confirmButtonText: '确定',
+      cancelButtonText: '取消',
+      type: 'warning'
+    })
+    
+    await executeBatchUpdate(SUBMISSION_STATUS.APPROVED, '', 'none')  // none表示不加入黑名单
+  } catch (error) {
+    if (error !== 'cancel') {
+      console.error('批量通过失败:', error)
+    }
+  }
+}
+
+/** 批量拒绝 */
+const handleBatchReject = async () => {
+  if (selectedIds.value.length === 0) {
+    ElMessage.warning('请选择要拒绝的报名')
+    return
+  }
+  
+  rejectReason.value = ''
+  blacklistType.value = 'this_activity'  // 默认为当前活动黑名单
+  rejectDialogVisible.value = true
+}
+
+/** 执行批量拒绝 */
+const doBatchReject = async () => {
+  if (!rejectReason.value.trim()) {
+    ElMessage.warning('请输入拒绝原因')
+    return
+  }
+  
+  try {
+    await executeBatchUpdate(SUBMISSION_STATUS.REJECTED, rejectReason.value, blacklistType.value)
+    rejectDialogVisible.value = false
+  } catch (error) {
+    console.error('批量拒绝失败:', error)
+  }
+}
+
+/** 执行批量更新 */
+const executeBatchUpdate = async (status: number, reason: string, blacklistTypeVal: string) => {
+  try {
+    await FormSubmissionApi.batchUpdateStatus({
+      ids: selectedIds.value,
+      status,
+      reason,
+      addToBlacklist: blacklistTypeVal !== 'none',
+      blacklistType: blacklistTypeVal !== 'none' ? blacklistTypeVal : undefined
+    })
+    
+    const actionText = status === 1 ? '通过' : '拒绝'
+    const blacklistText = status === 2 && blacklistTypeVal === 'all_activity' ? '（所有活动黑名单）' : ''
+    ElMessage.success(`批量${actionText}成功${blacklistText}`)
+    
+    // 清空选中
+    selectedIds.value = []
+    // 刷新列表
+    await getList()
+  } catch (error) {
+    console.error('批量更新失败:', error)
+    ElMessage.error('批量更新失败')
+  }
 }
 
 defineExpose({ open })
@@ -269,6 +466,11 @@ defineExpose({ open })
 <style scoped lang="scss">
 .text-gray-400 {
   color: #9ca3af;
+}
+
+.text-danger {
+  color: #f56c6c;
+  font-weight: 500;
 }
 
 .submission-dialog-body {

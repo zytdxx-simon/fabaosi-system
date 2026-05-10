@@ -3,6 +3,7 @@ package com.qinlan.module.fabaosi.controller.admin.formsubmission;
 import cn.iocoder.yudao.framework.apilog.core.annotation.ApiAccessLog;
 import cn.iocoder.yudao.framework.common.pojo.CommonResult;
 import cn.iocoder.yudao.framework.common.pojo.PageResult;
+import com.qinlan.module.fabaosi.controller.admin.formsubmission.vo.FormSubmissionBatchUpdateReqVO;
 import com.qinlan.module.fabaosi.controller.admin.formsubmission.vo.FormSubmissionPageReqVO;
 import com.qinlan.module.fabaosi.controller.admin.formsubmission.vo.FormSubmissionRespVO;
 import com.qinlan.module.fabaosi.controller.admin.formsubmission.vo.FormSubmissionSubmitReqVO;
@@ -73,6 +74,35 @@ public class FormSubmissionController {
             @RequestParam("id") Long id,
             @RequestParam("status") Integer status) {
         submissionService.updateSubmissionStatus(id, status);
+        return success(true);
+    }
+
+    @PutMapping("/batch-update-status")
+    @Operation(summary = "批量更新报名状态")
+    @PreAuthorize("@ss.hasPermission('fabaosi:form:submission:update')")
+    public CommonResult<Boolean> batchUpdateStatus(@Valid @RequestBody FormSubmissionBatchUpdateReqVO reqVO) {
+        // 从第一条报名记录中获取活动ID
+        Long activityId = null;
+        if (reqVO.getIds() != null && !reqVO.getIds().isEmpty()) {
+            com.qinlan.module.fabaosi.dal.dataobject.formsubmission.FormSubmissionDO submission = 
+                    submissionService.getSubmission(reqVO.getIds().get(0));
+            if (submission != null) {
+                activityId = submission.getBizId();
+            }
+        }
+        
+        // 如果blacklistType为all_activity表示所有活动黑名单，此时activityId传null
+        if (com.qinlan.module.fabaosi.service.blacklist.BlacklistService.BLACKLIST_TYPE_ALL_ACTIVITY.equals(reqVO.getBlacklistType())) {
+            activityId = null;
+        }
+        
+        submissionService.batchUpdateSubmissionStatus(
+                reqVO.getIds(), 
+                reqVO.getStatus(), 
+                reqVO.getReason(), 
+                reqVO.getAddToBlacklist(),
+                activityId
+        );
         return success(true);
     }
 

@@ -16,7 +16,7 @@
           @keyup.enter="handleQuery"
         />
       </el-form-item>
-      <el-form-item label="是否住宿" prop="needAccommodation">
+      <el-form-item label="允许住宿" prop="needAccommodation">
         <el-select
           v-model="queryParams.needAccommodation"
           placeholder="请选择"
@@ -105,8 +105,12 @@
       <el-table-column type="selection" width="55" />
       <el-table-column label="编号" align="center" prop="id" width="90" />
       <el-table-column label="标题" align="center" prop="title" min-width="180" />
-      <el-table-column label="参与人数" align="center" prop="participantCount" width="100" />
-      <el-table-column label="是否住宿" align="center" prop="needAccommodation" width="100">
+      <el-table-column label="参与人数" align="center" prop="participantCount" width="100">
+        <template #default="scope">
+          {{ scope.row.participantCount === 0 ? '无限制' : scope.row.participantCount }}
+        </template>
+      </el-table-column>
+      <el-table-column label="允许住宿" align="center" prop="needAccommodation" width="100">
         <template #default="scope">
           <el-tag :type="scope.row.needAccommodation ? 'success' : 'info'">
             {{ scope.row.needAccommodation ? '是' : '否' }}
@@ -125,7 +129,7 @@
         width="180"
         :formatter="dateFormatter"
       />
-      <el-table-column label="操作" align="center" fixed="right" width="200">
+      <el-table-column label="操作" align="center" fixed="right" width="280">
         <template #default="scope">
           <el-button
             link
@@ -133,6 +137,13 @@
             @click="openSubmissionList(scope.row)"
           >
             查看报名
+          </el-button>
+          <el-button
+            link
+            type="warning"
+            @click="openQrcode(scope.row)"
+          >
+            二维码
           </el-button>
           <el-button
             link
@@ -164,6 +175,7 @@
   <ActivityForm ref="formRef" @success="getList" />
   <ActivityView ref="viewRef" />
   <SubmissionListDialog ref="submissionListRef" />
+  <ActivityQrcodeDialog ref="qrcodeDialogRef" />
 </template>
 
 <script lang="ts" setup>
@@ -174,6 +186,7 @@ import { FormApi, FormVO } from '@/api/fabaosi/form'
 import ActivityForm from './ActivityForm.vue'
 import ActivityView from './ActivityView.vue'
 import SubmissionListDialog from './SubmissionListDialog.vue'
+import ActivityQrcodeDialog from './ActivityQrcodeDialog.vue'
 
 defineOptions({ name: 'FabaosiActivity' })
 
@@ -293,6 +306,12 @@ const handleExport = async () => {
   } finally {
     exportLoading.value = false
   }
+}
+
+/** 打开二维码弹窗 */
+const qrcodeDialogRef = ref()
+const openQrcode = (row: ActivityVO) => {
+  qrcodeDialogRef.value.open({ id: row.id!, title: row.title })
 }
 
 onMounted(() => {

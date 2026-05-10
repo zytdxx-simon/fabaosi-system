@@ -37,6 +37,20 @@ export const FormSubmissionApi = {
     })
   },
 
+  // 批量更新报名状态
+  batchUpdateStatus: async (data: {
+    ids: number[]
+    status: number
+    reason?: string
+    addToBlacklist?: boolean
+    blacklistType?: string  // this_activity-当前活动，all_activity-所有活动
+  }) => {
+    return await request.put({ 
+      url: '/fabaosi/form-submission/batch-update-status',
+      data
+    })
+  },
+
   // 获取提交详情
   get: async (id: number) => {
     return await request.get({ url: '/fabaosi/form-submission/get?id=' + id })

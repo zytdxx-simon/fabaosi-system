@@ -20,6 +20,7 @@ import com.qinlan.module.fabaosi.dal.mysql.formsubmission.FormSubmissionMapper;
 import com.qinlan.module.fabaosi.dal.mysql.formsubmission.FormSubmissionValueMapper;
 import com.qinlan.module.fabaosi.dal.mysql.dict.FabaosiDictDataMapper;
 import com.qinlan.module.fabaosi.enums.formfield.FormFieldEnums;
+import com.qinlan.module.fabaosi.enums.SubmissionStatusEnum;
 import com.qinlan.module.fabaosi.service.form.FormService;
 import com.qinlan.module.fabaosi.service.formfield.FormFieldDefService;
 import lombok.extern.slf4j.Slf4j;
@@ -64,6 +65,12 @@ public class FormSubmissionServiceImpl implements FormSubmissionService {
     @Resource
     private FabaosiDictDataMapper fabaosiDictDataMapper;
 
+    @Resource
+    private com.qinlan.module.fabaosi.service.blacklist.BlacklistService blacklistService;
+
+    @Resource
+    private com.qinlan.module.fabaosi.dal.mysql.activity.ActivityMapper activityMapper;
+
     @Override
     @Transactional(rollbackFor = Exception.class)
     public Long submit(FormSubmissionSubmitReqVO reqVO) {
@@ -85,13 +92,19 @@ public class FormSubmissionServiceImpl implements FormSubmissionService {
         // 检查是否已经报名（根据姓名字段）
         checkDuplicateSubmission(reqVO, defMap, incoming);
 
+        // 检查黑名单
+        checkBlacklist(incoming, reqVO.getBizId());
+
+        // 检查活动人数限制
+        checkActivityParticipantLimit(reqVO);
+
         // 写主表
         FormSubmissionDO submission = FormSubmissionDO.builder()
                 .formId(form.getId())
                 .bizType(reqVO.getBizType())
                 .bizId(reqVO.getBizId())
                 .submitTime(LocalDateTime.now())
-                .status(1) // 默认状态：1-已通过
+                .status(SubmissionStatusEnum.PENDING) // 默认状态：待审核
                 .build();
         submissionMapper.insert(submission);
 
@@ -176,6 +189,81 @@ public class FormSubmissionServiceImpl implements FormSubmissionService {
         }
     }
 
+    /**
+     * 检查黑名单
+     */
+    private void checkBlacklist(Map<String, String> incoming, Long activityId) {
+        String name = null;
+        String phone = null;
+        
+        // 查找姓名和手机号
+        for (String code : Arrays.asList("name", "Name", "NAME", "xingming", "姓名")) {
+            if (incoming.containsKey(code)) {
+                name = incoming.get(code);
+                break;
+            }
+        }
+        
+        for (String code : Arrays.asList("phone", "Phone", "PHONE", "shouji", "手机号", "mobile", "Mobile")) {
+            if (incoming.containsKey(code)) {
+                phone = incoming.get(code);
+                break;
+            }
+        }
+        
+        // 如果姓名或手机号都不为空，才检查黑名单
+        if (name == null && phone == null) {
+            return;
+        }
+        
+        com.qinlan.module.fabaosi.dal.dataobject.blacklist.BlacklistDO blacklist = 
+                blacklistService.checkBlacklist(name, phone, activityId != null ? activityId.toString() : null);
+        
+        if (blacklist != null) {
+            String blacklistType = com.qinlan.module.fabaosi.service.blacklist.BlacklistService.BLACKLIST_TYPE_ALL_ACTIVITY.equals(blacklist.getBlacklistType())
+                    ? "所有活动" : "当前活动";
+            log.warn("检测到黑名单用户: name={}, phone={}, type={}, reason={}", 
+                    name, phone, blacklistType, blacklist.getReason());
+            throw exception(FORM_SUBMISSION_IN_BLACKLIST, name != null ? name : phone, blacklist.getReason());
+        }
+    }
+
+    /**
+     * 检查活动人数限制
+     */
+    private void checkActivityParticipantLimit(FormSubmissionSubmitReqVO reqVO) {
+        // 只在活动报名时检查
+        if (StrUtil.isBlank(reqVO.getBizType()) || reqVO.getBizId() == null) {
+            return;
+        }
+
+        // 查询活动信息
+        com.qinlan.module.fabaosi.dal.dataobject.activity.ActivityDO activity = activityMapper.selectById(reqVO.getBizId());
+        if (activity == null) {
+            return;
+        }
+
+        // 如果participantCount为0或null，表示无限制
+        if (activity.getParticipantCount() == null || activity.getParticipantCount() == 0) {
+            return;
+        }
+
+        // 查询当前活动的报名人数（排除已拒绝的状态）
+        Long currentCount = submissionMapper.selectCount(
+                Wrappers.<FormSubmissionDO>lambdaQuery()
+                        .eq(FormSubmissionDO::getBizType, reqVO.getBizType())
+                        .eq(FormSubmissionDO::getBizId, reqVO.getBizId())
+                        .ne(FormSubmissionDO::getStatus, SubmissionStatusEnum.REJECTED) // 排除已拒绝
+        );
+
+        // 检查是否超过人数限制
+        if (currentCount != null && currentCount >= activity.getParticipantCount()) {
+            log.info("活动人数已满: activityId={}, limit={}, current={}", 
+                    reqVO.getBizId(), activity.getParticipantCount(), currentCount);
+            throw exception(FORM_SUBMISSION_ACTIVITY_FULL);
+        }
+    }
+
     @Override
     public boolean checkDuplicateName(Long formId, String bizType, Long bizId, String name) {
         if (StrUtil.isBlank(bizType) || bizId == null || StrUtil.isBlank(name)) {
@@ -225,6 +313,92 @@ public class FormSubmissionServiceImpl implements FormSubmissionService {
         submissionMapper.updateById(submission);
         
         log.info("更新报名状态: id={}, status={}", id, status);
+    }
+
+    @Override
+    @Transactional(rollbackFor = Exception.class)
+    public void batchUpdateSubmissionStatus(List<Long> ids, Integer status, String reason, 
+                                            Boolean addToBlacklist, Long activityId) {
+        if (CollUtil.isEmpty(ids)) {
+            return;
+        }
+
+        // 批量更新状态
+        for (Long id : ids) {
+            FormSubmissionDO submission = submissionMapper.selectById(id);
+            if (submission != null) {
+                submission.setStatus(status);
+                submissionMapper.updateById(submission);
+            }
+        }
+        log.info("批量更新报名状态: count={}, status={}", ids.size(), status);
+
+        // 如果拒绝且需要加入黑名单
+        if (SubmissionStatusEnum.REJECTED.equals(status) && Boolean.TRUE.equals(addToBlacklist)) {
+            List<com.qinlan.module.fabaosi.dal.dataobject.blacklist.BlacklistDO> blacklistList = new ArrayList<>();
+            
+            for (Long id : ids) {
+                // 获取报名信息
+                FormSubmissionDO submission = submissionMapper.selectById(id);
+                if (submission == null) {
+                    continue;
+                }
+
+                // 获取姓名和手机号
+                String name = null;
+                String phone = null;
+                
+                List<FormSubmissionValueDO> values = valueMapper.selectList(
+                        Wrappers.<FormSubmissionValueDO>lambdaQuery()
+                                .eq(FormSubmissionValueDO::getSubmissionId, id)
+                );
+                
+                for (FormSubmissionValueDO value : values) {
+                    String fieldCode = value.getFieldCode();
+                    // 尝试常见的姓名和手机号字段code
+                    if (Arrays.asList("name", "Name", "NAME", "xingming", "姓名").contains(fieldCode)) {
+                        name = value.getValueString();
+                    } else if (Arrays.asList("phone", "Phone", "PHONE", "shouji", "手机号", "mobile", "Mobile").contains(fieldCode)) {
+                        phone = value.getValueString();
+                    }
+                }
+                
+                // 如果姓名或手机号不为空，则加入黑名单
+                if (name != null || phone != null) {
+                    // 根据activityId决定黑名单类型
+                    String blacklistActivityId;
+                    String blacklistType;
+                    
+                    if (activityId == null) {
+                        // 全局黑名单
+                        blacklistActivityId = com.qinlan.module.fabaosi.service.blacklist.BlacklistService.GLOBAL_BLACKLIST_ACTIVITY_ID;
+                        blacklistType = com.qinlan.module.fabaosi.service.blacklist.BlacklistService.BLACKLIST_TYPE_ALL_ACTIVITY;
+                    } else {
+                        // 当前活动黑名单
+                        blacklistActivityId = activityId.toString();
+                        blacklistType = com.qinlan.module.fabaosi.service.blacklist.BlacklistService.BLACKLIST_TYPE_THIS_ACTIVITY;
+                    }
+                    
+                    com.qinlan.module.fabaosi.dal.dataobject.blacklist.BlacklistDO blacklist = 
+                            com.qinlan.module.fabaosi.dal.dataobject.blacklist.BlacklistDO.builder()
+                                    .name(name)
+                                    .phone(phone)
+                                    .reason(reason)
+                                    .submissionId(id)
+                                    .activityId(blacklistActivityId)
+                                    .blacklistType(blacklistType)
+                                    .build();
+                    blacklistList.add(blacklist);
+                }
+            }
+            
+            // 批量添加到黑名单
+            if (CollUtil.isNotEmpty(blacklistList)) {
+                blacklistService.batchAddBlacklist(blacklistList);
+                String typeDesc = activityId == null ? "所有活动" : "当前活动";
+                log.info("批量加入黑名单: count={}, type={}", blacklistList.size(), typeDesc);
+            }
+        }
     }
 
     private FormSubmissionValueDO buildValueRow(Long submissionId, Long formId,
@@ -283,11 +457,11 @@ public class FormSubmissionServiceImpl implements FormSubmissionService {
         if (sub == null) {
             throw exception(FORM_SUBMISSION_NOT_EXISTS);
         }
-        FormSubmissionRespVO resp = toResp(sub, valueMapper.selectListBySubmissionIds(Collections.singletonList(id)));
+        FormSubmissionRespVO resp = toResp(sub, valueMapper.selectListBySubmissionIds(Collections.singletonList(id)), sub.getBizId());
         return resp;
     }
 
-    private FormSubmissionRespVO toResp(FormSubmissionDO sub, List<FormSubmissionValueDO> values) {
+    private FormSubmissionRespVO toResp(FormSubmissionDO sub, List<FormSubmissionValueDO> values, Long activityId) {
         FormSubmissionRespVO r = new FormSubmissionRespVO();
         r.setId(sub.getId());
         r.setFormId(sub.getFormId());
@@ -296,6 +470,38 @@ public class FormSubmissionServiceImpl implements FormSubmissionService {
         r.setSubmitterUserId(sub.getSubmitterUserId());
         r.setSubmitTime(sub.getSubmitTime());
         r.setStatus(sub.getStatus());
+        
+        // 检查是否在黑名单中
+        String name = null;
+        String phone = null;
+        if (values != null) {
+            for (FormSubmissionValueDO v : values) {
+                String fieldCode = v.getFieldCode();
+                if (Arrays.asList("name", "Name", "NAME", "xingming", "姓名").contains(fieldCode)) {
+                    name = v.getValueString();
+                } else if (Arrays.asList("phone", "Phone", "PHONE", "shouji", "手机号", "mobile", "Mobile").contains(fieldCode)) {
+                    phone = v.getValueString();
+                }
+            }
+        }
+        
+        if (name != null || phone != null) {
+            com.qinlan.module.fabaosi.dal.dataobject.blacklist.BlacklistDO blacklist = 
+                    blacklistService.checkBlacklist(name, phone, activityId != null ? activityId.toString() : null);
+            r.setIsBlacklisted(blacklist != null);
+            if (blacklist != null) {
+                r.setRejectReason(blacklist.getReason());
+            }
+        } else {
+            r.setIsBlacklisted(false);
+        }
+        
+        // 如果状态为已拒绝，也显示拒绝原因
+        if (SubmissionStatusEnum.isRejected(sub.getStatus()) && r.getRejectReason() == null) {
+            // 可以从其他地方获取拒绝原因，这里暂时为空
+            r.setRejectReason("");
+        }
+        
         List<FormSubmissionRespVO.ValueVO> vs = new ArrayList<>();
         Map<String, Object> map = new HashMap<>();
         if (values != null) {
@@ -358,8 +564,12 @@ public class FormSubmissionServiceImpl implements FormSubmissionService {
         List<FormSubmissionValueDO> values = valueMapper.selectListBySubmissionIds(ids);
         Map<Long, List<FormSubmissionValueDO>> valuesBySubId = values.stream()
                 .collect(Collectors.groupingBy(FormSubmissionValueDO::getSubmissionId));
+        
+        // 获取活动ID用于黑名单检查
+        final Long activityId = CollUtil.isNotEmpty(page.getList()) ? page.getList().get(0).getBizId() : null;
+        
         List<FormSubmissionRespVO> list = page.getList().stream()
-                .map(sub -> toResp(sub, valuesBySubId.getOrDefault(sub.getId(), Collections.emptyList())))
+                .map(sub -> toResp(sub, valuesBySubId.getOrDefault(sub.getId(), Collections.emptyList()), activityId))
                 .collect(Collectors.toList());
         PageResult<FormSubmissionRespVO> result = new PageResult<>();
         result.setList(list);

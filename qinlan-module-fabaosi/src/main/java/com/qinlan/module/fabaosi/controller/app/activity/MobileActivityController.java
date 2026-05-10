@@ -3,9 +3,12 @@ package com.qinlan.module.fabaosi.controller.app.activity;
 import cn.iocoder.yudao.framework.common.pojo.CommonResult;
 import cn.iocoder.yudao.framework.common.pojo.PageResult;
 import cn.iocoder.yudao.framework.common.util.object.BeanUtils;
+import com.baomidou.mybatisplus.core.toolkit.Wrappers;
 import com.qinlan.module.fabaosi.controller.admin.activity.vo.ActivityPageReqVO;
 import com.qinlan.module.fabaosi.controller.admin.activity.vo.ActivityRespVO;
 import com.qinlan.module.fabaosi.dal.dataobject.activity.ActivityDO;
+import com.qinlan.module.fabaosi.dal.dataobject.formsubmission.FormSubmissionDO;
+import com.qinlan.module.fabaosi.dal.mysql.formsubmission.FormSubmissionMapper;
 import com.qinlan.module.fabaosi.service.activity.ActivityService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
@@ -38,6 +41,9 @@ public class MobileActivityController {
     @Resource
     private ActivityService activityService;
 
+    @Resource
+    private FormSubmissionMapper formSubmissionMapper;
+
     @GetMapping("/public/list")
     @Operation(summary = "获取公开活动列表（无需登录）")
     public CommonResult<PageResult<ActivityRespVO>> getPublicActivityList(@Valid ActivityPageReqVO pageReqVO) {
@@ -52,7 +58,17 @@ public class MobileActivityController {
     public CommonResult<ActivityRespVO> getPublicActivityDetail(@RequestParam("id") Long id) {
         // 获取公开活动详情
         ActivityDO activity = activityService.getPublicActivity(id);
-        return success(BeanUtils.toBean(activity, ActivityRespVO.class));
+        ActivityRespVO respVO = BeanUtils.toBean(activity, ActivityRespVO.class);
+        
+        // 查询已报名人数
+        Long registeredCount = formSubmissionMapper.selectCount(
+                Wrappers.<FormSubmissionDO>lambdaQuery()
+                        .eq(FormSubmissionDO::getBizType, "activity")
+                        .eq(FormSubmissionDO::getBizId, id)
+        );
+        respVO.setRegisteredCount(registeredCount != null ? registeredCount.intValue() : 0);
+        
+        return success(respVO);
     }
 
 }
