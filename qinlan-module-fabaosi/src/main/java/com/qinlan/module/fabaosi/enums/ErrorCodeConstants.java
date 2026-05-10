@@ -20,6 +20,7 @@ public interface ErrorCodeConstants {
     ErrorCode FORM_NOT_EXISTS = new ErrorCode(1_200_003_000, "表单不存在");
     ErrorCode FORM_DISABLED = new ErrorCode(1_200_003_001, "表单已停用");
     ErrorCode FORM_FIELD_EMPTY = new ErrorCode(1_200_003_002, "表单字段不能为空");
+    ErrorCode FORM_IN_USE_BY_ACTIVITY = new ErrorCode(1_200_003_003, "该表单已被活动使用，无法删除");
 
     // ========== Form Submission 1-200-004-000 ==========
     ErrorCode FORM_SUBMISSION_NOT_EXISTS = new ErrorCode(1_200_004_000, "表单提交记录不存在");

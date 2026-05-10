@@ -22,4 +22,12 @@ public interface ActivityMapper extends BaseMapperX<ActivityDO> {
                 .orderByDesc(ActivityDO::getId));
     }
 
+    /**
+     * 检查是否有活动使用指定的报名表单
+     */
+    default long selectCountByRegistrationFormId(Long registrationFormId) {
+        return selectCount(new LambdaQueryWrapperX<ActivityDO>()
+                .eq(ActivityDO::getRegistrationFormId, registrationFormId));
+    }
+
 }

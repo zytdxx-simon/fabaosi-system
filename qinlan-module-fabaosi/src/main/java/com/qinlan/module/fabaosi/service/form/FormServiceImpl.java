@@ -41,6 +41,9 @@ public class FormServiceImpl implements FormService {
     @Resource
     private FormFieldDefService formFieldDefService;
 
+    @Resource
+    private com.qinlan.module.fabaosi.dal.mysql.activity.ActivityMapper activityMapper;
+
     @Override
     @Transactional(rollbackFor = Exception.class)
     public Long createForm(FormSaveReqVO reqVO) {
@@ -105,6 +108,13 @@ public class FormServiceImpl implements FormService {
     @Transactional(rollbackFor = Exception.class)
     public void deleteForm(Long id) {
         validateExists(id);
+        
+        // 检查是否有活动正在使用此表单
+        Long count = activityMapper.selectCountByRegistrationFormId(id);
+        if (count > 0) {
+            throw exception(FORM_IN_USE_BY_ACTIVITY);
+        }
+        
         formMapper.deleteById(id);
         formFieldMapper.deleteByFormId(id);
     }

@@ -33,6 +33,9 @@
       <el-button type="primary" plain @click="openDesigner()" v-hasPermi="['fabaosi:form:create']">
         <Icon icon="ep:plus" class="mr-5px" /> 新增表单
       </el-button>
+      <el-button type="primary" plain @click="openFieldManagement">
+        <Icon icon="ep:setting" class="mr-5px" /> 基础字段管理
+      </el-button>
       <el-button type="danger" plain :disabled="checkedIds.length === 0"
                  @click="handleDeleteBatch" v-hasPermi="['fabaosi:form:delete']">
         <Icon icon="ep:delete" class="mr-5px" /> 批量删除
@@ -81,6 +84,7 @@
   </ContentWrap>
 
   <SubmissionList ref="submissionListRef" />
+  <FieldManagementDialog ref="fieldManagementDialogRef" />
 </template>
 
 <script lang="ts" setup>
@@ -89,6 +93,7 @@ import download from '@/utils/download'
 import { useRouter } from 'vue-router'
 import { FormApi, FormVO } from '@/api/fabaosi/form'
 import SubmissionList from './SubmissionList.vue'
+import FieldManagementDialog from '../form-field/FieldManagementDialog.vue'
 
 defineOptions({ name: 'FabaosiForm' })
 
@@ -130,9 +135,11 @@ const openDesigner = (id?: number) => {
 const openFill = (id: number) => {
   router.push({ name: 'FabaosiFormFill', params: { id } })
 }
-
 const submissionListRef = ref()
 const openSubmissions = (row: FormVO) => submissionListRef.value.open(row)
+
+const fieldManagementDialogRef = ref()
+const openFieldManagement = () => fieldManagementDialogRef.value.open()
 
 const handleDelete = async (id: number) => {
   try {
@@ -167,5 +174,17 @@ const handleExport = async () => {
   }
 }
 
+// 页面挂载时加载列表
 onMounted(() => { getList() })
+
+// 页面激活时刷新列表（从设计器返回时）
+onActivated(() => { getList() })
+
+// 页面每次进入前都刷新（确保从设计器返回时更新）
+onBeforeMount(() => { 
+  // 只在不是首次挂载时刷新（避免重复请求）
+  if (list.value.length > 0) {
+    getList()
+  }
+})
 </script>
