@@ -1,0 +1,61 @@
+package com.qinlan.module.fabaosi.controller.admin.accommodation.vo.bed;
+
+import cn.idev.excel.annotation.ExcelIgnoreUnannotated;
+import cn.idev.excel.annotation.ExcelProperty;
+import io.swagger.v3.oas.annotations.media.Schema;
+import lombok.Data;
+
+import java.time.LocalDateTime;
+
+@Schema(description = "管理后台 - 床位 Response VO")
+@Data
+@ExcelIgnoreUnannotated
+public class BedRespVO {
+
+    @Schema(description = "编号")
+    @ExcelProperty("编号")
+    private Long id;
+
+    @Schema(description = "房间ID")
+    @ExcelProperty("房间ID")
+    private Long roomId;
+
+    @Schema(description = "房号")
+    @ExcelProperty("房号")
+    private String roomNo;
+
+    @Schema(description = "床号")
+    @ExcelProperty("床号")
+    private String bedNo;
+
+    @Schema(description = "位置")
+    @ExcelProperty("位置")
+    private String position;
+
+    @Schema(description = "状态：0-空闲 1-占用 2-停用")
+    @ExcelProperty("状态")
+    private Integer status;
+
+    @Schema(description = "当前住户ID")
+    private Long currentResidentId;
+
+    @Schema(description = "当前住户姓名")
+    @ExcelProperty("当前住户")
+    private String currentResidentName;
+
+    @Schema(description = "当前入住时间")
+    @ExcelProperty("入住时间")
+    private LocalDateTime currentCheckInTime;
+
+    @Schema(description = "排序")
+    private Integer sort;
+
+    @Schema(description = "备注")
+    @ExcelProperty("备注")
+    private String remark;
+
+    @Schema(description = "创建时间")
+    @ExcelProperty("创建时间")
+    private LocalDateTime createTime;
+
+}

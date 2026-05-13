@@ -1,0 +1,36 @@
+package com.qinlan.module.fabaosi.controller.admin.accommodation.vo.bed;
+
+import io.swagger.v3.oas.annotations.media.Schema;
+import lombok.Data;
+
+import javax.validation.constraints.NotEmpty;
+import javax.validation.constraints.NotNull;
+
+@Schema(description = "管理后台 - 床位新增/修改 Request VO")
+@Data
+public class BedSaveReqVO {
+
+    @Schema(description = "编号")
+    private Long id;
+
+    @Schema(description = "房间ID", requiredMode = Schema.RequiredMode.REQUIRED, example = "1")
+    @NotNull(message = "房间不能为空")
+    private Long roomId;
+
+    @Schema(description = "床号", requiredMode = Schema.RequiredMode.REQUIRED, example = "1号床")
+    @NotEmpty(message = "床号不能为空")
+    private String bedNo;
+
+    @Schema(description = "位置：default/upper/lower/middle", example = "default")
+    private String position;
+
+    @Schema(description = "状态：0-空闲 1-占用 2-停用", example = "0")
+    private Integer status;
+
+    @Schema(description = "排序")
+    private Integer sort;
+
+    @Schema(description = "备注")
+    private String remark;
+
+}

@@ -1,0 +1,62 @@
+package com.qinlan.module.fabaosi.dal.mysql.accommodation;
+
+import cn.iocoder.yudao.framework.common.pojo.PageResult;
+import cn.iocoder.yudao.framework.mybatis.core.mapper.BaseMapperX;
+import cn.iocoder.yudao.framework.mybatis.core.query.LambdaQueryWrapperX;
+import com.qinlan.module.fabaosi.controller.admin.accommodation.vo.occupancy.BedOccupancyPageReqVO;
+import com.qinlan.module.fabaosi.dal.dataobject.accommodation.BedOccupancyDO;
+import org.apache.ibatis.annotations.Mapper;
+
+import java.time.LocalDateTime;
+import java.util.List;
+
+/**
+ * 床位占用记录 Mapper
+ */
+@Mapper
+public interface BedOccupancyMapper extends BaseMapperX<BedOccupancyDO> {
+
+    default PageResult<BedOccupancyDO> selectPage(BedOccupancyPageReqVO reqVO) {
+        return selectPage(reqVO, new LambdaQueryWrapperX<BedOccupancyDO>()
+                .eqIfPresent(BedOccupancyDO::getBedId, reqVO.getBedId())
+                .eqIfPresent(BedOccupancyDO::getResidentId, reqVO.getResidentId())
+                .eqIfPresent(BedOccupancyDO::getStatus, reqVO.getStatus())
+                .betweenIfPresent(BedOccupancyDO::getCheckInTime, reqVO.getCheckInTime())
+                .orderByDesc(BedOccupancyDO::getCheckInTime)
+                .orderByDesc(BedOccupancyDO::getId));
+    }
+
+    default List<BedOccupancyDO> selectListByBedId(Long bedId) {
+        return selectList(new LambdaQueryWrapperX<BedOccupancyDO>()
+                .eqIfPresent(BedOccupancyDO::getBedId, bedId)
+                .orderByDesc(BedOccupancyDO::getCheckInTime)
+                .orderByDesc(BedOccupancyDO::getId));
+    }
+
+    default BedOccupancyDO selectActiveByBedId(Long bedId) {
+        return selectOne(new LambdaQueryWrapperX<BedOccupancyDO>()
+                .eq(BedOccupancyDO::getBedId, bedId)
+                .eq(BedOccupancyDO::getStatus, 0));
+    }
+
+    default Long selectActiveCountByResidentId(Long residentId) {
+        return selectCount(new LambdaQueryWrapperX<BedOccupancyDO>()
+                .eq(BedOccupancyDO::getResidentId, residentId)
+                .eq(BedOccupancyDO::getStatus, 0));
+    }
+
+    default void updateActiveToCheckedOut(Long bedId, LocalDateTime checkOutTime, String remark) {
+        BedOccupancyDO active = selectActiveByBedId(bedId);
+        if (active != null) {
+            BedOccupancyDO updateObj = new BedOccupancyDO();
+            updateObj.setId(active.getId());
+            updateObj.setCheckOutTime(checkOutTime);
+            updateObj.setStatus(1);
+            if (remark != null) {
+                updateObj.setRemark(remark);
+            }
+            updateById(updateObj);
+        }
+    }
+
+}
