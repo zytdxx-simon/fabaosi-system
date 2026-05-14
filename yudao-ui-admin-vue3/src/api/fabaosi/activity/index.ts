@@ -12,6 +12,7 @@ export interface ActivityVO {
   participantCount: number | undefined
   requirements: string
   needAccommodation: boolean
+  accommodationFormId?: number | undefined
   hasRegistrationForm?: boolean
   registrationFormId: number | undefined
   createTime?: Date

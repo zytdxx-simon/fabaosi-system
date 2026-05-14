@@ -57,4 +57,12 @@ public interface ErrorCodeConstants {
 
     ErrorCode BED_OCCUPANCY_NOT_EXISTS = new ErrorCode(1_200_006_060, "占用记录不存在");
 
+    // ========== App User 1-200-007-000 ==========
+    ErrorCode APP_USER_NOT_FOUND = new ErrorCode(1_200_007_000, "用户不存在");
+    ErrorCode APP_USER_PASSWORD_ERROR = new ErrorCode(1_200_007_001, "密码错误");
+    ErrorCode APP_USER_MOBILE_EXISTS = new ErrorCode(1_200_007_002, "该手机号已注册");
+    ErrorCode APP_USER_TOKEN_EXPIRED = new ErrorCode(1_200_007_003, "登录已过期，请重新登录");
+    ErrorCode APP_USER_TOKEN_INVALID = new ErrorCode(1_200_007_004, "登录凭证无效");
+    ErrorCode APP_USER_DISABLED = new ErrorCode(1_200_007_005, "账号已被禁用");
+
 }

@@ -12,10 +12,26 @@
         <el-input v-model="formData.title" placeholder="请输入活动标题" />
       </el-form-item>
       
-      <!-- 2. 作者 -->
-      <el-form-item label="作者" prop="author">
-        <el-input v-model="formData.author" placeholder="请输入作者" />
-      </el-form-item>
+      <!-- 2. 作者和参与人数 -->
+      <el-row :gutter="16">
+        <el-col :span="12">
+          <el-form-item label="作者" prop="author">
+            <el-input v-model="formData.author" placeholder="请输入作者" />
+          </el-form-item>
+        </el-col>
+        <el-col :span="12">
+          <el-form-item label="参与人数" prop="participantCount">
+            <el-input-number
+              v-model="formData.participantCount"
+              :min="0"
+              :precision="0"
+              class="!w-100%"
+              placeholder="0表示无限制"
+            />
+            <div class="el-form-item__tip">提示：0 表示无人数限制</div>
+          </el-form-item>
+        </el-col>
+      </el-row>
       
       <!-- 3. 封面图片 -->
       <el-form-item label="封面图片" prop="coverImage">
@@ -32,58 +48,69 @@
         />
       </el-form-item>
       
-      <!-- 5. 参与人数和是否住宿 -->
+      <!-- 5. 允许住宿和住宿表单 -->
       <el-row :gutter="16">
-        <el-col :span="12">
-          <el-form-item label="参与人数" prop="participantCount">
-            <el-input-number
-              v-model="formData.participantCount"
-              :min="0"
-              :precision="0"
-              class="!w-100%"
-              placeholder="0表示无限制"
-            />
-            <div class="el-form-item__tip">提示：0 表示无人数限制</div>
-          </el-form-item>
-        </el-col>
-        <el-col :span="12">
+        <el-col :span="6">
           <el-form-item label="允许住宿" prop="needAccommodation">
             <el-switch
               v-model="formData.needAccommodation"
               active-text="是"
               inactive-text="否"
+              @change="handleAccommodationChange"
             />
+          </el-form-item>
+        </el-col>
+        <el-col :span="18">
+          <el-form-item label="住宿表单" prop="accommodationFormId" v-if="formData.needAccommodation">
+            <el-select
+              v-model="formData.accommodationFormId"
+              placeholder="请选择住宿表单"
+              clearable
+              filterable
+              class="!w-100%"
+            >
+              <el-option
+                v-for="form in formList"
+                :key="form.id"
+                :label="form.name"
+                :value="form.id || 0"
+              />
+            </el-select>
           </el-form-item>
         </el-col>
       </el-row>
       
-      <!-- 6. 是否有报名表单 -->
-      <el-form-item label="报名表单" prop="hasRegistrationForm">
-        <el-switch
-          v-model="formData.hasRegistrationForm"
-          active-text="是"
-          inactive-text="否"
-          @change="handleFormSwitchChange"
-        />
-      </el-form-item>
-      
-      <!-- 7. 选择表单（仅当有报名表单时显示） -->
-      <el-form-item label="选择表单" prop="registrationFormId" v-if="formData.hasRegistrationForm">
-        <el-select
-          v-model="formData.registrationFormId"
-          placeholder="请选择报名表单"
-          clearable
-          filterable
-          class="!w-100%"
-        >
-          <el-option
-            v-for="form in formList"
-            :key="form.id"
-            :label="form.name"
-            :value="form.id"
-          />
-        </el-select>
-      </el-form-item>
+      <!-- 6. 报名表单开关和选择 -->
+      <el-row :gutter="16">
+        <el-col :span="6">
+          <el-form-item label="报名表单" prop="hasRegistrationForm">
+            <el-switch
+              v-model="formData.hasRegistrationForm"
+              active-text="是"
+              inactive-text="否"
+              @change="handleFormSwitchChange"
+            />
+          </el-form-item>
+        </el-col>
+        <el-col :span="18">
+          <el-form-item label="选择表单" prop="registrationFormId" v-if="formData.hasRegistrationForm">
+            <el-select
+              v-model="formData.registrationFormId"
+              placeholder="请选择报名表单"
+              clearable
+              filterable
+              class="!w-100%"
+            >
+              <el-option
+                v-for="form in formList"
+                :key="form.id"
+                :label="form.name"
+                :value="form.id || 0"
+              />
+            </el-select>
+          </el-form-item>
+        </el-col>
+      </el-row>
       
       <!-- 8. 要求（隐藏） -->
       <el-form-item label="要求" prop="requirements" v-show="false">
@@ -146,6 +173,7 @@ const formData = ref<ActivityVO>({
   participantCount: 0,
   requirements: '',
   needAccommodation: false,
+  accommodationFormId: undefined,
   hasRegistrationForm: false,
   registrationFormId: undefined
 })
@@ -167,6 +195,20 @@ const loadFormList = async () => {
     formList.value = data.list || []
   } finally {
     formListLoading.value = false
+  }
+}
+
+/** 处理住宿开关变化 */
+const handleAccommodationChange = (val: boolean) => {
+  if (val) {
+    // 如果开启住宿，尝试自动选择名为"住宿表单"的表单
+    const accommodationForm = formList.value.find(f => f.name === '住宿表单')
+    if (accommodationForm && !formData.value.accommodationFormId) {
+      formData.value.accommodationFormId = accommodationForm.id
+    }
+  } else {
+    // 如果关闭开关，清空选择的表单
+    formData.value.accommodationFormId = undefined
   }
 }
 
@@ -232,6 +274,7 @@ const resetForm = () => {
     participantCount: 0,
     requirements: '',
     needAccommodation: false,
+    accommodationFormId: undefined,
     hasRegistrationForm: false,
     registrationFormId: undefined
   }

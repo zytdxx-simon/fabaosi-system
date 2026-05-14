@@ -55,6 +55,10 @@ public class ActivityRespVO {
     @ExcelProperty("允许住宿")
     private Boolean needAccommodation;
 
+    @Schema(description = "关联住宿表单编号", example = "2049")
+    @ExcelProperty("关联住宿表单编号")
+    private Long accommodationFormId;
+
     @Schema(description = "是否有报名表单", example = "true")
     @ExcelProperty("是否有报名表单")
     private Boolean hasRegistrationForm;

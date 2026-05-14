@@ -1,0 +1,26 @@
+package com.qinlan.module.fabaosi.controller.admin.accommodation.vo.audit;
+
+import io.swagger.v3.oas.annotations.media.Schema;
+import lombok.Data;
+
+import javax.validation.constraints.NotNull;
+
+@Schema(description = "管理后台 - 住宿审核 Request VO")
+@Data
+public class AccommodationAuditReqVO {
+
+    @Schema(description = "住宿申请ID", required = true)
+    @NotNull(message = "住宿申请ID不能为空")
+    private Long id;
+
+    @Schema(description = "状态：1-已通过，2-已拒绝", required = true)
+    @NotNull(message = "状态不能为空")
+    private Integer status;
+
+    @Schema(description = "拒绝原因（status=2时必填）")
+    private String reason;
+
+    @Schema(description = "是否加入黑名单（status=2时有效）")
+    private Boolean addToBlacklist;
+
+}

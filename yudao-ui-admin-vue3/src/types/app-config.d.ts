@@ -19,6 +19,8 @@ interface AppConfig {
   mobileBaseUrl: string
   /** API 地址 */
   baseUrl: string
+  /** API 请求白名单（无需 token 的接口路径前缀） */
+  apiWhiteList: string[]
 }
 
 interface Window {

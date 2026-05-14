@@ -61,6 +61,10 @@ public class ActivityDO extends BaseDO {
      */
     private Boolean needAccommodation;
     /**
+     * Related accommodation form ID.
+     */
+    private Long accommodationFormId;
+    /**
      * Whether has registration form.
      */
     private Boolean hasRegistrationForm;

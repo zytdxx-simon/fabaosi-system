@@ -38,6 +38,26 @@ const routes: RouteRecordRaw[] = [
           requiresAuth: false,
           keepAlive: false
         }
+      },
+      {
+        path: 'user/login',
+        name: 'MobileLogin',
+        component: () => import('@/views/fabaosi/mobile-activity/login.vue'),
+        meta: {
+          title: '用户登录',
+          requiresAuth: false,
+          keepAlive: false
+        }
+      },
+      {
+        path: 'user/register',
+        name: 'MobileRegister',
+        component: () => import('@/views/fabaosi/mobile-activity/register.vue'),
+        meta: {
+          title: '用户注册',
+          requiresAuth: false,
+          keepAlive: false
+        }
       }
     ]
   }

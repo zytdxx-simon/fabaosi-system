@@ -1,0 +1,421 @@
+<template>
+  <ContentWrap>
+    <!-- 搜索栏 -->
+    <el-form
+      ref="queryFormRef"
+      :model="queryParams"
+      :inline="true"
+      class="mb-15px"
+    >
+      <el-form-item label="姓名" prop="name">
+        <el-input
+          v-model="queryParams.name"
+          placeholder="请输入姓名"
+          clearable
+          class="!w-200px"
+          @keyup.enter="handleQuery"
+        />
+      </el-form-item>
+      <el-form-item label="手机号" prop="phone">
+        <el-input
+          v-model="queryParams.phone"
+          placeholder="请输入手机号"
+          clearable
+          class="!w-200px"
+          @keyup.enter="handleQuery"
+        />
+      </el-form-item>
+      <el-form-item label="来源" prop="sourceType">
+        <el-select
+          v-model="queryParams.sourceType"
+          placeholder="请选择来源"
+          clearable
+          class="!w-200px"
+        >
+          <el-option label="活动报名" value="activity_registration" />
+          <el-option label="手动申请" value="manual" />
+        </el-select>
+      </el-form-item>
+      <el-form-item label="状态" prop="status">
+        <el-select
+          v-model="queryParams.status"
+          placeholder="请选择状态"
+          clearable
+          class="!w-200px"
+        >
+          <el-option label="待审核" :value="0" />
+          <el-option label="已通过" :value="1" />
+          <el-option label="已拒绝" :value="2" />
+        </el-select>
+      </el-form-item>
+      <el-form-item>
+        <el-button type="primary" @click="handleQuery">
+          <Icon icon="ep:search" class="mr-5px" /> 搜索
+        </el-button>
+        <el-button @click="resetQuery">
+          <Icon icon="ep:refresh" class="mr-5px" /> 重置
+        </el-button>
+      </el-form-item>
+    </el-form>
+  </ContentWrap>
+
+  <!-- 列表 -->
+  <ContentWrap>
+    <el-table
+      v-loading="loading"
+      :data="auditList"
+      :stripe="true"
+      :show-overflow-tooltip="true"
+    >
+      <el-table-column label="序号" type="index" width="60" align="center" />
+      <el-table-column label="姓名" align="center" prop="name" min-width="120" />
+      <el-table-column label="手机号" align="center" prop="phone" min-width="130" />
+      <el-table-column label="来源" align="center" prop="sourceTypeText" min-width="120" />
+      <el-table-column label="关联活动" align="center" prop="activityName" min-width="200">
+        <template #default="scope">
+          <span v-if="scope.row.activityName">{{ scope.row.activityName }}</span>
+          <span v-else class="text-gray-400">-</span>
+        </template>
+      </el-table-column>
+      <el-table-column label="提交时间" align="center" prop="submitTime" width="180">
+        <template #default="scope">
+          {{ formatDate(scope.row.submitTime) }}
+        </template>
+      </el-table-column>
+      <el-table-column label="状态" align="center" prop="status" width="100">
+        <template #default="scope">
+          <el-tag :type="scope.row.status === 1 ? 'success' : scope.row.status === 2 ? 'danger' : 'info'">
+            {{ scope.row.statusText }}
+          </el-tag>
+        </template>
+      </el-table-column>
+      <el-table-column label="拒绝原因" align="center" min-width="150">
+        <template #default="scope">
+          <span v-if="scope.row.status === 2 && scope.row.rejectReason" class="text-danger">
+            {{ scope.row.rejectReason }}
+          </span>
+          <span v-else class="text-gray-400">-</span>
+        </template>
+      </el-table-column>
+      <el-table-column label="操作" align="center" width="200" fixed="right">
+        <template #default="scope">
+          <el-button
+            link
+            type="primary"
+            @click="handleViewDetail(scope.row)"
+          >
+            查看详情
+          </el-button>
+          <el-button
+            v-if="scope.row.status !== 1"
+            link
+            type="success"
+            @click="handleApprove(scope.row)"
+          >
+            通过
+          </el-button>
+          <el-button
+            v-if="scope.row.status !== 2"
+            link
+            type="danger"
+            @click="handleReject(scope.row)"
+          >
+            拒绝
+          </el-button>
+        </template>
+      </el-table-column>
+    </el-table>
+
+    <Pagination
+      :total="total"
+      v-model:page="queryParams.pageNo"
+      v-model:limit="queryParams.pageSize"
+      @pagination="getList"
+    />
+  </ContentWrap>
+
+  <!-- 详情对话框 -->
+  <el-dialog
+    v-model="detailVisible"
+    title="住宿申请详情"
+    width="800px"
+    :close-on-click-modal="false"
+  >
+    <el-descriptions :column="2" border class="mb-20px">
+      <el-descriptions-item label="姓名">{{ detailData.name }}</el-descriptions-item>
+      <el-descriptions-item label="手机号">{{ detailData.phone }}</el-descriptions-item>
+      <el-descriptions-item label="来源">{{ detailData.sourceTypeText }}</el-descriptions-item>
+      <el-descriptions-item label="关联活动">{{ detailData.activityName || '-' }}</el-descriptions-item>
+      <el-descriptions-item label="提交时间">{{ formatDate(detailData.submitTime) }}</el-descriptions-item>
+      <el-descriptions-item label="状态">
+        <el-tag :type="detailData.status === 1 ? 'success' : detailData.status === 2 ? 'danger' : 'info'">
+          {{ detailData.statusText }}
+        </el-tag>
+      </el-descriptions-item>
+    </el-descriptions>
+
+    <el-divider content-position="left">表单内容</el-divider>
+    <el-form label-width="120px">
+      <el-form-item
+        v-for="field in formFields"
+        :key="field.fieldCode"
+        :label="field.label"
+      >
+        {{ formatFieldValue(field, detailData.valueMap?.[field.fieldCode]) }}
+      </el-form-item>
+    </el-form>
+
+    <el-divider v-if="detailData.status === 2" content-position="left">拒绝信息</el-divider>
+    <el-alert
+      v-if="detailData.status === 2 && detailData.rejectReason"
+      type="error"
+      :closable="false"
+      show-icon
+    >
+      <template #default>
+        拒绝原因：{{ detailData.rejectReason }}
+      </template>
+    </el-alert>
+  </el-dialog>
+
+  <!-- 审核对话框 -->
+  <el-dialog
+    v-model="auditDialogVisible"
+    :title="auditType === 'approve' ? '通过申请' : '拒绝申请'"
+    width="500px"
+    :close-on-click-modal="false"
+  >
+    <el-form label-width="100px">
+      <el-form-item v-if="auditType === 'reject'" label="拒绝原因" required>
+        <el-input
+          v-model="auditReason"
+          type="textarea"
+          :rows="4"
+          placeholder="请输入拒绝原因"
+        />
+      </el-form-item>
+      <el-form-item v-if="auditType === 'reject'" label="加入黑名单">
+        <el-switch
+          v-model="addToBlacklist"
+          active-text="是"
+          inactive-text="否"
+        />
+      </el-form-item>
+      <el-alert
+        v-if="addToBlacklist"
+        type="warning"
+        :closable="false"
+        show-icon
+        class="mt-10px"
+      >
+        <template #default>
+          加入黑名单后，该用户将无法申请住宿
+        </template>
+      </el-alert>
+    </el-form>
+    <template #footer>
+      <el-button @click="auditDialogVisible = false">取消</el-button>
+      <el-button
+        type="primary"
+        :loading="auditLoading"
+        @click="doAudit"
+      >
+        确定
+      </el-button>
+    </template>
+  </el-dialog>
+</template>
+
+<script lang="ts" setup>
+import { ref, reactive, onMounted } from 'vue'
+import { AccommodationAuditApi, AccommodationAuditVO } from '@/api/fabaosi/accommodation/audit'
+import { ElMessage, ElMessageBox } from 'element-plus'
+
+defineOptions({ name: 'FabaosiAccommodationAudit' })
+
+const loading = ref(false)
+const auditList = ref<AccommodationAuditVO[]>([])
+const total = ref(0)
+const queryFormRef = ref()
+
+const queryParams = reactive({
+  pageNo: 1,
+  pageSize: 10,
+  name: undefined as string | undefined,
+  phone: undefined as string | undefined,
+  sourceType: undefined as string | undefined,
+  status: undefined as number | undefined
+})
+
+const detailVisible = ref(false)
+const detailData = ref<AccommodationAuditVO>({} as AccommodationAuditVO)
+const formFields = ref<any[]>([])
+
+const auditDialogVisible = ref(false)
+const auditType = ref<'approve' | 'reject'>('approve')
+const auditReason = ref('')
+const addToBlacklist = ref(false)
+const auditLoading = ref(false)
+const currentAuditId = ref<number>(0)
+
+onMounted(() => {
+  getList()
+})
+
+const getList = async () => {
+  loading.value = true
+  try {
+    const data = await AccommodationAuditApi.getPage(queryParams)
+    auditList.value = data.list
+    total.value = data.total
+  } catch (error) {
+    console.error('获取住宿审核列表失败:', error)
+  } finally {
+    loading.value = false
+  }
+}
+
+const handleQuery = () => {
+  queryParams.pageNo = 1
+  getList()
+}
+
+const resetQuery = () => {
+  queryFormRef.value?.resetFields()
+  handleQuery()
+}
+
+const handleViewDetail = async (row: AccommodationAuditVO) => {
+  try {
+    const data = await AccommodationAuditApi.get(row.id)
+    detailData.value = data
+    
+    // 加载表单定义
+    if (data.formId) {
+      const { FormApi } = await import('@/api/fabaosi/form')
+      const formDetail = await FormApi.detail(data.formId)
+      formFields.value = formDetail.fields || []
+    }
+    
+    detailVisible.value = true
+  } catch (error) {
+    console.error('获取住宿申请详情失败:', error)
+    ElMessage.error('获取详情失败')
+  }
+}
+
+const handleApprove = (row: AccommodationAuditVO) => {
+  currentAuditId.value = row.id
+  auditType.value = 'approve'
+  auditReason.value = ''
+  addToBlacklist.value = false
+  auditDialogVisible.value = true
+}
+
+const handleReject = (row: AccommodationAuditVO) => {
+  currentAuditId.value = row.id
+  auditType.value = 'reject'
+  auditReason.value = ''
+  addToBlacklist.value = false
+  auditDialogVisible.value = true
+}
+
+const doAudit = async () => {
+  if (auditType.value === 'reject' && !auditReason.value.trim()) {
+    ElMessage.warning('请输入拒绝原因')
+    return
+  }
+
+  try {
+    auditLoading.value = true
+    await AccommodationAuditApi.audit({
+      id: currentAuditId.value,
+      status: auditType.value === 'approve' ? 1 : 2,
+      reason: auditType.value === 'reject' ? auditReason.value : undefined,
+      addToBlacklist: auditType.value === 'reject' ? addToBlacklist.value : false
+    })
+    
+    ElMessage.success(auditType.value === 'approve' ? '通过成功' : '拒绝成功')
+    auditDialogVisible.value = false
+    await getList()
+  } catch (error) {
+    console.error('审核失败:', error)
+  } finally {
+    auditLoading.value = false
+  }
+}
+
+const formatDate = (date: any) => {
+  if (!date) return '-'
+  const d = new Date(date)
+  return d.toLocaleString('zh-CN', {
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+    hour: '2-digit',
+    minute: '2-digit'
+  })
+}
+
+const formatFieldValue = (field: any, value: any) => {
+  if (!value) return '-'
+  
+  // 根据字段类型格式化
+  if (field.widgetType === 'DATE' || field.widgetType === 'DATETIME') {
+    return formatDate(value)
+  }
+  
+  // 如果是选项类型，尝试解析选项
+  if (field.widgetType === 'SELECT' || field.widgetType === 'RADIO') {
+    try {
+      const options = parseOptions(field)
+      const option = options.find((opt: any) => opt.value === value)
+      return option ? option.label : value
+    } catch {
+      return value
+    }
+  }
+  
+  // 多选
+  if (field.widgetType === 'CHECKBOX') {
+    try {
+      if (Array.isArray(value)) {
+        const options = parseOptions(field)
+        return value.map((v: any) => {
+          const option = options.find((opt: any) => opt.value === v)
+          return option ? option.label : v
+        }).join(', ')
+      }
+      return value
+    } catch {
+      return value
+    }
+  }
+  
+  return value
+}
+
+const parseOptions = (field: any) => {
+  try {
+    if (field.optionSource === 'MANUAL' && field.optionItems) {
+      return JSON.parse(field.optionItems)
+    } else if (field.optionSource === 'DICT' && field.optionDictType) {
+      const { getStrDictOptions } = require('@/utils/dict')
+      return getStrDictOptions(field.optionDictType)
+    }
+    return []
+  } catch {
+    return []
+  }
+}
+</script>
+
+<style scoped lang="scss">
+.text-gray-400 {
+  color: #9ca3af;
+}
+
+.text-danger {
+  color: #ef4444;
+}
+</style>

@@ -46,14 +46,24 @@ SET @occ_menu = LAST_INSERT_ID();
 INSERT INTO `system_menu`(`name`, `permission`, `type`, `sort`, `parent_id`, `path`, `icon`, `component`, `component_name`, `status`, `visible`, `keep_alive`, `always_show`, `creator`, `create_time`, `updater`, `update_time`, `deleted`) VALUES
 ('入住历史-导出', 'fabaosi:occupancy:export', 3, 1, @occ_menu, '', '', NULL, NULL, 0, b'1', b'1', b'1', '1', NOW(), '1', NOW(), b'0');
 
--- 5. 查找 super_admin 角色 ID
+-- 5. 子菜单：住宿审核
+INSERT INTO `system_menu`(`name`, `permission`, `type`, `sort`, `parent_id`, `path`, `icon`, `component`, `component_name`, `status`, `visible`, `keep_alive`, `always_show`, `creator`, `create_time`, `updater`, `update_time`, `deleted`)
+VALUES ('住宿审核', 'fabaosi:accommodation:audit:query', 2, 4, @parent_id, 'audit', 'ep:document-checked', 'fabaosi/accommodation/AccommodationAudit', 'AccommodationAudit', 0, b'1', b'1', b'1', '1', NOW(), '1', NOW(), b'0');
+SET @audit_menu = LAST_INSERT_ID();
+
+-- 住宿审核 - 按钮权限
+INSERT INTO `system_menu`(`name`, `permission`, `type`, `sort`, `parent_id`, `path`, `icon`, `component`, `component_name`, `status`, `visible`, `keep_alive`, `always_show`, `creator`, `create_time`, `updater`, `update_time`, `deleted`) VALUES
+('住宿审核-查看', 'fabaosi:accommodation:audit:query', 3, 1, @audit_menu, '', '', NULL, NULL, 0, b'1', b'1', b'1', '1', NOW(), '1', NOW(), b'0'),
+('住宿审核-审核', 'fabaosi:accommodation:audit:audit', 3, 2, @audit_menu, '', '', NULL, NULL, 0, b'1', b'1', b'1', '1', NOW(), '1', NOW(), b'0');
+
+-- 6. 查找 super_admin 角色 ID
 SELECT id INTO @super_admin_role_id 
 FROM `system_role` 
 WHERE `code` = 'super_admin' COLLATE utf8mb4_unicode_ci 
   AND `deleted` = b'0' 
 LIMIT 1;
 
--- 6. 给 super_admin 角色分配所有住宿管理菜单权限
+-- 7. 给 super_admin 角色分配所有住宿管理菜单权限
 INSERT INTO `system_role_menu` (`role_id`, `menu_id`, `creator`, `create_time`, `updater`, `update_time`, `deleted`, `tenant_id`)
 SELECT @super_admin_role_id, m.id, '1', NOW(), '1', NOW(), b'0', 1
 FROM `system_menu` m
@@ -70,7 +80,7 @@ WHERE (m.permission LIKE 'fabaosi:accommodation:%' COLLATE utf8mb4_unicode_ci
         AND rm.deleted = b'0'
   );
 
--- 7. 验证结果 - 显示创建的菜单
+-- 8. 验证结果 - 显示创建的菜单
 SELECT 
     m.id AS '菜单ID',
     m.name AS '菜单名称',
@@ -88,7 +98,7 @@ WHERE m.permission LIKE 'fabaosi:accommodation:%' COLLATE utf8mb4_unicode_ci
    OR m.path = '/accommodation' COLLATE utf8mb4_unicode_ci
 ORDER BY m.type, m.sort, m.id;
 
--- 8. 验证权限分配
+-- 9. 验证权限分配
 SELECT 
     r.name AS '角色名称',
     r.code AS '角色编码',

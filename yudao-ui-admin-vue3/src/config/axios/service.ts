@@ -32,8 +32,23 @@ export const isRelogin = { show: false }
 let requestList: any[] = []
 // 是否正在刷新中
 let isRefreshToken = false
+
+/**
+ * 获取 API 请求白名单
+ * 优先从运行时配置（config.js）中读取，如果没有则使用默认值
+ */
+const getApiWhiteList = (): string[] => {
+  // @ts-ignore
+  if (window.__APP_CONFIG__?.apiWhiteList) {
+    // @ts-ignore
+    return window.__APP_CONFIG__.apiWhiteList
+  }
+  // 默认白名单
+  return ['/login', '/refresh-token']
+}
+
 // 请求白名单，无须 token 的接口
-const whiteList: string[] = ['/login', '/refresh-token']
+const whiteList: string[] = getApiWhiteList()
 
 // 创建axios实例
 const service: AxiosInstance = axios.create({

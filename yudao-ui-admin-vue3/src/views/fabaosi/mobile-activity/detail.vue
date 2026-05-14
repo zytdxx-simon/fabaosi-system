@@ -60,6 +60,12 @@
                 继续报名
               </van-button>
             </div>
+            <!-- 如果活动允许住宿，显示申请住宿按钮 -->
+            <div v-if="activity.needAccommodation && activity.accommodationFormId" class="accommodation-btn-wrapper">
+              <van-button round block type="primary" @click="openAccommodationForm" class="accommodation-btn">
+                申请住宿
+              </van-button>
+            </div>
           </div>
 
           <!-- 报名失败提示（黑名单等） -->
@@ -75,7 +81,7 @@
             </div>
           </div>
 
-          <div v-if="registrationVisible" ref="registrationFormRef" class="form-card">
+          <div v-if="registrationVisible && (!hasRegistered || continueMode)" ref="registrationFormRef" class="form-card">
             <div class="form-header">
               <h2 class="form-title">填写报名信息</h2>
               <p class="form-tip">请确认信息准确，带星号字段为必填。</p>
@@ -207,6 +213,126 @@
 
             <div v-else class="form-loading">暂无可填写的报名表单。</div>
           </div>
+
+          <!-- 住宿申请表单 -->
+          <div v-if="accommodationVisible" ref="accommodationFormRef" class="form-card accommodation-form">
+            <div class="form-header">
+              <h2 class="form-title">申请住宿</h2>
+              <p class="form-tip">请填写住宿信息，带星号字段为必填。</p>
+            </div>
+
+            <div v-if="formLoading" class="form-loading">住宿表单加载中...</div>
+
+            <van-form v-else-if="accommodationForm" @submit="onAccommodationSubmit" class="accommodation-form-inner">
+              <div v-for="field in accommodationForm.fields" :key="field.id" class="form-field">
+                <van-field
+                  v-if="field.widgetType === 'INPUT'"
+                  v-model="accommodationFormData['field_' + field.fieldCode]"
+                  :label="field.label"
+                  :label-class="field.required ? 'required-label' : ''"
+                  :placeholder="field.placeholder || '请输入' + field.label"
+                  :required="field.required"
+                  :maxlength="field.maxLength"
+                />
+
+                <van-field
+                  v-else-if="field.widgetType === 'TEXTAREA'"
+                  v-model="accommodationFormData['field_' + field.fieldCode]"
+                  :label="field.label"
+                  type="textarea"
+                  :rows="4"
+                  autosize
+                  :placeholder="field.placeholder || '请输入' + field.label"
+                  :required="field.required"
+                  :maxlength="field.maxLength"
+                />
+
+                <van-field
+                  v-else-if="field.widgetType === 'NUMBER'"
+                  v-model="accommodationFormData['field_' + field.fieldCode]"
+                  :label="field.label"
+                  type="number"
+                  :placeholder="field.placeholder || '请输入' + field.label"
+                  :required="field.required"
+                />
+
+                <van-field
+                  v-else-if="field.widgetType === 'DATE'"
+                  v-model="accommodationFormData['field_' + field.fieldCode]"
+                  :label="field.label"
+                  :placeholder="field.placeholder || '请选择日期'"
+                  :required="field.required"
+                  is-link
+                  readonly
+                  @click="openAccommodationDatePicker(field)"
+                />
+
+                <van-field
+                  v-else-if="field.widgetType === 'SELECT'"
+                  v-model="accommodationFormData['field_' + field.fieldCode]"
+                  :label="field.label"
+                  :placeholder="field.placeholder || '请选择' + field.label"
+                  :required="field.required"
+                  is-link
+                  readonly
+                />
+
+                <van-field
+                  v-else-if="field.widgetType === 'RADIO'"
+                  v-model="accommodationFormData['field_' + field.fieldCode]"
+                  :label="field.label"
+                  :required="field.required"
+                >
+                  <template #input>
+                    <van-radio-group v-model="accommodationFormData['field_' + field.fieldCode]" direction="horizontal">
+                      <van-radio
+                        v-for="option in parseOptions(field)"
+                        :key="option.value"
+                        :name="option.value"
+                      >
+                        {{ option.label }}
+                      </van-radio>
+                    </van-radio-group>
+                  </template>
+                </van-field>
+
+                <van-field
+                  v-else-if="field.widgetType === 'CHECKBOX'"
+                  v-model="accommodationFormData['field_' + field.fieldCode]"
+                  :label="field.label"
+                  :required="field.required"
+                >
+                  <template #input>
+                    <van-checkbox-group v-model="accommodationFormData['field_' + field.fieldCode]">
+                      <van-checkbox
+                        v-for="option in parseOptions(field)"
+                        :key="option.value"
+                        :name="option.value"
+                      >
+                        {{ option.label }}
+                      </van-checkbox>
+                    </van-checkbox-group>
+                  </template>
+                </van-field>
+              </div>
+
+              <div class="submit-btn-wrapper">
+                <van-button
+                  round
+                  block
+                  type="primary"
+                  native-type="submit"
+                  :loading="accommodationSubmitLoading"
+                  loading-text="提交中..."
+                  class="submit-btn"
+                >
+                  提交住宿申请
+                </van-button>
+              </div>
+            </van-form>
+
+            <div v-else class="form-loading">暂无可填写的住宿表单。</div>
+          </div>
         </section>
 
         <nav class="article-pager" aria-label="上一篇下一篇">
@@ -248,6 +374,16 @@
         @cancel="showPicker = false"
       />
     </van-popup>
+
+    <!-- 住宿表单日期选择器 -->
+    <van-popup v-model:show="accommodationDatePickerVisible" position="bottom" round>
+      <van-date-picker
+        v-model="accommodationSelectedDate"
+        :type="pickerType"
+        @confirm="onAccommodationDateConfirm"
+        @cancel="accommodationDatePickerVisible = false"
+      />
+    </van-popup>
   </div>
 </template>
 
@@ -258,7 +394,7 @@ import { MobileActivityApi, MobileActivityVO } from '@/api/fabaosi/mobile-activi
 import { MobileFormSubmissionApi } from '@/api/fabaosi/mobile-form-submission'
 import type { FormDetailFieldVO, FormDetailVO } from '@/api/fabaosi/form'
 import { showDialog, showSuccessToast, showToast } from 'vant'
-import { checkLoginStatus, wxSilentAuth, checkAndAutoLogin } from '@/utils/wx-auth'
+import { checkAndRedirectToLogin, getCurrentUser } from '@/utils/mobile-auth'
 
 defineOptions({ name: 'MobileActivityDetail' })
 
@@ -271,6 +407,7 @@ const activity = ref<MobileActivityVO>({} as MobileActivityVO)
 const activityList = ref<MobileActivityVO[]>([])
 const scrollRef = ref<HTMLElement | null>(null)
 const registrationFormRef = ref<HTMLElement | null>(null)
+const accommodationFormRef = ref<HTMLElement | null>(null)
 const registrationVisible = ref(false)
 const registrationForm = ref<FormDetailVO | null>(null)
 const formData = reactive<Record<string, any>>({})
@@ -283,6 +420,46 @@ const pickerOptions = ref<{ text: string; value: string }[]>([])
 
 // 报名状态
 const hasRegistered = ref(false)
+// 继续报名模式（报名成功后点击继续报名时设为true）
+const continueMode = ref(false)
+
+// 住宿表单相关
+const accommodationVisible = ref(false)
+const accommodationForm = ref<FormDetailVO | null>(null)
+const accommodationFormData = reactive<Record<string, any>>({})
+const accommodationSubmitLoading = ref(false)
+
+// 住宿表单日期选择器
+const accommodationDatePickerVisible = ref(false)
+const accommodationCurrentDateField = ref<string>('')
+const accommodationSelectedDate = ref<string[]>([])
+
+const openAccommodationDatePicker = (field: FormDetailFieldVO) => {
+  accommodationCurrentDateField.value = 'field_' + field.fieldCode
+  const existingValue = accommodationFormData[accommodationCurrentDateField.value] || ''
+  
+  // 将字符串日期转换为数组格式 ['YYYY', 'MM', 'DD']
+  if (existingValue && typeof existingValue === 'string' && existingValue.includes('-')) {
+    const parts = existingValue.split('-')
+    accommodationSelectedDate.value = parts
+  } else {
+    // 默认设置为今天
+    const now = new Date()
+    accommodationSelectedDate.value = [
+      String(now.getFullYear()),
+      String(now.getMonth() + 1).padStart(2, '0'),
+      String(now.getDate()).padStart(2, '0')
+    ]
+  }
+  accommodationDatePickerVisible.value = true
+}
+
+const onAccommodationDateConfirm = ({ selectedValues }: any) => {
+  const [year, month, day] = selectedValues
+  const dateStr = `${year}-${String(month).padStart(2, '0')}-${String(day).padStart(2, '0')}`
+  accommodationFormData[accommodationCurrentDateField.value] = dateStr
+  accommodationDatePickerVisible.value = false
+}
 
 // 报名错误信息（黑名单等）
 const registrationError = ref<{ name: string; reason: string } | null>(null)
@@ -346,6 +523,7 @@ const loadActivity = async (id: number) => {
     
     // 重置报名相关状态
     hasRegistered.value = false // 重置报名状态
+    continueMode.value = false // 重置继续报名模式
     nameErrorMap.name = '' // 清空姓名错误提示
     Object.keys(dictOptionsCache).forEach(key => delete dictOptionsCache[key]) // 清空字典缓存
     registrationVisible.value = false
@@ -430,8 +608,29 @@ const getDisplayLabel = (field: FormDetailFieldVO, value: any): string => {
 
 const initFormData = (formDetail: FormDetailVO) => {
   Object.keys(formData).forEach((key) => delete formData[key])
+  
+  // 获取登录用户信息
+  const currentUser = getCurrentUser()
+  
   formDetail.fields.forEach((field) => {
     const fieldKey = 'field_' + field.fieldCode
+    const fieldCode = field.fieldCode.toLowerCase()
+    
+    // 自动填充姓名和手机号
+    if (currentUser) {
+      // 姓名匹配：字段代码包含 name、姓名、xingming 等
+      if (fieldCode.includes('name') || fieldCode.includes('姓名') || fieldCode.includes('xingming')) {
+        formData[fieldKey] = currentUser.name || ''
+        return
+      }
+      // 手机号匹配：字段代码包含 mobile、phone、tel、手机号 等
+      if (fieldCode.includes('mobile') || fieldCode.includes('phone') || fieldCode.includes('tel') || fieldCode.includes('手机')) {
+        formData[fieldKey] = currentUser.mobile || ''
+        return
+      }
+    }
+    
+    // 其他字段使用默认值
     if (field.widgetType === 'CHECKBOX') {
       formData[fieldKey] = []
     } else if (field.defaultValue) {
@@ -470,36 +669,11 @@ const loadRegistrationForm = async () => {
 }
 
 const openRegistration = async () => {
-  // 1. 先检查用户是否已登录（微信授权）
-  const isLoggedIn = await checkLoginStatus()
+  // 检查登录状态，未登录则跳转到移动端登录页
+  const isLoggedIn = await checkAndRedirectToLogin()
+  if (!isLoggedIn) return
   
-  if (!isLoggedIn) {
-    // 2. 未登录，触发微信授权
-    try {
-      showToast({ message: '正在微信授权...', duration: 1000 })
-      
-      // 获取当前页面 URL 作为回调地址
-      const currentUrl = window.location.href
-      
-      // 调用微信授权
-      const authResult = await wxSilentAuth(currentUrl)
-      
-      // 如果返回了授权 URL，跳转进行微信授权
-      if (authResult && authResult.authUrl) {
-        window.location.href = authResult.authUrl
-        return
-      }
-      
-      // 授权成功，继续打开表单
-      showToast({ message: '授权成功', duration: 1000 })
-    } catch (error) {
-      console.error('微信授权失败:', error)
-      showToast({ message: '授权失败，请重试', duration: 2000 })
-      return
-    }
-  }
-  
-  // 3. 已登录，展开报名表单
+  // 已登录，展开报名表单
   registrationVisible.value = true
   await loadRegistrationForm()
   await nextTick()
@@ -508,7 +682,9 @@ const openRegistration = async () => {
 
 // 继续报名
 const continueRegistration = async () => {
-  // 清空表单，重新填写
+  // 设置为继续报名模式
+  continueMode.value = true
+  // 显示报名表单
   registrationVisible.value = true
   // 清空姓名错误提示
   Object.keys(nameErrorMap).forEach(key => delete nameErrorMap[key])
@@ -725,6 +901,7 @@ const onSubmit = async () => {
 
     showSuccessToast('报名成功')
     hasRegistered.value = true // 标记已报名
+    continueMode.value = false // 重置继续报名模式
     registrationVisible.value = false
     registrationForm.value = null
     Object.keys(formData).forEach((key) => delete formData[key])
@@ -781,10 +958,107 @@ const handleShare = () => {
   showToast('请使用右上角分享')
 }
 
-onMounted(async () => {
-  // 处理微信授权回调（如果 URL 中有 code 参数）
-  await checkAndAutoLogin()
+/** 打开住宿申请表单 */
+const openAccommodationForm = async () => {
+  // 检查是否已登录
+  const isLoggedIn = await checkAndRedirectToLogin(route.fullPath)
+  if (!isLoggedIn) return
   
+  accommodationVisible.value = true
+  formLoading.value = true
+  
+  try {
+    // 加载住宿表单详情
+    accommodationForm.value = await MobileFormSubmissionApi.getFormDetail(activity.value.accommodationFormId!)
+    
+    // 初始化表单数据
+    Object.keys(accommodationFormData).forEach((key) => delete accommodationFormData[key])
+    
+    // 自动填充当前用户信息
+    const currentUser = getCurrentUser()
+    if (currentUser && accommodationForm.value?.fields) {
+      for (const field of accommodationForm.value.fields) {
+        const fieldKey = 'field_' + field.fieldCode
+        // 手机号字段自动填充
+        if (field.fieldCode === 'mobile' && currentUser.mobile) {
+          accommodationFormData[fieldKey] = currentUser.mobile
+        }
+        // 姓名字段自动填充
+        if (field.fieldCode === 'name' && currentUser.name) {
+          accommodationFormData[fieldKey] = currentUser.name
+        }
+      }
+    }
+    
+    // 滚动到住宿表单
+    await nextTick()
+    const accommodationFormElement = document.querySelector('.accommodation-form')
+    if (accommodationFormElement) {
+      accommodationFormElement.scrollIntoView({ behavior: 'smooth', block: 'start' })
+    }
+  } catch (error) {
+    console.error('加载住宿表单失败:', error)
+    showToast('加载住宿表单失败')
+    accommodationVisible.value = false
+  } finally {
+    formLoading.value = false
+  }
+}
+
+/** 提交住宿申请 */
+const onAccommodationSubmit = async () => {
+  if (!accommodationForm.value || !activity.value.id) return
+  
+  // 验证必填字段
+  for (const field of accommodationForm.value.fields) {
+    if (field.required) {
+      const value = accommodationFormData['field_' + field.fieldCode]
+      if (!value || (typeof value === 'string' && value.trim() === '')) {
+        showToast(`请填写${field.label}`)
+        return
+      }
+    }
+  }
+  
+  accommodationSubmitLoading.value = true
+  
+  try {
+    // 构建提交数据
+    const values = accommodationForm.value.fields.map(field => ({
+      fieldCode: field.fieldCode,
+      value: String(accommodationFormData['field_' + field.fieldCode] || '')
+    }))
+    
+    // 提交住宿申请
+    await MobileFormSubmissionApi.submit({
+      formId: activity.value.accommodationFormId!,
+      bizType: 'accommodation',
+      bizId: activity.value.id,
+      values
+    })
+    
+    showSuccessToast('住宿申请成功')
+    accommodationVisible.value = false
+    accommodationForm.value = null
+    Object.keys(accommodationFormData).forEach((key) => delete accommodationFormData[key])
+  } catch (error: any) {
+    console.error('住宿申请失败:', error)
+    const errorMsg = error?.message || error?.response?.data?.msg || ''
+    
+    // 检查是否已经申请过住宿
+    if (errorMsg.includes('已报名') || errorMsg.includes('已经申请')) {
+      showSuccessToast('您已提交过住宿申请')
+      accommodationVisible.value = false
+      return
+    }
+    
+    showToast('住宿申请失败，请重试')
+  } finally {
+    accommodationSubmitLoading.value = false
+  }
+}
+
+onMounted(async () => {
   // 加载活动详情
   loadActivity(Number(route.params.id))
 })
@@ -1112,19 +1386,26 @@ watch(
 
   // 继续报名按钮
   .continue-btn {
+    margin-top: 0;
     height: 52px;
     border: 0;
     background: linear-gradient(135deg, #07c160 0%, #05a850 100%);
-    color: white;
-    font-size: 18px;
-    font-weight: 700;
-    letter-spacing: 1px;
-    box-shadow: 0 10px 24px rgba(7, 193, 96, 0.34);
+    color: #fff;
+    font-weight: 500;
+  }
 
-    &:active {
-      transform: translateY(1px);
-      box-shadow: 0 6px 16px rgba(7, 193, 96, 0.28);
-    }
+  // 申请住宿按钮包装器
+  .accommodation-btn-wrapper {
+    margin-top: 16px;
+  }
+
+  // 申请住宿按钮
+  .accommodation-btn {
+    height: 52px;
+    border: 0;
+    background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+    color: #fff;
+    font-weight: 500;
   }
 }
 

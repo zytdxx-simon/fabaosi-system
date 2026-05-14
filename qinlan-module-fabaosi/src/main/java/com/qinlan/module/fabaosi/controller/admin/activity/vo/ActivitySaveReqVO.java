@@ -42,6 +42,9 @@ public class ActivitySaveReqVO {
     @Schema(description = "允许住宿", example = "true")
     private Boolean needAccommodation;
 
+    @Schema(description = "关联住宿表单编号", example = "2049")
+    private Long accommodationFormId;
+
     @Schema(description = "是否有报名表单", example = "true")
     private Boolean hasRegistrationForm;
 

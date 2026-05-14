@@ -52,6 +52,7 @@ export interface MobileActivityVO {
   registeredCount?: number
   requirements?: string
   needAccommodation?: boolean
+  accommodationFormId?: number
   hasRegistrationForm?: boolean
   registrationFormId?: number
   createTime?: string

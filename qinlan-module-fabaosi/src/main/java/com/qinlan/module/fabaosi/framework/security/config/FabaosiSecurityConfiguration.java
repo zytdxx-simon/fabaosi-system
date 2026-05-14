@@ -1,68 +1,85 @@
 package com.qinlan.module.fabaosi.framework.security.config;
 
-import cn.iocoder.yudao.framework.security.config.AuthorizeRequestsCustomizer;
+import cn.iocoder.yudao.framework.security.core.filter.TokenAuthenticationFilter;
+import com.qinlan.module.fabaosi.framework.security.filter.FabaosiAppUserTokenFilter;
+import com.qinlan.module.fabaosi.service.appuser.AppUserService;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
-import org.springframework.http.HttpMethod;
+import org.springframework.core.Ordered;
+import org.springframework.core.annotation.Order;
+import org.springframework.security.config.Customizer;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
-import org.springframework.security.config.annotation.web.configurers.AuthorizeHttpRequestsConfigurer;
+import org.springframework.security.config.annotation.web.configurers.AbstractHttpConfigurer;
+import org.springframework.security.config.annotation.web.configurers.HeadersConfigurer;
+import org.springframework.security.config.http.SessionCreationPolicy;
+import org.springframework.security.web.AuthenticationEntryPoint;
+import org.springframework.security.web.SecurityFilterChain;
+import org.springframework.security.web.access.AccessDeniedHandler;
+import org.springframework.security.web.authentication.UsernamePasswordAuthenticationFilter;
+
+import javax.annotation.Resource;
 
 /**
- * fabaosi 模块的安全配置
- * 
- * 移动端权限设计：
- * 1. 公开接口（无需登录）：
- *    - /fabaosi/mobile-activity/public/** - 活动公开接口
- *    - /fabaosi/mobile-form-submission/mobile-form/detail - 表单详情（用于报名表单展示）
- *    - /fabaosi/wx-auth/** - 微信授权接口
- *    - /system/dict-data/type - 数据字典（系统模块）
- * 
- * 2. 需认证接口（需要已登录用户，但不需要特定权限）：
- *    - /fabaosi/mobile-form-submission/submit - 提交报名
- *    - /fabaosi/mobile-form-submission/check-duplicate - 检查重复报名
- *    
- * 注意：由于框架默认会对需要认证的接口检查权限，
- * 而移动端报名功能只需要"已登录"即可，不需要特定权限，
- * 因此将这些接口也设置为 permitAll，在 Service 层检查登录状态。
- * 
- * 重要：不限制用户类型，管理员和会员用户都可以访问
+ * fabaosi 模块 Spring Security 过滤器链配置
+ *
+ * 将 FabaosiAppUserTokenFilter 放在 Spring Security 链内部，
+ * 确保它在 SecurityContextPersistenceFilter 之后执行，
+ * 避免 SecurityContext 被清空导致 token 认证失效。
+ *
+ * 该链仅处理 /app-api/fabaosi/** 路径，其他路径仍由框架默认链处理。
+ *
+ * @author 法宝寺
  */
-@Configuration(proxyBeanMethods = false)
+@Configuration
 public class FabaosiSecurityConfiguration {
 
-    @Bean("fabaosiAuthorizeRequestsCustomizer")
-    public AuthorizeRequestsCustomizer authorizeRequestsCustomizer() {
-        return new AuthorizeRequestsCustomizer() {
+    @Resource
+    private AppUserService appUserService;
 
-            @Override
-            public void customize(AuthorizeHttpRequestsConfigurer<HttpSecurity>.AuthorizationManagerRequestMatcherRegistry registry) {
-                // ========== 移动端公开接口（无需登录）==========
-                
-                // 1. 活动公开接口 - 获取活动列表、详情等
-                registry.requestMatchers(HttpMethod.GET,
-                        buildAppApi("/fabaosi/mobile-activity/public/**")).permitAll();
-                
-                // 2. 表单详情（公开，用于展示报名表单结构）
-                registry.requestMatchers(HttpMethod.GET,
-                        buildAppApi("/fabaosi/mobile-form-submission/mobile-form/detail")).permitAll();
-                
-                // 3. 微信授权接口（公开，用于处理未登录用户的授权）
-                registry.requestMatchers(
-                        buildAppApi("/fabaosi/wx-auth/**")).permitAll();
-                
-                // 4. 移动端表单提交接口（需要已登录用户，但不需要特定权限）
-                // 注意：这里设置为 permitAll，登录状态在 Service 层检查
-                // 不限制用户类型，管理员和会员用户都可以访问
-                registry.requestMatchers(
-                        buildAppApi("/fabaosi/mobile-form-submission/submit")).permitAll();
-                registry.requestMatchers(
-                        buildAppApi("/fabaosi/mobile-form-submission/check-duplicate")).permitAll();
-                
-                // ========== 需认证接口（默认拦截）==========
-                // 其他接口默认需要认证
-            }
+    @Resource
+    private AuthenticationEntryPoint authenticationEntryPoint;
 
-        };
+    @Resource
+    private AccessDeniedHandler accessDeniedHandler;
+
+    @Resource
+    private TokenAuthenticationFilter authenticationTokenFilter;
+
+    /**
+     * fabaosi 移动端 API 的安全过滤器链
+     *
+     * 优先级高于框架默认链，仅匹配 /app-api/fabaosi/** 路径。
+     * 所有请求在 Spring Security 层面放行（permitAll），
+     * 具体鉴权由各 Service 方法通过 SecurityFrameworkUtils.getLoginUserId() 判断。
+     */
+    @Bean
+    @Order(Ordered.HIGHEST_PRECEDENCE)
+    SecurityFilterChain fabaosiAppApiSecurityFilterChain(HttpSecurity http) throws Exception {
+        http
+                // 仅匹配 fabaosi 移动端 API
+                .securityMatcher("/app-api/fabaosi/**")
+                // 跨域
+                .cors(Customizer.withDefaults())
+                // CSRF 禁用
+                .csrf(AbstractHttpConfigurer::disable)
+                // 无状态会话（不使用 Session）
+                .sessionManagement(c -> c.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
+                // 允许 iframe
+                .headers(c -> c.frameOptions(HeadersConfigurer.FrameOptionsConfig::disable))
+                // 认证/授权异常处理
+                .exceptionHandling(c -> c
+                        .authenticationEntryPoint(authenticationEntryPoint)
+                        .accessDeniedHandler(accessDeniedHandler))
+                // 全部放行：具体鉴权由 Service 层处理
+                .authorizeHttpRequests(c -> c.anyRequest().permitAll());
+
+        // 1. 先添加移动端 Token 过滤器（解析 fabao_token，设置 LoginUser）
+        http.addFilterBefore(new FabaosiAppUserTokenFilter(appUserService),
+                UsernamePasswordAuthenticationFilter.class);
+        // 2. 再添加标准 Token 过滤器（支持 admin 用户通过 OAuth2 token 访问）
+        http.addFilterBefore(authenticationTokenFilter,
+                UsernamePasswordAuthenticationFilter.class);
+
+        return http.build();
     }
-
 }

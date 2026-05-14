@@ -1,6 +1,6 @@
 import axios from 'axios'
 import { config } from '@/config/axios/config'
-import { getAccessToken } from '@/utils/auth'
+import { getMobileToken } from '@/utils/mobile-auth'
 import type { FormDetailFieldVO, FormDetailVO } from '@/api/fabaosi/form'
 
 // 移动端 API 使用 app-api 前缀（不限制用户类型，管理员和会员都可以访问）
@@ -27,8 +27,8 @@ appRequest.interceptors.request.use(
       // 公开接口不需要 token
       config.headers.isToken = false
     } else {
-      // 需要认证的接口，携带 token
-      const token = getAccessToken()
+      // 需要认证的接口，携带移动端token
+      const token = getMobileToken()
       if (token) {
         config.headers.Authorization = `Bearer ${token}`
       }

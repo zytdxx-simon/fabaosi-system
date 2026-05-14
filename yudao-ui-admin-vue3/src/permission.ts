@@ -60,7 +60,9 @@ const whiteList = [
 const mobilePublicRoutes = [
   '/mobile/activity/list',           // 活动列表
   '/mobile/activity/detail',         // 活动详情
-  '/mobile/activity/public'          // 公开活动相关
+  '/mobile/activity/public',         // 公开活动相关
+  '/mobile/user/login',              // 移动端登录
+  '/mobile/user/register'            // 移动端注册
 ]
 
 // 路由加载前

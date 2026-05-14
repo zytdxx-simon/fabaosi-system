@@ -7,11 +7,16 @@ import org.springframework.context.annotation.Configuration;
 import org.springframework.core.Ordered;
 
 /**
- * fabaosi 模块过滤器配置
+ * fabaosi 模块 Servlet 过滤器配置
  * 
- * 注意：Servlet URL Pattern 不支持中间的 *（如 /app-api/fabaosi/mobile-*）
- * 只能是：完整路径、/path/* 或 *.ext
- * 因此使用 /* 拦截所有请求，在 Filter 内部判断是否需要处理
+ * 注意：FabaosiAppUserTokenFilter 已移至 Spring Security 过滤器链内部
+ * （见 {@link FabaosiSecurityConfiguration}），
+ * 以避免 SecurityContextPersistenceFilter 清空认证信息。
+ * 
+ * 过滤器链顺序：
+ * 1. FabaosiUserTypeIgnoreFilter (HIGHEST_PRECEDENCE) - 设置用户类型为ALL
+ * 2. [Spring Security 链内部] FabaosiAppUserTokenFilter - 移动端Token自动登录
+ * 3. [Spring Security 链内部] TokenAuthenticationFilter - 系统标准Token认证
  * 
  * @author 法宝寺
  */
@@ -22,10 +27,8 @@ public class FabaosiFilterConfiguration {
     public FilterRegistrationBean<FabaosiUserTypeIgnoreFilter> fabaosiUserTypeIgnoreFilter() {
         FilterRegistrationBean<FabaosiUserTypeIgnoreFilter> registrationBean = new FilterRegistrationBean<>();
         registrationBean.setFilter(new FabaosiUserTypeIgnoreFilter());
-        // 拦截所有请求，在 Filter 内部判断是否需要处理特定路径
         registrationBean.addUrlPatterns("/*");
         registrationBean.setName("fabaosiUserTypeIgnoreFilter");
-        // 设置为最高优先级，确保在 Spring Security 的 DelegatingFilterProxy 之前执行
         registrationBean.setOrder(Ordered.HIGHEST_PRECEDENCE);
         return registrationBean;
     }

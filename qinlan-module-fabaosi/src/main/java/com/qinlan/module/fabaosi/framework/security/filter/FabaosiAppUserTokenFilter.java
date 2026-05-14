@@ -1,0 +1,130 @@
+package com.qinlan.module.fabaosi.framework.security.filter;
+
+import cn.iocoder.yudao.framework.common.enums.UserTypeEnum;
+import cn.iocoder.yudao.framework.security.core.LoginUser;
+import cn.iocoder.yudao.framework.security.core.util.SecurityFrameworkUtils;
+import cn.iocoder.yudao.framework.web.core.util.WebFrameworkUtils;
+import com.qinlan.module.fabaosi.dal.dataobject.appuser.AppUserDO;
+import com.qinlan.module.fabaosi.service.appuser.AppUserService;
+import lombok.extern.slf4j.Slf4j;
+import org.springframework.web.filter.OncePerRequestFilter;
+
+import javax.servlet.FilterChain;
+import javax.servlet.ServletException;
+import javax.servlet.http.Cookie;
+import javax.servlet.http.HttpServletRequest;
+import javax.servlet.http.HttpServletResponse;
+import java.io.IOException;
+
+/**
+ * 移动端用户Token认证过滤器
+ * 
+ * 在 TokenAuthenticationFilter 之前执行，处理移动端用户的自动登录。
+ * 
+ * 流程：
+ * 1. 从请求 Cookie 或 Header 中读取 fabao_token
+ * 2. 校验Token有效性，获取用户信息
+ * 3. 自动续期Token（延长30天）
+ * 4. 将用户信息设置到Security上下文（模拟LoginUser）
+ * 
+ * @author 法宝寺
+ */
+@Slf4j
+public class FabaosiAppUserTokenFilter extends OncePerRequestFilter {
+
+    /** Token Cookie 名称 */
+    private static final String TOKEN_COOKIE_NAME = "fabao_token";
+
+    /** Token Header 名称（自定义） */
+    private static final String TOKEN_HEADER_NAME = "X-Fabao-Token";
+
+    /** Authorization Header 名称（标准Bearer Token） */
+    private static final String AUTHORIZATION_HEADER = "Authorization";
+
+    /** Bearer 前缀 */
+    private static final String BEARER_PREFIX = "Bearer ";
+
+    /** 仅处理移动端app-api路径 */
+    private static final String APP_API_PREFIX = "/app-api/";
+
+    private final AppUserService appUserService;
+
+    public FabaosiAppUserTokenFilter(AppUserService appUserService) {
+        this.appUserService = appUserService;
+    }
+
+    @Override
+    protected void doFilterInternal(HttpServletRequest request, HttpServletResponse response, FilterChain chain)
+            throws ServletException, IOException {
+        // 1. 从请求中提取Token
+        String token = extractToken(request);
+        if (token == null || token.isEmpty()) {
+            log.info("[AppUserToken] 未找到Token, URI={}", request.getRequestURI());
+            chain.doFilter(request, response);
+            return;
+        }
+
+        log.info("[AppUserToken] 提取到Token, URI={}, token={}", request.getRequestURI(), token.substring(0, Math.min(8, token.length())));
+
+        // 2. 校验Token
+        AppUserDO user = appUserService.validateToken(token);
+        if (user == null) {
+            log.warn("[AppUserToken] Token验证失败, token={}", token.substring(0, Math.min(8, token.length())));
+            chain.doFilter(request, response);
+            return;
+        }
+
+        // 3. 自动续期Token
+        appUserService.renewToken(token);
+
+        // 4. 构建LoginUser并设置到Security上下文
+        LoginUser loginUser = new LoginUser();
+        loginUser.setId(user.getId());
+        loginUser.setUserType(UserTypeEnum.MEMBER.getValue());
+        loginUser.setTenantId(WebFrameworkUtils.getTenantId(request));
+        SecurityFrameworkUtils.setLoginUser(loginUser, request);
+
+        log.info("[AppUserToken] 自动登录成功, userId={}, mobile={}", user.getId(), user.getMobile());
+
+        chain.doFilter(request, response);
+    }
+
+    @Override
+    protected boolean shouldNotFilter(HttpServletRequest request) {
+        // 仅对 /app-api/ 下的移动端接口生效
+        String uri = request.getRequestURI();
+        if (uri == null) {
+            return true;
+        }
+        return !uri.contains(APP_API_PREFIX);
+    }
+
+    /**
+     * 从请求中提取Token（优先Cookie，其次Header）
+     */
+    private String extractToken(HttpServletRequest request) {
+        // 1. 从Cookie获取
+        Cookie[] cookies = request.getCookies();
+        if (cookies != null) {
+            for (Cookie cookie : cookies) {
+                if (TOKEN_COOKIE_NAME.equals(cookie.getName())) {
+                    return cookie.getValue();
+                }
+            }
+        }
+
+        // 2. 从自定义Header获取
+        String token = request.getHeader(TOKEN_HEADER_NAME);
+        if (token != null && !token.isEmpty()) {
+            return token;
+        }
+
+        // 3. 从标准Authorization Header获取（Bearer Token）
+        String authorization = request.getHeader(AUTHORIZATION_HEADER);
+        if (authorization != null && authorization.startsWith(BEARER_PREFIX)) {
+            return authorization.substring(BEARER_PREFIX.length());
+        }
+
+        return null;
+    }
+}

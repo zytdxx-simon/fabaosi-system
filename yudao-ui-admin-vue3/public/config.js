@@ -33,5 +33,16 @@ window.__APP_CONFIG__ = {
   mobileBaseUrl: 'https://adm.fabaosi.cn/',
   
   // API 地址（如果使用相对路径，留空即可）
-  baseUrl: ''
+  baseUrl: '',
+  
+  // API 请求白名单（无需 token 的接口路径前缀）
+  // 说明：匹配这些路径的API请求不会携带token，也不会触发401登录提示
+  apiWhiteList: [
+    '/login',                              // 登录接口
+    '/refresh-token',                      // 刷新令牌接口
+    '/fabaosi/mobile-activity/public',     // 移动端公开活动接口
+    '/fabaosi/app-user/login',             // 移动端用户登录
+    '/fabaosi/app-user/register',          // 移动端用户注册
+    '/fabaosi/app-user/logout'             // 移动端用户退出
+  ]
 };
