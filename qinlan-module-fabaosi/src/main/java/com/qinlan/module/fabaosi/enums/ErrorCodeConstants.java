@@ -33,4 +33,28 @@ public interface ErrorCodeConstants {
     // ========== Wechat Link 1-200-005-000 ==========
     ErrorCode WECHAT_LINK_NOT_EXISTS = new ErrorCode(1_200_005_000, "公众号链接不存在");
 
+    // ========== Accommodation 1-200-006-000 ==========
+    ErrorCode ROOM_TYPE_NOT_EXISTS = new ErrorCode(1_200_006_000, "住房类型不存在");
+    ErrorCode ROOM_TYPE_HAS_BUILDING = new ErrorCode(1_200_006_001, "该住房类型下存在楼栋，无法删除");
+
+    ErrorCode BUILDING_NOT_EXISTS = new ErrorCode(1_200_006_010, "楼栋不存在");
+    ErrorCode BUILDING_HAS_UNIT = new ErrorCode(1_200_006_011, "该楼栋下存在单元，无法删除");
+
+    ErrorCode UNIT_NOT_EXISTS = new ErrorCode(1_200_006_020, "单元不存在");
+    ErrorCode UNIT_HAS_ROOM = new ErrorCode(1_200_006_021, "该单元下存在房间，无法删除");
+
+    ErrorCode ROOM_NOT_EXISTS = new ErrorCode(1_200_006_030, "房间不存在");
+    ErrorCode ROOM_HAS_BED = new ErrorCode(1_200_006_031, "该房间下存在床位，无法删除");
+
+    ErrorCode BED_NOT_EXISTS = new ErrorCode(1_200_006_040, "床位不存在");
+    ErrorCode BED_OCCUPIED = new ErrorCode(1_200_006_041, "床位已被占用，无法删除");
+    ErrorCode BED_ALREADY_OCCUPIED = new ErrorCode(1_200_006_042, "床位当前已有住户，请先办理退房");
+    ErrorCode BED_NOT_OCCUPIED = new ErrorCode(1_200_006_043, "床位当前未被占用");
+    ErrorCode BED_DISABLED = new ErrorCode(1_200_006_044, "床位已停用，无法办理入住");
+
+    ErrorCode RESIDENT_NOT_EXISTS = new ErrorCode(1_200_006_050, "住宿人员不存在");
+    ErrorCode RESIDENT_IN_USE = new ErrorCode(1_200_006_051, "该住宿人员仍在住，无法删除");
+
+    ErrorCode BED_OCCUPANCY_NOT_EXISTS = new ErrorCode(1_200_006_060, "占用记录不存在");
+
 }

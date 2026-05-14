@@ -14,8 +14,8 @@ public class BedPageReqVO extends PageParam {
     @Schema(description = "床号", example = "1号床")
     private String bedNo;
 
-    @Schema(description = "状态：0-空闲 1-占用 2-停用", example = "0")
-    private Integer status;
+    @Schema(description = "状态：VACANT-空闲 OCCUPIED-已入住 DISABLED-停用", example = "VACANT")
+    private String status;
 
     @Schema(description = "当前住户ID")
     private Long currentResidentId;

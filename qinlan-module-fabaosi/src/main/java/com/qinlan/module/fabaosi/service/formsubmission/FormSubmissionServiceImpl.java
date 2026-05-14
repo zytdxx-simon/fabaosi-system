@@ -6,6 +6,7 @@ import cn.idev.excel.FastExcel;
 import cn.iocoder.yudao.framework.common.pojo.PageResult;
 import cn.iocoder.yudao.framework.common.util.collection.CollectionUtils;
 import cn.iocoder.yudao.framework.mybatis.core.query.LambdaQueryWrapperX;
+import cn.iocoder.yudao.framework.security.core.util.SecurityFrameworkUtils;
 import com.baomidou.mybatisplus.core.toolkit.Wrappers;
 import com.qinlan.module.fabaosi.controller.admin.formsubmission.vo.FormSubmissionPageReqVO;
 import com.qinlan.module.fabaosi.controller.admin.formsubmission.vo.FormSubmissionRespVO;
@@ -74,6 +75,12 @@ public class FormSubmissionServiceImpl implements FormSubmissionService {
     @Override
     @Transactional(rollbackFor = Exception.class)
     public Long submit(FormSubmissionSubmitReqVO reqVO) {
+        // 检查登录状态
+        Long userId = SecurityFrameworkUtils.getLoginUserId();
+        if (userId == null) {
+            throw new RuntimeException("请先登录后再报名");
+        }
+        
         FormDO form = formService.validateUsableForm(reqVO.getFormId());
         List<FormFieldDO> fields = formService.listFieldsByFormId(form.getId());
         if (CollUtil.isEmpty(fields)) {
@@ -266,6 +273,12 @@ public class FormSubmissionServiceImpl implements FormSubmissionService {
 
     @Override
     public boolean checkDuplicateName(Long formId, String bizType, Long bizId, String name) {
+        // 检查登录状态
+        Long userId = SecurityFrameworkUtils.getLoginUserId();
+        if (userId == null) {
+            throw new RuntimeException("请先登录后再检查");
+        }
+        
         if (StrUtil.isBlank(bizType) || bizId == null || StrUtil.isBlank(name)) {
             return false;
         }
@@ -313,6 +326,74 @@ public class FormSubmissionServiceImpl implements FormSubmissionService {
         submissionMapper.updateById(submission);
         
         log.info("更新报名状态: id={}, status={}", id, status);
+    }
+
+    @Override
+    @Transactional(rollbackFor = Exception.class)
+    public void updateSubmissionStatus(Long id, Integer status, String reason, Boolean addToBlacklist, Long activityId) {
+        FormSubmissionDO submission = submissionMapper.selectById(id);
+        if (submission == null) {
+            throw exception(FORM_SUBMISSION_NOT_EXISTS);
+        }
+        
+        submission.setStatus(status);
+        submissionMapper.updateById(submission);
+        
+        log.info("更新报名状态: id={}, status={}", id, status);
+        
+        // 如果拒绝且需要加入黑名单
+        if (SubmissionStatusEnum.REJECTED.equals(status) && Boolean.TRUE.equals(addToBlacklist)) {
+            // 获取姓名和手机号
+            String name = null;
+            String phone = null;
+            
+            List<FormSubmissionValueDO> values = valueMapper.selectList(
+                    Wrappers.<FormSubmissionValueDO>lambdaQuery()
+                            .eq(FormSubmissionValueDO::getSubmissionId, id)
+            );
+            
+            for (FormSubmissionValueDO value : values) {
+                String fieldCode = value.getFieldCode();
+                // 尝试常见的姓名和手机号字段code
+                if (Arrays.asList("name", "Name", "NAME", "xingming", "姓名").contains(fieldCode)) {
+                    name = value.getValueString();
+                } else if (Arrays.asList("phone", "Phone", "PHONE", "shouji", "手机号", "mobile", "Mobile").contains(fieldCode)) {
+                    phone = value.getValueString();
+                }
+            }
+            
+            // 如果姓名或手机号不为空，则加入黑名单
+            if (name != null || phone != null) {
+                // 根据activityId决定黑名单类型
+                String blacklistActivityId;
+                String blacklistType;
+                
+                if (activityId == null) {
+                    // 全局黑名单
+                    blacklistActivityId = com.qinlan.module.fabaosi.service.blacklist.BlacklistService.GLOBAL_BLACKLIST_ACTIVITY_ID;
+                    blacklistType = com.qinlan.module.fabaosi.service.blacklist.BlacklistService.BLACKLIST_TYPE_ALL_ACTIVITY;
+                } else {
+                    // 当前活动黑名单
+                    blacklistActivityId = activityId.toString();
+                    blacklistType = com.qinlan.module.fabaosi.service.blacklist.BlacklistService.BLACKLIST_TYPE_THIS_ACTIVITY;
+                }
+                
+                com.qinlan.module.fabaosi.dal.dataobject.blacklist.BlacklistDO blacklist = 
+                        com.qinlan.module.fabaosi.dal.dataobject.blacklist.BlacklistDO.builder()
+                                .name(name)
+                                .phone(phone)
+                                .reason(reason)
+                                .submissionId(id)
+                                .activityId(blacklistActivityId)
+                                .blacklistType(blacklistType)
+                                .build();
+                
+                // 添加到黑名单
+                blacklistService.batchAddBlacklist(java.util.Collections.singletonList(blacklist));
+                String typeDesc = activityId == null ? "所有活动" : "当前活动";
+                log.info("加入黑名单: name={}, phone={}, type={}, reason={}", name, phone, typeDesc, reason);
+            }
+        }
     }
 
     @Override

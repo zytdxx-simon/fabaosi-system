@@ -1,0 +1,7 @@
+# 生产环境浏览器兼容配置
+# 只支持现代浏览器，加速构建
+
+> 1%
+last 2 versions
+not dead
+not ie 11

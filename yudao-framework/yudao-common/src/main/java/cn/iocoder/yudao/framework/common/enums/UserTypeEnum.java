@@ -14,6 +14,7 @@ import java.util.Arrays;
 @Getter
 public enum UserTypeEnum implements ArrayValuable<Integer> {
 
+    ALL(0, "全部"), // 面向所有用户，不限制用户类型
     MEMBER(1, "会员"), // 面向 c 端，普通用户
     ADMIN(2, "管理员"); // 面向 b 端，管理后台
 

@@ -79,6 +79,7 @@ CREATE TABLE IF NOT EXISTS `fabaosi_bed` (
   `status` tinyint NOT NULL DEFAULT 0 COMMENT '状态：0-空闲 1-占用 2-停用',
   `current_resident_id` bigint DEFAULT NULL COMMENT '当前住户ID',
   `current_check_in_time` datetime DEFAULT NULL COMMENT '当前入住时间',
+  `expected_check_out_time` datetime DEFAULT NULL COMMENT '预计离开时间',
   `sort` int NOT NULL DEFAULT 0 COMMENT '排序',
   `remark` varchar(500) DEFAULT NULL COMMENT '备注',
   `creator` varchar(64) DEFAULT '' COMMENT '创建者',

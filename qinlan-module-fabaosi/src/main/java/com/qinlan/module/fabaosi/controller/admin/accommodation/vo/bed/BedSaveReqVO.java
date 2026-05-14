@@ -24,8 +24,8 @@ public class BedSaveReqVO {
     @Schema(description = "位置：default/upper/lower/middle", example = "default")
     private String position;
 
-    @Schema(description = "状态：0-空闲 1-占用 2-停用", example = "0")
-    private Integer status;
+    @Schema(description = "状态：VACANT-空闲 OCCUPIED-已入住 DISABLED-停用", example = "VACANT")
+    private String status;
 
     @Schema(description = "排序")
     private Integer sort;

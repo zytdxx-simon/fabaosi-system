@@ -373,6 +373,24 @@ const onSubmit = async () => {
     }
   }
 
+  // 验证手机号格式（针对字段代码包含 phone 或 mobile 的字段）
+  const phoneRegex = /^1[3-9]\d{9}$/
+  for (const field of registrationForm.value.fields) {
+    const fieldCode = field.fieldCode.toLowerCase()
+    console.log('检查字段:', field.fieldCode, '转换为小写:', fieldCode)
+    // 检查字段代码是否包含 phone 或 mobile
+    if (fieldCode.includes('phone') || fieldCode.includes('mobile')) {
+      const fieldKey = 'field_' + field.fieldCode
+      const value = formData[fieldKey]
+      console.log('手机号字段:', field.fieldCode, '值:', value)
+      if (value && !phoneRegex.test(value)) {
+        console.log('手机号格式错误:', value)
+        showToast('请输入正确的11位手机号')
+        return
+      }
+    }
+  }
+
   submitLoading.value = true
   try {
     // 构建提交数据

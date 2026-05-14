@@ -1,0 +1,61 @@
+systemctl enable redis-server
+systemctl start redis-server
+
+vi /etc/apache2/sites-available/adm.fabaosi.cn.conf
+
+
+
+apache2ctl configtest
+systemctl reload apache2
+
+
+a2enmod rewrite proxy proxy_http proxy_wstunnel ssl headers
+a2ensite adm.fabaosi.cn
+a2ensite adm.fabaosi.cn-le-ssl
+apache2ctl configtest
+systemctl restart apache2
+
+
+chown -R www-data:www-data /opt/admsys/frontend/dist-prod
+chmod -R 755 /opt/admsys/frontend/dist-prod
+systemctl reload apache2
+chmod 755 /opt/admsys
+chmod 755 /opt/admsys/frontend
+
+RewriteEngine on
+RewriteCond %{SERVER_NAME} =adm.fabaosi.cn
+RewriteRule ^ https://%{SERVER_NAME}%{REQUEST_URI} [END,NE,R=permanent]
+
+
+# 1. 停止当前构建（Ctrl+C）
+
+# 2. 清理缓存
+Remove-Item -Recurse -Force node_modules\.cache -ErrorAction SilentlyContinue
+Remove-Item -Recurse -Force dist-prod -ErrorAction SilentlyContinue
+
+# 3. 重新构建并计时
+$startTime = Get-Date
+pnpm build:prod
+$endTime = Get-Date
+$duration = ($endTime - $startTime).TotalSeconds
+Write-Host "`n构建耗时: $duration 秒"
+
+
+
+  029-63603070
+  支付宝搜索：陕西省住房公积金管理中心-
+  手机银行-浦发银行app--调限额，非柜面限额。
+  
+  需要到线下门店开通限额转账的。
+  
+  /app-api/fabaosi/mobile-form-submission/mobile-form/detail │
+│   
+现在要实现“住宿管理”模块，1。房间床位管理菜单，需要管理。参考如图。首先是住房类型：女众居士寮房/男众居士寮房/女众板房 大类，然后大类下面分为楼栋，例如女众居士楼一楼、女众居士楼二楼、女众正觉楼。楼栋下面分为西二1、西二2等这些应该是“单元”，然后是房号，房号里面有N个床，一个床下面有N个位置，例如有些床有上铺、下铺、中铺。 每个床铺的占用情况，例如现在是哪位在居住，居住人的姓名，性别，年龄
+
+Set-ExecutionPolicy -ExecutionPolicy RemoteSigned -Scope CurrentUser
+
+# 然后执行构建
+cd d:\zhangyt\zhangyt\code\fabaosi\ruoyi-vue-pro\yudao-ui-admin-vue3
+
+
+30 23 * * * /opt/databaseback/web/backup_fabaosi.sh >> /opt/databaseback/web/backup_log.txt 2>&1

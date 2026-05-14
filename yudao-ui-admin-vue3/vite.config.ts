@@ -3,6 +3,7 @@ import type {ConfigEnv, UserConfig} from 'vite'
 import {loadEnv} from 'vite'
 import {createVitePlugins} from './build/vite'
 import {exclude, include} from "./build/vite/optimize"
+import type { Plugin } from 'vite'
 // 当前执行node命令时文件夹的地址(工作目录)
 const root = process.cwd()
 
@@ -64,22 +65,19 @@ export default ({command, mode}: ConfigEnv): UserConfig => {
             ]
         },
         build: {
-            minify: 'terser',
+            minify: 'esbuild', // 使用 esbuild 替代 terser，构建速度提升 10-20 倍
             outDir: env.VITE_OUT_DIR || 'dist',
-            sourcemap: env.VITE_SOURCEMAP === 'true' ? 'inline' : false,
+            sourcemap: false,
             // brotliSize: false,
-            terserOptions: {
-                compress: {
-                    drop_debugger: env.VITE_DROP_DEBUGGER === 'true',
-                    drop_console: env.VITE_DROP_CONSOLE === 'true'
-                }
-            },
+            chunkSizeWarningLimit: 2000, // 提高 chunk 大小警告限制
             rollupOptions: {
                 output: {
                     manualChunks: {
-                      echarts: ['echarts'], // 将 echarts 单独打包，参考 https://gitee.com/yudaocode/yudao-ui-admin-vue3/issues/IAB1SX 讨论
-                      'form-create': ['@form-create/element-ui'], // 参考 https://github.com/yudaocode/yudao-ui-admin-vue3/issues/148 讨论
+                      echarts: ['echarts'], // 将 echarts 单独打包
+                      'form-create': ['@form-create/element-ui'],
                       'form-designer': ['@form-create/designer'],
+                      'vant': ['vant'], // 将 vant 单独打包
+                      'vue-vendor': ['vue', 'vue-router', 'pinia'], // 将 Vue 相关库打包
                     }
                 },
             },

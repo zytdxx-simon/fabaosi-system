@@ -7,6 +7,7 @@ import com.qinlan.module.fabaosi.controller.admin.formsubmission.vo.FormSubmissi
 import com.qinlan.module.fabaosi.controller.admin.formsubmission.vo.FormSubmissionPageReqVO;
 import com.qinlan.module.fabaosi.controller.admin.formsubmission.vo.FormSubmissionRespVO;
 import com.qinlan.module.fabaosi.controller.admin.formsubmission.vo.FormSubmissionSubmitReqVO;
+import com.qinlan.module.fabaosi.controller.admin.formsubmission.vo.FormSubmissionUpdateStatusReqVO;
 import com.qinlan.module.fabaosi.service.formsubmission.FormSubmissionService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
@@ -67,13 +68,37 @@ public class FormSubmissionController {
 
     @PutMapping("/update-status")
     @Operation(summary = "更新报名状态")
-    @Parameter(name = "id", description = "编号", required = true)
-    @Parameter(name = "status", description = "状态：1-已通过，2-已拒绝", required = true)
     @PreAuthorize("@ss.hasPermission('fabaosi:form:submission:update')")
-    public CommonResult<Boolean> updateStatus(
-            @RequestParam("id") Long id,
-            @RequestParam("status") Integer status) {
-        submissionService.updateSubmissionStatus(id, status);
+    public CommonResult<Boolean> updateStatus(@Valid @RequestBody FormSubmissionUpdateStatusReqVO reqVO) {
+        // 如果是拒绝操作，需要获取活动ID用于黑名单检查
+        Long activityId = null;
+        Boolean addToBlacklist = reqVO.getAddToBlacklist();
+        
+        if (reqVO.getStatus() != null && reqVO.getStatus() == 2) { // 2-已拒绝
+            com.qinlan.module.fabaosi.dal.dataobject.formsubmission.FormSubmissionDO submission = 
+                    submissionService.getSubmission(reqVO.getId());
+            if (submission != null) {
+                activityId = submission.getBizId();
+            }
+        }
+        
+        // 根据blacklistType处理
+        String blacklistType = reqVO.getBlacklistType();
+        if (blacklistType != null) {
+            if ("none".equals(blacklistType)) {
+                // 不加入黑名单
+                addToBlacklist = false;
+            } else if (com.qinlan.module.fabaosi.service.blacklist.BlacklistService.BLACKLIST_TYPE_ALL_ACTIVITY.equals(blacklistType)) {
+                // 全局黑名单
+                activityId = null;
+                addToBlacklist = true;
+            } else if (com.qinlan.module.fabaosi.service.blacklist.BlacklistService.BLACKLIST_TYPE_THIS_ACTIVITY.equals(blacklistType)) {
+                // 当前活动黑名单
+                addToBlacklist = true;
+            }
+        }
+        
+        submissionService.updateSubmissionStatus(reqVO.getId(), reqVO.getStatus(), reqVO.getReason(), addToBlacklist, activityId);
         return success(true);
     }
 
@@ -83,6 +108,8 @@ public class FormSubmissionController {
     public CommonResult<Boolean> batchUpdateStatus(@Valid @RequestBody FormSubmissionBatchUpdateReqVO reqVO) {
         // 从第一条报名记录中获取活动ID
         Long activityId = null;
+        Boolean addToBlacklist = reqVO.getAddToBlacklist();
+        
         if (reqVO.getIds() != null && !reqVO.getIds().isEmpty()) {
             com.qinlan.module.fabaosi.dal.dataobject.formsubmission.FormSubmissionDO submission = 
                     submissionService.getSubmission(reqVO.getIds().get(0));
@@ -91,16 +118,27 @@ public class FormSubmissionController {
             }
         }
         
-        // 如果blacklistType为all_activity表示所有活动黑名单，此时activityId传null
-        if (com.qinlan.module.fabaosi.service.blacklist.BlacklistService.BLACKLIST_TYPE_ALL_ACTIVITY.equals(reqVO.getBlacklistType())) {
-            activityId = null;
+        // 根据blacklistType处理
+        String blacklistType = reqVO.getBlacklistType();
+        if (blacklistType != null) {
+            if ("none".equals(blacklistType)) {
+                // 不加入黑名单
+                addToBlacklist = false;
+            } else if (com.qinlan.module.fabaosi.service.blacklist.BlacklistService.BLACKLIST_TYPE_ALL_ACTIVITY.equals(blacklistType)) {
+                // 全局黑名单
+                activityId = null;
+                addToBlacklist = true;
+            } else if (com.qinlan.module.fabaosi.service.blacklist.BlacklistService.BLACKLIST_TYPE_THIS_ACTIVITY.equals(blacklistType)) {
+                // 当前活动黑名单
+                addToBlacklist = true;
+            }
         }
         
         submissionService.batchUpdateSubmissionStatus(
                 reqVO.getIds(), 
                 reqVO.getStatus(), 
                 reqVO.getReason(), 
-                reqVO.getAddToBlacklist(),
+                addToBlacklist,
                 activityId
         );
         return success(true);

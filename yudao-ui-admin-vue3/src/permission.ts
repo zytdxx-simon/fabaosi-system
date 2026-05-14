@@ -56,6 +56,13 @@ const whiteList = [
   '/oauthLogin/gitee'
 ]
 
+// 移动端公开路由白名单（无需登录即可访问）
+const mobilePublicRoutes = [
+  '/mobile/activity/list',           // 活动列表
+  '/mobile/activity/detail',         // 活动详情
+  '/mobile/activity/public'          // 公开活动相关
+]
+
 // 路由加载前
 router.beforeEach(async (to, from, next) => {
   start()
@@ -92,10 +99,19 @@ router.beforeEach(async (to, from, next) => {
       }
     }
   } else {
+    // 未登录情况下的处理
     if (whiteList.indexOf(to.path) !== -1) {
+      // 在白名单中的路由，直接访问
+      next()
+    } else if (mobilePublicRoutes.some(path => to.path.startsWith(path))) {
+      // 移动端公开路由（如活动列表、详情等），无需登录
+      next()
+    } else if (to.meta.requiresAuth === false) {
+      // 明确标记为不需要登录的路由，直接访问
       next()
     } else {
-      next(`/login?redirect=${to.fullPath}`) // 否则全部重定向到登录页
+      // 其他路由重定向到登录页
+      next(`/login?redirect=${to.fullPath}`)
     }
   }
 })

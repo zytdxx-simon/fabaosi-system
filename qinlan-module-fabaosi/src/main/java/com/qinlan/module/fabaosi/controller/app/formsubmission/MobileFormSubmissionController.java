@@ -1,0 +1,61 @@
+package com.qinlan.module.fabaosi.controller.app.formsubmission;
+
+import cn.iocoder.yudao.framework.common.pojo.CommonResult;
+import com.qinlan.module.fabaosi.controller.admin.form.vo.FormDetailRespVO;
+import com.qinlan.module.fabaosi.controller.admin.formsubmission.vo.FormSubmissionSubmitReqVO;
+import com.qinlan.module.fabaosi.service.form.FormService;
+import com.qinlan.module.fabaosi.service.formsubmission.FormSubmissionService;
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.tags.Tag;
+import org.springframework.validation.annotation.Validated;
+import org.springframework.web.bind.annotation.*;
+
+import javax.annotation.Resource;
+import javax.validation.Valid;
+
+import static cn.iocoder.yudao.framework.common.pojo.CommonResult.success;
+
+/**
+ * 移动端 - 表单提交
+ * 
+ * 接口权限说明：
+ * - getFormDetail: 公开接口（无需登录，用于展示报名表单）
+ * - submit/checkDuplicate: 需认证接口（需要微信授权登录）
+ *
+ * @author 法宝寺
+ */
+@Tag(name = "移动端 - 表单提交")
+@RestController
+@RequestMapping("/fabaosi/mobile-form-submission")
+@Validated
+public class MobileFormSubmissionController {
+
+    @Resource
+    private FormSubmissionService submissionService;
+
+    @Resource
+    private FormService formService;
+
+    @PostMapping("/submit")
+    @Operation(summary = "提交表单（需登录）")
+    public CommonResult<Long> submit(@Valid @RequestBody FormSubmissionSubmitReqVO reqVO) {
+        return success(submissionService.submit(reqVO));
+    }
+
+    @GetMapping("/check-duplicate")
+    @Operation(summary = "检查姓名是否已报名（需登录）")
+    public CommonResult<Boolean> checkDuplicate(
+            @RequestParam("formId") Long formId,
+            @RequestParam("bizType") String bizType,
+            @RequestParam("bizId") Long bizId,
+            @RequestParam("name") String name) {
+        return success(submissionService.checkDuplicateName(formId, bizType, bizId, name));
+    }
+
+    @GetMapping("/mobile-form/detail")
+    @Operation(summary = "获取表单详情（公开接口，用于移动端报名）")
+    public CommonResult<FormDetailRespVO> getFormDetail(@RequestParam("id") Long id) {
+        return success(formService.getFormDetail(id));
+    }
+
+}

@@ -15,7 +15,7 @@
       :show-file-list="false"
     >
       <template v-if="modelValue">
-        <img :src="modelValue" class="upload-image" />
+        <img :src="getFullImageUrl(modelValue)" class="upload-image" />
         <div class="upload-handle" @click.stop>
           <div v-if="!disabled" class="handle-icon" @click="editImg">
             <Icon icon="ep:edit" />
@@ -86,11 +86,26 @@ const { t } = useI18n() // 国际化
 const message = useMessage() // 消息弹窗
 // 生成组件唯一id
 const uuid = ref('id-' + generateUUID())
+
+/**
+ * 获取完整的图片URL
+ * 如果是相对路径，拼接完整URL；如果是绝对路径，直接返回
+ */
+const getFullImageUrl = (url: string): string => {
+  if (!url) return ''
+  // 如果已经是完整URL（http://或https://开头），直接返回
+  if (url.startsWith('http://') || url.startsWith('https://')) {
+    return url
+  }
+  // 否则拼接完整URL
+  return import.meta.env.VITE_BASE_URL + url
+}
+
 // 查看图片
 const imagePreview = (imgUrl: string) => {
   createImageViewer({
     zIndex: 9999999,
-    urlList: [imgUrl]
+    urlList: [getFullImageUrl(imgUrl)]
   })
 }
 

@@ -9,8 +9,8 @@
       </el-form-item>
       <el-form-item label="状态" prop="status">
         <el-select v-model="queryParams.status" class="!w-240px" clearable placeholder="请选择状态">
-          <el-option label="在住" :value="0" />
-          <el-option label="已退" :value="1" />
+          <el-option label="在住" :value="OCCUPANCY_STATUS.ACTIVE" />
+          <el-option label="已退" :value="OCCUPANCY_STATUS.CHECKED_OUT" />
         </el-select>
       </el-form-item>
       <el-form-item>
@@ -29,8 +29,8 @@
       <el-table-column label="退房时间" align="center" prop="checkOutTime" width="180" />
       <el-table-column label="状态" align="center" prop="status" width="100">
         <template #default="scope">
-          <el-tag :type="scope.row.status === 0 ? 'success' : 'info'">
-            {{ scope.row.status === 0 ? '在住' : '已退' }}
+          <el-tag :type="scope.row.status === OCCUPANCY_STATUS.ACTIVE ? 'success' : 'info'">
+            {{ scope.row.status === OCCUPANCY_STATUS.ACTIVE ? '在住' : '已退' }}
           </el-tag>
         </template>
       </el-table-column>
@@ -44,6 +44,12 @@
 import { BedOccupancyApi, BedOccupancyVO } from '@/api/fabaosi/accommodation/occupancy'
 
 defineOptions({ name: 'FabaosiOccupancyHistory' })
+
+// 入住记录状态枚举
+const OCCUPANCY_STATUS = {
+  ACTIVE: 0,        // 在住
+  CHECKED_OUT: 1    // 已退
+} as const
 
 const loading = ref(true)
 const list = ref<BedOccupancyVO[]>([])

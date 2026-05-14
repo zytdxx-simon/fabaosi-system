@@ -18,6 +18,7 @@ import UnoCSS from 'unocss/vite'
 
 export function createVitePlugins() {
   const root = process.cwd()
+  const isProd = process.env.NODE_ENV === 'production'
 
   // 路径查找
   function pathResolve(dir: string) {
@@ -66,9 +67,13 @@ export function createVitePlugins() {
       resolvers: [ElementPlusResolver(), VantResolver()],
       globs: ["src/components/**/**.{vue, md}", '!src/components/DiyEditor/components/mobile/**']
     }),
-    EslintPlugin({
-      cache: false,
-      include: ['src/**/*.vue', 'src/**/*.ts', 'src/**/*.tsx'] // 检查的文件
+    // 生产构建禁用 ESLint，开发环境启用
+    !isProd && EslintPlugin({
+      cache: true,
+      cacheLocation: 'node_modules/.cache/.eslintcache',
+      include: ['src/**/*.vue', 'src/**/*.ts', 'src/**/*.tsx'],
+      exclude: ['node_modules/**', 'dist/**'],
+      failOnError: false
     }),
     VueI18nPlugin({
       runtimeOnly: true,
@@ -95,5 +100,5 @@ export function createVitePlugins() {
       // The function to generate import names of top-level await promise in each chunk module
       promiseImportName: (i) => `__tla_${i}`
     })
-  ]
+  ].filter(Boolean) // 过滤掉 false（生产环境禁用 ESLint）
 }

@@ -6,8 +6,13 @@ import com.qinlan.module.fabaosi.controller.admin.accommodation.vo.bed.BedPageRe
 import com.qinlan.module.fabaosi.controller.admin.accommodation.vo.bed.BedSaveReqVO;
 import com.qinlan.module.fabaosi.dal.dataobject.accommodation.BedDO;
 import com.qinlan.module.fabaosi.dal.dataobject.accommodation.BedOccupancyDO;
+import com.qinlan.module.fabaosi.dal.dataobject.accommodation.ResidentDO;
 import com.qinlan.module.fabaosi.dal.mysql.accommodation.BedMapper;
 import com.qinlan.module.fabaosi.dal.mysql.accommodation.BedOccupancyMapper;
+import com.qinlan.module.fabaosi.dal.mysql.accommodation.ResidentMapper;
+import com.qinlan.module.fabaosi.enums.BedPositionEnum;
+import com.qinlan.module.fabaosi.enums.BedStatusEnum;
+import com.qinlan.module.fabaosi.enums.BedOccupancyStatusEnum;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.validation.annotation.Validated;
@@ -15,6 +20,9 @@ import org.springframework.validation.annotation.Validated;
 import javax.annotation.Resource;
 import java.time.LocalDateTime;
 import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import java.util.stream.Collectors;
 
 import static cn.iocoder.yudao.framework.common.exception.util.ServiceExceptionUtil.exception;
 import static com.qinlan.module.fabaosi.enums.ErrorCodeConstants.*;
@@ -32,11 +40,14 @@ public class BedServiceImpl implements BedService {
     @Resource
     private BedOccupancyMapper bedOccupancyMapper;
 
+    @Resource
+    private ResidentMapper residentMapper;
+
     @Override
     public Long createBed(BedSaveReqVO reqVO) {
         BedDO bed = BeanUtils.toBean(reqVO, BedDO.class);
         // 新建床位默认为空闲
-        bed.setStatus(0);
+        bed.setStatus(BedStatusEnum.VACANT);
         bedMapper.insert(bed);
         return bed.getId();
     }
@@ -52,7 +63,7 @@ public class BedServiceImpl implements BedService {
     public void deleteBed(Long id) {
         BedDO bed = validateBedExists(id);
         // 校验床位未被占用
-        if (bed.getStatus() != null && bed.getStatus() == 1) {
+        if (bed.getStatus() != null && BedStatusEnum.isOccupied(bed.getStatus())) {
             throw exception(BED_OCCUPIED);
         }
         bedMapper.deleteById(id);
@@ -67,12 +78,43 @@ public class BedServiceImpl implements BedService {
 
     @Override
     public BedDO getBed(Long id) {
-        return bedMapper.selectById(id);
+        BedDO bed = bedMapper.selectById(id);
+        if (bed != null && bed.getCurrentResidentId() != null) {
+            ResidentDO resident = residentMapper.selectById(bed.getCurrentResidentId());
+            if (resident != null) {
+                bed.setCurrentResidentName(resident.getName());
+            }
+        }
+        return bed;
     }
 
     @Override
     public PageResult<BedDO> getBedPage(BedPageReqVO reqVO) {
-        return bedMapper.selectPage(reqVO);
+        PageResult<BedDO> pageResult = bedMapper.selectPage(reqVO);
+        // 填充入住人姓名
+        populateResidentNames(pageResult.getList());
+        return pageResult;
+    }
+
+    /**
+     * 批量填充入住人姓名到 BedDO
+     */
+    private void populateResidentNames(List<BedDO> beds) {
+        Set<Long> residentIds = beds.stream()
+                .map(BedDO::getCurrentResidentId)
+                .filter(id -> id != null)
+                .collect(Collectors.toSet());
+        if (residentIds.isEmpty()) {
+            return;
+        }
+        List<ResidentDO> residents = residentMapper.selectListByIds(residentIds);
+        Map<Long, String> nameMap = residents.stream()
+                .collect(Collectors.toMap(ResidentDO::getId, ResidentDO::getName));
+        for (BedDO bed : beds) {
+            if (bed.getCurrentResidentId() != null) {
+                bed.setCurrentResidentName(nameMap.get(bed.getCurrentResidentId()));
+            }
+        }
     }
 
     @Override
@@ -86,28 +128,28 @@ public class BedServiceImpl implements BedService {
 
     @Override
     @Transactional(rollbackFor = Exception.class)
-    public void checkIn(Long bedId, Long residentId, LocalDateTime checkInTime, String remark) {
+    public void checkIn(Long bedId, Long residentId, LocalDateTime checkInTime, LocalDateTime expectedCheckOutTime, String remark) {
         BedDO bed = validateBedExists(bedId);
         // 校验床位状态
-        if (bed.getStatus() != null && bed.getStatus() == 2) {
+        if (bed.getStatus() != null && BedStatusEnum.isDisabled(bed.getStatus())) {
             throw exception(BED_DISABLED);
         }
-        if (bed.getStatus() != null && bed.getStatus() == 1) {
+        if (bed.getStatus() != null && BedStatusEnum.isOccupied(bed.getStatus())) {
             throw exception(BED_ALREADY_OCCUPIED);
         }
-        // 更新床位快照
-        BedDO updateObj = new BedDO();
-        updateObj.setId(bedId);
-        updateObj.setCurrentResidentId(residentId);
-        updateObj.setCurrentCheckInTime(checkInTime);
-        updateObj.setStatus(1);
-        bedMapper.updateById(updateObj);
+        // 更新床位快照 - 使用 LambdaUpdateWrapper 确保 null 字段也被更新
+        bedMapper.update(new com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper<BedDO>()
+                .eq(BedDO::getId, bedId)
+                .set(BedDO::getCurrentResidentId, residentId)
+                .set(BedDO::getCurrentCheckInTime, checkInTime)
+                .set(BedDO::getExpectedCheckOutTime, expectedCheckOutTime)
+                .set(BedDO::getStatus, BedStatusEnum.OCCUPIED));
         // 创建占用记录
         BedOccupancyDO occupancy = new BedOccupancyDO();
         occupancy.setBedId(bedId);
         occupancy.setResidentId(residentId);
         occupancy.setCheckInTime(checkInTime);
-        occupancy.setStatus(0);
+        occupancy.setStatus(BedOccupancyStatusEnum.ACTIVE);
         occupancy.setRemark(remark);
         bedOccupancyMapper.insert(occupancy);
     }
@@ -120,13 +162,13 @@ public class BedServiceImpl implements BedService {
         if (bed.getCurrentResidentId() == null) {
             throw exception(BED_NOT_OCCUPIED);
         }
-        // 更新床位快照
-        BedDO updateObj = new BedDO();
-        updateObj.setId(bedId);
-        updateObj.setCurrentResidentId(null);
-        updateObj.setCurrentCheckInTime(null);
-        updateObj.setStatus(0);
-        bedMapper.updateById(updateObj);
+        // 更新床位快照 - 使用 LambdaUpdateWrapper 强制清空 null 字段
+        bedMapper.update(new com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper<BedDO>()
+                .eq(BedDO::getId, bedId)
+                .set(BedDO::getCurrentResidentId, null)
+                .set(BedDO::getCurrentCheckInTime, null)
+                .set(BedDO::getExpectedCheckOutTime, null)
+                .set(BedDO::getStatus, BedStatusEnum.VACANT));
         // 更新占用记录为已退
         bedOccupancyMapper.updateActiveToCheckedOut(bedId, checkOutTime, remark);
     }

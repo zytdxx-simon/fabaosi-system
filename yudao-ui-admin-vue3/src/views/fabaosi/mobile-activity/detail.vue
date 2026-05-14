@@ -62,6 +62,19 @@
             </div>
           </div>
 
+          <!-- 报名失败提示（黑名单等） -->
+          <div v-if="registrationError && !registrationVisible" class="registration-error">
+            <van-icon name="cross" size="48" color="#ee0a24" />
+            <h3 class="error-title">报名失败</h3>
+            <p class="error-message">{{ registrationError.name }}禁止报名活动</p>
+            <p class="error-reason">原因：{{ registrationError.reason }}</p>
+            <div class="continue-btn-wrapper">
+              <van-button round block @click="handleErrorContinue" class="error-continue-btn">
+                继续报名
+              </van-button>
+            </div>
+          </div>
+
           <div v-if="registrationVisible" ref="registrationFormRef" class="form-card">
             <div class="form-header">
               <h2 class="form-title">填写报名信息</h2>
@@ -242,10 +255,10 @@
 import { computed, nextTick, onMounted, reactive, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { MobileActivityApi, MobileActivityVO } from '@/api/fabaosi/mobile-activity'
-import { FormApi, FormDetailFieldVO, FormDetailVO } from '@/api/fabaosi/form'
-import { FormSubmissionApi } from '@/api/fabaosi/formsubmission'
-import { showSuccessToast, showToast } from 'vant'
-import { getStrDictOptions } from '@/utils/dict'
+import { MobileFormSubmissionApi } from '@/api/fabaosi/mobile-form-submission'
+import type { FormDetailFieldVO, FormDetailVO } from '@/api/fabaosi/form'
+import { showDialog, showSuccessToast, showToast } from 'vant'
+import { checkLoginStatus, wxSilentAuth, checkAndAutoLogin } from '@/utils/wx-auth'
 
 defineOptions({ name: 'MobileActivityDetail' })
 
@@ -270,6 +283,12 @@ const pickerOptions = ref<{ text: string; value: string }[]>([])
 
 // 报名状态
 const hasRegistered = ref(false)
+
+// 报名错误信息（黑名单等）
+const registrationError = ref<{ name: string; reason: string } | null>(null)
+
+// 字典选项缓存
+const dictOptionsCache = reactive<Record<string, any[]>>({})
 
 // 姓名重复检测错误提示
 const nameErrorMap = reactive<Record<string, string>>({})
@@ -324,6 +343,11 @@ const loadActivity = async (id: number) => {
     ])
     activity.value = detail
     activityList.value = listData?.list || []
+    
+    // 重置报名相关状态
+    hasRegistered.value = false // 重置报名状态
+    nameErrorMap.name = '' // 清空姓名错误提示
+    Object.keys(dictOptionsCache).forEach(key => delete dictOptionsCache[key]) // 清空字典缓存
     registrationVisible.value = false
     registrationForm.value = null
     Object.keys(formData).forEach((key) => delete formData[key])
@@ -354,7 +378,12 @@ const parseOptions = (field: FormDetailFieldVO) => {
   try {
     // 如果是字典选项
     if (field.optionSource === 'DICT' && field.optionDictType) {
-      return getStrDictOptions(field.optionDictType as any)
+      // 从缓存中获取
+      const cacheKey = field.optionDictType
+      if (dictOptionsCache[cacheKey]) {
+        return dictOptionsCache[cacheKey]
+      }
+      return []
     }
     // 如果是手动选项
     if (field.optionSource === 'MANUAL' && field.optionItems) {
@@ -363,6 +392,31 @@ const parseOptions = (field: FormDetailFieldVO) => {
     return []
   } catch {
     return []
+  }
+}
+
+// 加载字典选项（异步）
+const loadDictOptions = async (dictType: string) => {
+  if (dictOptionsCache[dictType]) return // 已缓存
+  
+  try {
+    // 使用移动端公开 API 获取字典数据（无需登录）
+    const appBaseUrl = import.meta.env.VITE_BASE_URL + '/app-api'
+    const response = await fetch(`${appBaseUrl}/system/dict-data/type?type=${dictType}`)
+    const result = await response.json()
+    
+    if (result.code === 0 || result.code === 200) {
+      // 转换为前端需要的格式并缓存
+      dictOptionsCache[dictType] = (result.data || []).map((item: any) => ({
+        label: item.label,
+        value: item.value
+      }))
+    } else {
+      dictOptionsCache[dictType] = []
+    }
+  } catch (error) {
+    console.error('加载字典失败:', error)
+    dictOptionsCache[dictType] = []
   }
 }
 
@@ -393,9 +447,20 @@ const loadRegistrationForm = async () => {
 
   formLoading.value = true
   try {
-    const formDetail = await FormApi.detail(activity.value.registrationFormId)
+    // 使用移动端公开接口，无需登录
+    const formDetail = await MobileFormSubmissionApi.getFormDetail(activity.value.registrationFormId)
     registrationForm.value = formDetail
     initFormData(formDetail)
+    
+    // 预加载所有字典选项
+    const dictTypes = new Set<string>()
+    formDetail.fields.forEach(field => {
+      if (field.optionSource === 'DICT' && field.optionDictType) {
+        dictTypes.add(field.optionDictType)
+      }
+    })
+    // 并行加载所有字典
+    await Promise.all(Array.from(dictTypes).map(dictType => loadDictOptions(dictType)))
   } catch (error) {
     console.error('加载报名表单失败:', error)
     showToast('报名表单加载失败，请重试')
@@ -405,6 +470,36 @@ const loadRegistrationForm = async () => {
 }
 
 const openRegistration = async () => {
+  // 1. 先检查用户是否已登录（微信授权）
+  const isLoggedIn = await checkLoginStatus()
+  
+  if (!isLoggedIn) {
+    // 2. 未登录，触发微信授权
+    try {
+      showToast({ message: '正在微信授权...', duration: 1000 })
+      
+      // 获取当前页面 URL 作为回调地址
+      const currentUrl = window.location.href
+      
+      // 调用微信授权
+      const authResult = await wxSilentAuth(currentUrl)
+      
+      // 如果返回了授权 URL，跳转进行微信授权
+      if (authResult && authResult.authUrl) {
+        window.location.href = authResult.authUrl
+        return
+      }
+      
+      // 授权成功，继续打开表单
+      showToast({ message: '授权成功', duration: 1000 })
+    } catch (error) {
+      console.error('微信授权失败:', error)
+      showToast({ message: '授权失败，请重试', duration: 2000 })
+      return
+    }
+  }
+  
+  // 3. 已登录，展开报名表单
   registrationVisible.value = true
   await loadRegistrationForm()
   await nextTick()
@@ -417,6 +512,23 @@ const continueRegistration = async () => {
   registrationVisible.value = true
   // 清空姓名错误提示
   Object.keys(nameErrorMap).forEach(key => delete nameErrorMap[key])
+  if (registrationForm.value) {
+    initFormData(registrationForm.value)
+  } else {
+    await loadRegistrationForm()
+  }
+  await nextTick()
+  registrationFormRef.value?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+}
+
+// 错误后继续报名
+const handleErrorContinue = async () => {
+  // 清除错误提示
+  registrationError.value = null
+  // 清空姓名错误提示
+  Object.keys(nameErrorMap).forEach(key => delete nameErrorMap[key])
+  // 重新加载表单
+  registrationVisible.value = true
   if (registrationForm.value) {
     initFormData(registrationForm.value)
   } else {
@@ -442,7 +554,7 @@ const checkNameDuplicate = async (field: FormDetailFieldVO) => {
   }
 
   try {
-    const isDuplicate = await FormSubmissionApi.checkDuplicate(
+    const isDuplicate = await MobileFormSubmissionApi.checkDuplicate(
       registrationForm.value!.id!,
       'activity',
       activity.value.id,
@@ -564,6 +676,21 @@ const onSubmit = async () => {
     }
   }
 
+  // 验证手机号格式（针对字段代码包含 phone 或 mobile 的字段）
+  const phoneRegex = /^1[3-9]\d{9}$/
+  for (const field of registrationForm.value.fields) {
+    const fieldCode = field.fieldCode.toLowerCase()
+    // 检查字段代码是否包含 phone 或 mobile
+    if (fieldCode.includes('phone') || fieldCode.includes('mobile')) {
+      const fieldKey = 'field_' + field.fieldCode
+      const value = formData[fieldKey]
+      if (value && !phoneRegex.test(value)) {
+        showToast('请输入正确的11位手机号')
+        return
+      }
+    }
+  }
+
   // 提交前检查是否有姓名重复错误
   const nameFieldCodes = ['name', 'Name', 'NAME', 'xingming', '姓名']
   for (const fieldCode of nameFieldCodes) {
@@ -589,7 +716,7 @@ const onSubmit = async () => {
       }
     })
 
-    await FormSubmissionApi.submit({
+    await MobileFormSubmissionApi.submit({
       formId: registrationForm.value.id!,
       bizType: 'activity',
       bizId: activity.value.id,
@@ -611,12 +738,31 @@ const onSubmit = async () => {
       // 提取姓名：错误格式为"[张三]已报名本次活动"
       const match = errorMsg.match(/\[(.+?)\]/)
       const name = match ? match[1] : '您'
-      showToast(`${name}本次活动已经报名`)
+      // 显示成功样式的提示（绿色）
+      hasRegistered.value = true
+      registrationError.value = null
       return // 直接返回，不再显示其他提示
     }
     
-    // 其他错误才显示通用提示
-    showToast('报名失败，请重试')
+    // 检查是否是黑名单错误
+    // 错误格式："[张三]已被拒绝，原因：xxx"
+    if (errorMsg.includes('已被拒绝')) {
+      // 提取姓名和原因
+      const nameMatch = errorMsg.match(/\[(.+?)\]/)
+      const reasonMatch = errorMsg.match(/原因：(.+)$/)
+      
+      const name = nameMatch ? nameMatch[1] : '该用户'
+      const reason = reasonMatch ? reasonMatch[1] : '未知原因'
+      
+      // 隐藏表单，显示红色错误提示卡片
+      registrationError.value = { name, reason }
+      registrationVisible.value = false
+      hasRegistered.value = false
+      return // 直接返回，不再显示其他提示
+    }
+    
+    // 其他错误 - 不显示任何提示，直接返回
+    return
   } finally {
     submitLoading.value = false
   }
@@ -635,7 +781,11 @@ const handleShare = () => {
   showToast('请使用右上角分享')
 }
 
-onMounted(() => {
+onMounted(async () => {
+  // 处理微信授权回调（如果 URL 中有 code 参数）
+  await checkAndAutoLogin()
+  
+  // 加载活动详情
   loadActivity(Number(route.params.id))
 })
 
@@ -974,6 +1124,60 @@ watch(
     &:active {
       transform: translateY(1px);
       box-shadow: 0 6px 16px rgba(7, 193, 96, 0.28);
+    }
+  }
+}
+
+// 报名失败提示（红色样式）
+.registration-error {
+  padding: 40px 20px;
+  text-align: center;
+  background: rgba(238, 10, 36, 0.08);
+  border-radius: 16px;
+  border: 2px solid rgba(238, 10, 36, 0.3);
+
+  .error-title {
+    margin: 16px 0 12px;
+    font-size: 24px;
+    font-weight: bold;
+    color: #ee0a24;
+  }
+
+  .error-message {
+    margin: 0 0 8px;
+    font-size: 16px;
+    color: #333;
+    line-height: 1.6;
+    font-weight: 500;
+  }
+
+  .error-reason {
+    margin: 0 0 20px;
+    font-size: 14px;
+    color: #ee0a24;
+    line-height: 1.5;
+    font-weight: 500;
+  }
+
+  // 继续报名按钮包装器
+  .continue-btn-wrapper {
+    margin-top: 24px;
+  }
+
+  // 继续报名按钮（红色）
+  .error-continue-btn {
+    height: 52px;
+    border: 0;
+    background: linear-gradient(135deg, #ee0a24 0%, #d00000 100%);
+    color: white;
+    font-size: 18px;
+    font-weight: 700;
+    letter-spacing: 1px;
+    box-shadow: 0 10px 24px rgba(238, 10, 36, 0.34);
+
+    &:active {
+      transform: translateY(1px);
+      box-shadow: 0 6px 16px rgba(238, 10, 36, 0.28);
     }
   }
 }

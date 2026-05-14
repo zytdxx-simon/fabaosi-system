@@ -1,6 +1,7 @@
 package com.qinlan.module.fabaosi.dal.dataobject.accommodation;
 
 import cn.iocoder.yudao.framework.mybatis.core.dataobject.BaseDO;
+import com.baomidou.mybatisplus.annotation.TableField;
 import com.baomidou.mybatisplus.annotation.TableId;
 import com.baomidou.mybatisplus.annotation.TableName;
 import lombok.AllArgsConstructor;
@@ -60,5 +61,10 @@ public class ResidentDO extends BaseDO {
      * 备注
      */
     private String remark;
+    /**
+     * 当前床位ID（非数据库字段，查询时填充）
+     */
+    @TableField(exist = false)
+    private Long currentBedId;
 
 }

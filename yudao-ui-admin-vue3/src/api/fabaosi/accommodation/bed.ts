@@ -4,11 +4,12 @@ export interface BedVO {
   id?: number
   roomId: number
   bedNo: string
-  position?: number
-  status?: number
+  position?: string  // LOWER-下铺 MIDDLE-中铺 UPPER-上铺 DEFAULT-默认
+  status?: string    // VACANT-空闲 OCCUPIED-已入住 DISABLED-停用
   currentResidentId?: number
   currentResidentName?: string
   currentCheckInTime?: Date
+  expectedCheckOutTime?: Date
   createTime?: Date
 }
 
@@ -40,10 +41,10 @@ export const BedApi = {
   getListByRoomId: async (roomId: number) => {
     return await request.get({ url: '/fabaosi/accommodation/bed/list-by-room-id?roomId=' + roomId })
   },
-  checkIn: async (bedId: number, residentId: number, checkInTime?: string, remark?: string) => {
+  checkIn: async (bedId: number, residentId: number, checkInTime?: string, expectedCheckOutTime?: string, remark?: string) => {
     return await request.post({
       url: '/fabaosi/accommodation/bed/check-in',
-      params: { bedId, residentId, checkInTime, remark }
+      params: { bedId, residentId, checkInTime, expectedCheckOutTime, remark }
     })
   },
   checkOut: async (bedId: number, checkOutTime?: string, remark?: string) => {

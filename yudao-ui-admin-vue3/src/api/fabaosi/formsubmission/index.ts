@@ -30,10 +30,16 @@ export const FormSubmissionApi = {
   },
 
   // 更新报名状态
-  updateStatus: async (id: number, status: number) => {
+  updateStatus: async (data: {
+    id: number
+    status: number
+    reason?: string
+    addToBlacklist?: boolean
+    blacklistType?: string
+  }) => {
     return await request.put({ 
       url: '/fabaosi/form-submission/update-status',
-      params: { id, status }
+      data
     })
   },
 

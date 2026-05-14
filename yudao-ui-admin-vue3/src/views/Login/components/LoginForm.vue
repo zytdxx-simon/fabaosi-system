@@ -127,12 +127,17 @@ const LoginRules = {
 }
 const loginData = reactive({
   isShowPassword: false,
-  captchaEnable: import.meta.env.VITE_APP_CAPTCHA_ENABLE,
-  tenantEnable: import.meta.env.VITE_APP_TENANT_ENABLE,
+  // 优先使用运行时配置，其次使用环境变量
+  captchaEnable: window.__APP_CONFIG__?.captchaEnable !== undefined 
+    ? String(window.__APP_CONFIG__.captchaEnable) 
+    : import.meta.env.VITE_APP_CAPTCHA_ENABLE,
+  tenantEnable: window.__APP_CONFIG__?.tenantEnable !== undefined 
+    ? String(window.__APP_CONFIG__.tenantEnable) 
+    : import.meta.env.VITE_APP_TENANT_ENABLE,
   loginForm: {
-    tenantName: import.meta.env.VITE_APP_DEFAULT_LOGIN_TENANT || '',
-    username: import.meta.env.VITE_APP_DEFAULT_LOGIN_USERNAME || '',
-    password: import.meta.env.VITE_APP_DEFAULT_LOGIN_PASSWORD || '',
+    tenantName: window.__APP_CONFIG__?.defaultTenant ?? import.meta.env.VITE_APP_DEFAULT_LOGIN_TENANT ?? '',
+    username: window.__APP_CONFIG__?.defaultUsername ?? import.meta.env.VITE_APP_DEFAULT_LOGIN_USERNAME ?? '',
+    password: window.__APP_CONFIG__?.defaultPassword ?? import.meta.env.VITE_APP_DEFAULT_LOGIN_PASSWORD ?? '',
     captchaVerification: '',
     rememberMe: true // 默认记录我。如果不需要，可手动修改
   }

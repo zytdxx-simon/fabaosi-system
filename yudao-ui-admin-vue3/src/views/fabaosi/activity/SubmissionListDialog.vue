@@ -128,13 +128,24 @@
     </div>
   </el-dialog>
 
-  <!-- 批量拒绝对话框 -->
+  <!-- 拒绝对话框 -->
   <el-dialog
     v-model="rejectDialogVisible"
-    title="批量拒绝"
+    :title="selectedIds.length > 1 ? '批量拒绝' : '拒绝报名'"
     width="500px"
     :close-on-click-modal="false"
   >
+    <el-alert
+      v-if="selectedIds.length === 1"
+      type="info"
+      :closable="false"
+      show-icon
+      class="mb-15px"
+    >
+      <template #default>
+        确定要拒绝此报名吗？
+      </template>
+    </el-alert>
     <el-form label-width="100px">
       <el-form-item label="拒绝原因" required>
         <el-input
@@ -144,10 +155,11 @@
           placeholder="请输入拒绝原因"
         />
       </el-form-item>
-      <el-form-item label="黑名单类型" required>
+      <el-form-item label="黑名单类型">
         <el-radio-group v-model="blacklistType">
-          <el-radio :label="1">当前活动黑名单</el-radio>
-          <el-radio :label="2">所有活动黑名单</el-radio>
+          <el-radio label="none">不加入黑名单</el-radio>
+          <el-radio label="this_activity">当前活动黑名单</el-radio>
+          <el-radio label="all_activity">所有活动黑名单</el-radio>
         </el-radio-group>
       </el-form-item>
       <el-form-item>
@@ -158,7 +170,17 @@
           show-icon
         >
           <template #default>
-            选择“所有活动黑名单”后，该用户将无法报名任何活动
+            选择"所有活动黑名单"后，该用户将无法报名任何活动
+          </template>
+        </el-alert>
+        <el-alert
+          v-if="blacklistType === 'this_activity'"
+          type="info"
+          :closable="false"
+          show-icon
+        >
+          <template #default>
+            选择"当前活动黑名单"后，该用户将无法报名此活动
           </template>
         </el-alert>
       </el-form-item>
@@ -198,7 +220,7 @@ const registrationForm = ref<FormDetailVO | null>(null)
 const selectedIds = ref<number[]>([]) // 选中的报名ID列表
 const rejectDialogVisible = ref(false) // 拒绝对话框
 const rejectReason = ref('') // 拒绝原因
-const blacklistType = ref<string>('this_activity') // 黑名单类型：this_activity-当前活动，all_activity-所有活动
+const blacklistType = ref<string>('none') // 黑名单类型：none-不加入黑名单，this_activity-当前活动，all_activity-所有活动
 
 const queryParams = reactive({
   pageNo: 1,
@@ -315,22 +337,15 @@ const formatDate = (date: any) => {
 
 /** 拒绝报名 */
 const handleReject = async (row: any) => {
-  try {
-    await ElMessageBox.confirm('确定要拒绝此报名吗？', '提示', {
-      confirmButtonText: '确定',
-      cancelButtonText: '取消',
-      type: 'warning'
-    })
-    
-    await FormSubmissionApi.updateStatus(row.id, SUBMISSION_STATUS.REJECTED) // 已拒绝
-    ElMessage.success('已拒绝')
-    await getList()
-  } catch (error) {
-    if (error !== 'cancel') {
-      console.error('拒绝失败:', error)
-      ElMessage.error('拒绝失败')
-    }
-  }
+  // 设置当前选中的ID
+  selectedIds.value = [row.id]
+  
+  // 重置表单
+  rejectReason.value = ''
+  blacklistType.value = 'none'  // 默认为不加入黑名单
+  
+  // 显示拒绝对话框
+  rejectDialogVisible.value = true
 }
 
 /** 通过报名 */
@@ -342,7 +357,10 @@ const handleApprove = async (row: any) => {
       type: 'warning'
     })
     
-    await FormSubmissionApi.updateStatus(row.id, SUBMISSION_STATUS.APPROVED) // 已通过
+    await FormSubmissionApi.updateStatus({
+      id: row.id,
+      status: SUBMISSION_STATUS.APPROVED
+    })
     ElMessage.success('已通过')
     await getList()
   } catch (error) {
@@ -416,7 +434,7 @@ const handleBatchReject = async () => {
   }
   
   rejectReason.value = ''
-  blacklistType.value = 'this_activity'  // 默认为当前活动黑名单
+  blacklistType.value = 'none'  // 默认为不加入黑名单
   rejectDialogVisible.value = true
 }
 
@@ -447,7 +465,16 @@ const executeBatchUpdate = async (status: number, reason: string, blacklistTypeV
     })
     
     const actionText = status === 1 ? '通过' : '拒绝'
-    const blacklistText = status === 2 && blacklistTypeVal === 'all_activity' ? '（所有活动黑名单）' : ''
+    let blacklistText = ''
+    if (status === 2) {
+      if (blacklistTypeVal === 'all_activity') {
+        blacklistText = '（已加入所有活动黑名单）'
+      } else if (blacklistTypeVal === 'this_activity') {
+        blacklistText = '（已加入当前活动黑名单）'
+      } else {
+        blacklistText = '（未加入黑名单）'
+      }
+    }
     ElMessage.success(`批量${actionText}成功${blacklistText}`)
     
     // 清空选中

@@ -126,7 +126,7 @@ const onExport = async () => {
     exportLoading.value = true
     const data = await FormSubmissionApi.exportExcel({
       pageNo: 1,
-      pageSize: 99999,
+      pageSize: 200,
       formId: formId.value,
       fieldFilters: filters.value.filter((f) => f.fieldCode && f.value !== '')
     })

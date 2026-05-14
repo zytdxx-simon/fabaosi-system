@@ -35,6 +35,9 @@ public interface FormSubmissionService {
 
     /** 更新报名状态. */
     void updateSubmissionStatus(Long id, Integer status);
+    
+    /** 更新报名状态（支持拒绝原因和黑名单）. */
+    void updateSubmissionStatus(Long id, Integer status, String reason, Boolean addToBlacklist, Long activityId);
 
     /** 批量更新报名状态 */
     void batchUpdateSubmissionStatus(List<Long> ids, Integer status, String reason, Boolean addToBlacklist, Long activityId);

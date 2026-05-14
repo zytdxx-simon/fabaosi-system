@@ -34,9 +34,10 @@ public interface BedService {
      * @param bedId      床位编号
      * @param residentId 人员编号
      * @param checkInTime 入住时间
+     * @param expectedCheckOutTime 预计离开时间（选填）
      * @param remark      备注
      */
-    void checkIn(Long bedId, Long residentId, LocalDateTime checkInTime, String remark);
+    void checkIn(Long bedId, Long residentId, LocalDateTime checkInTime, LocalDateTime expectedCheckOutTime, String remark);
 
     /**
      * 退房：更新床位快照 + 更新占用记录状态

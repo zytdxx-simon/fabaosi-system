@@ -1,5 +1,10 @@
 package com.qinlan.module.fabaosi.service.blacklist;
 
+import cn.iocoder.yudao.framework.common.pojo.PageResult;
+import com.qinlan.module.fabaosi.controller.admin.blacklist.vo.BlacklistCreateReqVO;
+import com.qinlan.module.fabaosi.controller.admin.blacklist.vo.BlacklistPageReqVO;
+import com.qinlan.module.fabaosi.controller.admin.blacklist.vo.BlacklistRespVO;
+import com.qinlan.module.fabaosi.controller.admin.blacklist.vo.BlacklistUpdateReqVO;
 import com.qinlan.module.fabaosi.dal.dataobject.blacklist.BlacklistDO;
 
 import java.util.List;
@@ -32,5 +37,35 @@ public interface BlacklistService {
      * @param blacklistList 黑名单列表
      */
     void batchAddBlacklist(List<BlacklistDO> blacklistList);
+
+    /**
+     * 分页查询黑名单列表
+     * 
+     * @param pageReqVO 分页查询条件
+     * @return 黑名单分页结果
+     */
+    PageResult<BlacklistRespVO> getBlacklistPage(BlacklistPageReqVO pageReqVO);
+
+    /**
+     * 创建黑名单
+     * 
+     * @param createReqVO 创建信息
+     * @return 黑名单ID
+     */
+    Long createBlacklist(BlacklistCreateReqVO createReqVO);
+
+    /**
+     * 删除黑名单
+     * 
+     * @param id 黑名单ID
+     */
+    void deleteBlacklist(Long id);
+
+    /**
+     * 更新黑名单
+     * 
+     * @param updateReqVO 更新信息
+     */
+    void updateBlacklist(BlacklistUpdateReqVO updateReqVO);
 
 }

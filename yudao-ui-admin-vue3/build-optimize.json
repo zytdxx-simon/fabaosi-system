@@ -1,0 +1,7 @@
+{
+  "name": "build-optimized",
+  "scripts": {
+    "build:fast": "npm run update-browserslist && pnpm build:prod",
+    "update-browserslist": "npx update-browserslist-db@latest"
+  }
+}

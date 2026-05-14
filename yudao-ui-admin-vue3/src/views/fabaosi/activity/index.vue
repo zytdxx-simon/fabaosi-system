@@ -93,6 +93,13 @@
       >
         <Icon icon="ep:download" class="mr-5px" /> 导出
       </el-button>
+      <el-button
+        type="warning"
+        plain
+        @click="openBlacklistDialog"
+      >
+        <Icon icon="ep:warning" class="mr-5px" /> 查看黑名单
+      </el-button>
     </div>
 
     <el-table
@@ -176,6 +183,7 @@
   <ActivityView ref="viewRef" />
   <SubmissionListDialog ref="submissionListRef" />
   <ActivityQrcodeDialog ref="qrcodeDialogRef" />
+  <BlacklistDialog ref="blacklistDialogRef" />
 </template>
 
 <script lang="ts" setup>
@@ -187,6 +195,7 @@ import ActivityForm from './ActivityForm.vue'
 import ActivityView from './ActivityView.vue'
 import SubmissionListDialog from './SubmissionListDialog.vue'
 import ActivityQrcodeDialog from './ActivityQrcodeDialog.vue'
+import BlacklistDialog from './BlacklistDialog.vue'
 
 defineOptions({ name: 'FabaosiActivity' })
 
@@ -312,6 +321,12 @@ const handleExport = async () => {
 const qrcodeDialogRef = ref()
 const openQrcode = (row: ActivityVO) => {
   qrcodeDialogRef.value.open({ id: row.id!, title: row.title })
+}
+
+/** 打开黑名单弹窗 */
+const blacklistDialogRef = ref()
+const openBlacklistDialog = () => {
+  blacklistDialogRef.value.open()
 }
 
 onMounted(() => {

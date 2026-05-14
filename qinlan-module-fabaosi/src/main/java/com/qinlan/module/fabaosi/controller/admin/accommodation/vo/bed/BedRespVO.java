@@ -32,9 +32,9 @@ public class BedRespVO {
     @ExcelProperty("位置")
     private String position;
 
-    @Schema(description = "状态：0-空闲 1-占用 2-停用")
+    @Schema(description = "状态：VACANT-空闲 OCCUPIED-已入住 DISABLED-停用")
     @ExcelProperty("状态")
-    private Integer status;
+    private String status;
 
     @Schema(description = "当前住户ID")
     private Long currentResidentId;
@@ -46,6 +46,10 @@ public class BedRespVO {
     @Schema(description = "当前入住时间")
     @ExcelProperty("入住时间")
     private LocalDateTime currentCheckInTime;
+
+    @Schema(description = "预计离开时间")
+    @ExcelProperty("预计离开时间")
+    private LocalDateTime expectedCheckOutTime;
 
     @Schema(description = "排序")
     private Integer sort;

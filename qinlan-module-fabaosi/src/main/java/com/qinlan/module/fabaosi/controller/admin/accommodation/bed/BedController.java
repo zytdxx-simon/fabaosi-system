@@ -109,11 +109,12 @@ public class BedController {
             @RequestParam("bedId") Long bedId,
             @RequestParam("residentId") Long residentId,
             @RequestParam(value = "checkInTime", required = false) @DateTimeFormat(pattern = "yyyy-MM-dd HH:mm:ss") LocalDateTime checkInTime,
+            @RequestParam(value = "expectedCheckOutTime", required = false) @DateTimeFormat(pattern = "yyyy-MM-dd HH:mm:ss") LocalDateTime expectedCheckOutTime,
             @RequestParam(value = "remark", required = false) String remark) {
         if (checkInTime == null) {
             checkInTime = LocalDateTime.now();
         }
-        bedService.checkIn(bedId, residentId, checkInTime, remark);
+        bedService.checkIn(bedId, residentId, checkInTime, expectedCheckOutTime, remark);
         return success(true);
     }
 

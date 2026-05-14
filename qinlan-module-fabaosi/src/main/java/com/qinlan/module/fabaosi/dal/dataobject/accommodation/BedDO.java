@@ -1,6 +1,7 @@
 package com.qinlan.module.fabaosi.dal.dataobject.accommodation;
 
 import cn.iocoder.yudao.framework.mybatis.core.dataobject.BaseDO;
+import com.baomidou.mybatisplus.annotation.TableField;
 import com.baomidou.mybatisplus.annotation.TableId;
 import com.baomidou.mybatisplus.annotation.TableName;
 import lombok.AllArgsConstructor;
@@ -35,13 +36,13 @@ public class BedDO extends BaseDO {
      */
     private String bedNo;
     /**
-     * 位置：default-默认 upper-上铺 lower-下铺 middle-中铺
+     * 位置：LOWER-下铺 MIDDLE-中铺 UPPER-上铺 DEFAULT-默认
      */
     private String position;
     /**
-     * 状态：0-空闲 1-占用 2-停用
+     * 状态：VACANT-空闲 OCCUPIED-已入住 DISABLED-停用
      */
-    private Integer status;
+    private String status;
     /**
      * 当前住户ID
      */
@@ -50,6 +51,15 @@ public class BedDO extends BaseDO {
      * 当前入住时间
      */
     private LocalDateTime currentCheckInTime;
+    /**
+     * 预计离开时间
+     */
+    private LocalDateTime expectedCheckOutTime;
+    /**
+     * 当前住户姓名（非数据库字段，查询时填充）
+     */
+    @TableField(exist = false)
+    private String currentResidentName;
     private Integer sort;
     private String remark;
 

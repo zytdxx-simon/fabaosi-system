@@ -115,6 +115,10 @@ export enum DICT_TYPE {
 
   // ========== FABAOSI 模块 ==========
   FABAOSI_FORM_TYPE = 'fabaosi_form_type',
+  FABAOSI_BED_POSITION = 'fabaosi_bed_position',
+  FABAOSI_BED_STATUS = 'fabaosi_bed_status',
+  FABAOSI_RESIDENT_CATEGORY = 'fabaosi_resident_category',
+  FABAOSI_RESIDENT_SOURCE = 'fabaosi_resident_source',
 
   // ========== SYSTEM 模块 ==========
   SYSTEM_USER_SEX = 'system_user_sex',
