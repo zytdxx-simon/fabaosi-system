@@ -96,6 +96,7 @@
       :data="auditList"
       :stripe="true"
       :show-overflow-tooltip="true"
+      size="small"
       @selection-change="handleSelectionChange"
     >
       <el-table-column type="selection" width="55" align="center" />
