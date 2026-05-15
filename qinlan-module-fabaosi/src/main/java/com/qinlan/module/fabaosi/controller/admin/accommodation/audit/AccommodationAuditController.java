@@ -3,6 +3,7 @@ package com.qinlan.module.fabaosi.controller.admin.accommodation.audit;
 import cn.iocoder.yudao.framework.apilog.core.annotation.ApiAccessLog;
 import cn.iocoder.yudao.framework.common.pojo.CommonResult;
 import cn.iocoder.yudao.framework.common.pojo.PageResult;
+import com.qinlan.module.fabaosi.controller.admin.accommodation.vo.audit.AccommodationAuditBatchReqVO;
 import com.qinlan.module.fabaosi.controller.admin.accommodation.vo.audit.AccommodationAuditPageReqVO;
 import com.qinlan.module.fabaosi.controller.admin.accommodation.vo.audit.AccommodationAuditReqVO;
 import com.qinlan.module.fabaosi.controller.admin.accommodation.vo.audit.AccommodationAuditRespVO;
@@ -50,6 +51,19 @@ public class AccommodationAuditController {
     public CommonResult<Boolean> auditAccommodation(@Valid @RequestBody AccommodationAuditReqVO reqVO) {
         accommodationAuditService.auditAccommodation(
                 reqVO.getId(),
+                reqVO.getStatus(),
+                reqVO.getReason(),
+                reqVO.getAddToBlacklist()
+        );
+        return success(true);
+    }
+
+    @PutMapping("/batch-audit")
+    @Operation(summary = "批量审核住宿申请")
+    @PreAuthorize("@ss.hasPermission('fabaosi:accommodation:audit:audit')")
+    public CommonResult<Boolean> batchAuditAccommodation(@Valid @RequestBody AccommodationAuditBatchReqVO reqVO) {
+        accommodationAuditService.batchAuditAccommodation(
+                reqVO.getIds(),
                 reqVO.getStatus(),
                 reqVO.getReason(),
                 reqVO.getAddToBlacklist()

@@ -61,12 +61,37 @@
 
   <!-- 列表 -->
   <ContentWrap>
+    <!-- 操作按钮 -->
+    <div class="mb-15px">
+      <el-button
+        type="success"
+        plain
+        :disabled="selectedIds.length === 0"
+        @click="handleBatchApprove"
+      >
+        <Icon icon="ep:check" class="mr-5px" /> 批量通过
+      </el-button>
+      <el-button
+        type="danger"
+        plain
+        :disabled="selectedIds.length === 0"
+        @click="handleBatchReject"
+      >
+        <Icon icon="ep:close" class="mr-5px" /> 批量拒绝
+      </el-button>
+      <span v-if="selectedIds.length > 0" class="ml-10px text-gray-500">
+        已选择 {{ selectedIds.length }} 条
+      </span>
+    </div>
+
     <el-table
       v-loading="loading"
       :data="auditList"
       :stripe="true"
       :show-overflow-tooltip="true"
+      @selection-change="handleSelectionChange"
     >
+      <el-table-column type="selection" width="55" align="center" />
       <el-table-column label="序号" type="index" width="60" align="center" />
       <el-table-column label="姓名" align="center" prop="name" min-width="120" />
       <el-table-column label="手机号" align="center" prop="phone" min-width="130" />
@@ -181,10 +206,32 @@
   <!-- 审核对话框 -->
   <el-dialog
     v-model="auditDialogVisible"
-    :title="auditType === 'approve' ? '通过申请' : '拒绝申请'"
+    :title="auditType === 'approve' ? (isBatch ? '批量通过' : '通过申请') : (isBatch ? '批量拒绝' : '拒绝申请')"
     width="500px"
     :close-on-click-modal="false"
   >
+    <el-alert
+      v-if="isBatch && auditType === 'approve'"
+      type="info"
+      :closable="false"
+      show-icon
+      class="mb-15px"
+    >
+      <template #default>
+        确定要通过选中的 {{ selectedIds.length }} 条住宿申请吗？
+      </template>
+    </el-alert>
+    <el-alert
+      v-if="isBatch && auditType === 'reject'"
+      type="warning"
+      :closable="false"
+      show-icon
+      class="mb-15px"
+    >
+      <template #default>
+        确定要拒绝选中的 {{ selectedIds.length }} 条住宿申请吗？
+      </template>
+    </el-alert>
     <el-form label-width="100px">
       <el-form-item v-if="auditType === 'reject'" label="拒绝原因" required>
         <el-input
@@ -253,10 +300,16 @@ const formFields = ref<any[]>([])
 
 const auditDialogVisible = ref(false)
 const auditType = ref<'approve' | 'reject'>('approve')
+const isBatch = ref(false) // 是否批量操作
 const auditReason = ref('')
 const addToBlacklist = ref(false)
 const auditLoading = ref(false)
 const currentAuditId = ref<number>(0)
+const selectedIds = ref<number[]>([]) // 选中的ID列表
+
+const handleSelectionChange = (selection: any[]) => {
+  selectedIds.value = selection.map(item => item.id)
+}
 
 onMounted(() => {
   getList()
@@ -315,6 +368,58 @@ const handleApprove = (row: AccommodationAuditVO) => {
 const handleReject = (row: AccommodationAuditVO) => {
   currentAuditId.value = row.id
   auditType.value = 'reject'
+  isBatch.value = false
+  auditReason.value = ''
+  addToBlacklist.value = false
+  auditDialogVisible.value = true
+}
+
+/** 批量通过 */
+const handleBatchApprove = async () => {
+  if (selectedIds.value.length === 0) {
+    ElMessage.warning('请选择要通过的住宿申请')
+    return
+  }
+  
+  try {
+    await ElMessageBox.confirm(`确定要通过选中的 ${selectedIds.value.length} 条住宿申请吗？`, '提示', {
+      confirmButtonText: '确定',
+      cancelButtonText: '取消',
+      type: 'warning'
+    })
+    
+    auditLoading.value = true
+    // 批量通过
+    for (const id of selectedIds.value) {
+      await AccommodationAuditApi.audit({
+        id,
+        status: 1,
+        reason: undefined,
+        addToBlacklist: false
+      })
+    }
+    
+    ElMessage.success('批量通过成功')
+    selectedIds.value = []
+    await getList()
+  } catch (error) {
+    if (error !== 'cancel') {
+      console.error('批量通过失败:', error)
+    }
+  } finally {
+    auditLoading.value = false
+  }
+}
+
+/** 批量拒绝 */
+const handleBatchReject = () => {
+  if (selectedIds.value.length === 0) {
+    ElMessage.warning('请选择要拒绝的住宿申请')
+    return
+  }
+  
+  auditType.value = 'reject'
+  isBatch.value = true
   auditReason.value = ''
   addToBlacklist.value = false
   auditDialogVisible.value = true
@@ -328,14 +433,30 @@ const doAudit = async () => {
 
   try {
     auditLoading.value = true
-    await AccommodationAuditApi.audit({
-      id: currentAuditId.value,
-      status: auditType.value === 'approve' ? 1 : 2,
-      reason: auditType.value === 'reject' ? auditReason.value : undefined,
-      addToBlacklist: auditType.value === 'reject' ? addToBlacklist.value : false
-    })
     
-    ElMessage.success(auditType.value === 'approve' ? '通过成功' : '拒绝成功')
+    if (isBatch.value) {
+      // 批量拒绝
+      for (const id of selectedIds.value) {
+        await AccommodationAuditApi.audit({
+          id,
+          status: auditType.value === 'approve' ? 1 : 2,
+          reason: auditType.value === 'reject' ? auditReason.value : undefined,
+          addToBlacklist: auditType.value === 'reject' ? addToBlacklist.value : false
+        })
+      }
+      ElMessage.success(`批量${auditType.value === 'approve' ? '通过' : '拒绝'}成功`)
+      selectedIds.value = []
+    } else {
+      // 单个审核
+      await AccommodationAuditApi.audit({
+        id: currentAuditId.value,
+        status: auditType.value === 'approve' ? 1 : 2,
+        reason: auditType.value === 'reject' ? auditReason.value : undefined,
+        addToBlacklist: auditType.value === 'reject' ? addToBlacklist.value : false
+      })
+      ElMessage.success(auditType.value === 'approve' ? '通过成功' : '拒绝成功')
+    }
+    
     auditDialogVisible.value = false
     await getList()
   } catch (error) {

@@ -18,6 +18,7 @@ import com.qinlan.module.fabaosi.service.blacklist.BlacklistService;
 import com.qinlan.module.fabaosi.service.formsubmission.FormSubmissionService;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 import org.springframework.validation.annotation.Validated;
 
 import javax.annotation.Resource;
@@ -142,6 +143,36 @@ public class AccommodationAuditServiceImpl implements AccommodationAuditService 
         }
     }
 
+    @Override
+    @Transactional(rollbackFor = Exception.class)
+    public void batchAuditAccommodation(List<Long> ids, Integer status, String reason, Boolean addToBlacklist) {
+        if (ids == null || ids.isEmpty()) {
+            throw new RuntimeException("ID列表不能为空");
+        }
+
+        log.info("批量审核住宿申请: 数量={}, status={}", ids.size(), status);
+
+        // 批量审核
+        int successCount = 0;
+        int failCount = 0;
+        for (Long id : ids) {
+            try {
+                auditAccommodation(id, status, reason, addToBlacklist);
+                successCount++;
+                log.info("批量审核住宿申请成功, ID: {}, 状态: {}", id, status);
+            } catch (Exception e) {
+                failCount++;
+                log.error("批量审核住宿申请失败, ID: {}, 错误: {}", id, e.getMessage());
+            }
+        }
+
+        log.info("批量审核完成: 总数={}, 成功={}, 失败={}", ids.size(), successCount, failCount);
+
+        if (failCount > 0) {
+            throw new RuntimeException("批量审核部分失败，成功" + successCount + "条，失败" + failCount + "条");
+        }
+    }
+
     /**
      * 转换为RespVO
      */
@@ -195,8 +226,14 @@ public class AccommodationAuditServiceImpl implements AccommodationAuditService 
                     fieldCode.toLowerCase().contains("phone") || 
                     fieldCode.toLowerCase().contains("shouji") ||
                     fieldCode.contains("手机"))) {
-                respVO.setPhone(value.getValueString());
-                log.info("✓ 找到手机号: {}", value.getValueString());
+                // 手机号可能存储为STRING或NUMBER类型
+                String phoneValue = value.getValueString();
+                if (phoneValue == null && value.getValueNumber() != null) {
+                    // NUMBER类型转为字符串，去掉小数部分（手机号应该是整数）
+                    phoneValue = value.getValueNumber().longValue() + "";
+                }
+                respVO.setPhone(phoneValue);
+                log.info("✓ 找到手机号: {}", phoneValue);
             }
         }
         

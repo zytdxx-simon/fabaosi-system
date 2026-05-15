@@ -39,5 +39,14 @@ export const AccommodationAuditApi = {
     addToBlacklist?: boolean
   }) => {
     return await request.put({ url: '/fabaosi/accommodation/audit/audit', data })
+  },
+
+  batchAudit: async (data: {
+    ids: number[]
+    status: number
+    reason?: string
+    addToBlacklist?: boolean
+  }) => {
+    return await request.put({ url: '/fabaosi/accommodation/audit/batch-audit', data })
   }
 }

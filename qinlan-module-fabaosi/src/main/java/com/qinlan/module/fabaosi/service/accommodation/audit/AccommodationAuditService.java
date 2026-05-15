@@ -4,6 +4,8 @@ import cn.iocoder.yudao.framework.common.pojo.PageResult;
 import com.qinlan.module.fabaosi.controller.admin.accommodation.vo.audit.AccommodationAuditPageReqVO;
 import com.qinlan.module.fabaosi.controller.admin.accommodation.vo.audit.AccommodationAuditRespVO;
 
+import java.util.List;
+
 /**
  * 住宿审核 Service
  */
@@ -28,5 +30,15 @@ public interface AccommodationAuditService {
      * @param addToBlacklist 是否加入黑名单
      */
     void auditAccommodation(Long id, Integer status, String reason, Boolean addToBlacklist);
+
+    /**
+     * 批量审核住宿申请
+     *
+     * @param ids 住宿申请ID列表
+     * @param status 状态：1-已通过，2-已拒绝
+     * @param reason 拒绝原因
+     * @param addToBlacklist 是否加入黑名单
+     */
+    void batchAuditAccommodation(List<Long> ids, Integer status, String reason, Boolean addToBlacklist);
 
 }
