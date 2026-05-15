@@ -105,7 +105,7 @@
       <el-table-column label="入驻开始时间" align="center" min-width="140">
         <template #default="scope">
           <span v-if="scope.row.valueMap && scope.row.valueMap.livebegindate">
-            {{ scope.row.valueMap.livebegindate }}
+            {{ formatDate(scope.row.valueMap.livebegindate) }}
           </span>
           <span v-else class="text-gray-400">-</span>
         </template>
@@ -113,7 +113,7 @@
       <el-table-column label="入驻离开时间" align="center" min-width="140">
         <template #default="scope">
           <span v-if="scope.row.valueMap && scope.row.valueMap.ruzhuenddate">
-            {{ scope.row.valueMap.ruzhuenddate }}
+            {{ formatDate(scope.row.valueMap.ruzhuenddate) }}
           </span>
           <span v-else class="text-gray-400">-</span>
         </template>
