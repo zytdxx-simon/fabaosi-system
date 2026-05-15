@@ -76,3 +76,5 @@ cd d:\zhangyt\zhangyt\code\fabaosi\ruoyi-vue-pro\yudao-ui-admin-vue3
 在报名成功后，判断此活动是否允许住宿，如果允许住宿，则显示“申请住宿”按钮，点击后，显示住宿对应的表单
 
 git 提交到gitee，comment：住宿完成以及移动端登录
+
+佛事，活动，培训，招聘，我的

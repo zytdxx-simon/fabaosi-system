@@ -101,9 +101,9 @@
     >
       <el-table-column type="selection" width="55" align="center" />
       <el-table-column label="序号" type="index" width="60" align="center" />
-      <el-table-column label="姓名" align="center" prop="name" min-width="120" />
-      <el-table-column label="手机号" align="center" prop="phone" min-width="130" />
-      <el-table-column label="入驻开始时间" align="center" min-width="140">
+      <el-table-column label="姓名" align="center" prop="name" width="100" />
+      <el-table-column label="手机号" align="center" prop="phone" width="120" />
+      <el-table-column label="入驻开始时间" align="center" width="130">
         <template #default="scope">
           <span v-if="scope.row.valueMap && scope.row.valueMap.livebegindate">
             {{ formatDate(scope.row.valueMap.livebegindate) }}
@@ -111,7 +111,7 @@
           <span v-else class="text-gray-400">-</span>
         </template>
       </el-table-column>
-      <el-table-column label="入驻离开时间" align="center" min-width="140">
+      <el-table-column label="入驻离开时间" align="center" width="130">
         <template #default="scope">
           <span v-if="scope.row.valueMap && scope.row.valueMap.ruzhuenddate">
             {{ formatDate(scope.row.valueMap.ruzhuenddate) }}
@@ -119,26 +119,26 @@
           <span v-else class="text-gray-400">-</span>
         </template>
       </el-table-column>
-      <el-table-column label="来源" align="center" prop="sourceTypeText" min-width="120" />
-      <el-table-column label="关联活动" align="center" prop="activityName" min-width="200">
+      <el-table-column label="来源" align="center" prop="sourceTypeText" width="100" />
+      <el-table-column label="关联活动" align="center" prop="activityName" width="150" show-overflow-tooltip>
         <template #default="scope">
           <span v-if="scope.row.activityName">{{ scope.row.activityName }}</span>
           <span v-else class="text-gray-400">-</span>
         </template>
       </el-table-column>
-      <el-table-column label="提交时间" align="center" prop="submitTime" width="180">
+      <el-table-column label="提交时间" align="center" prop="submitTime" width="160">
         <template #default="scope">
           {{ formatDate(scope.row.submitTime) }}
         </template>
       </el-table-column>
-      <el-table-column label="状态" align="center" prop="status" width="100">
+      <el-table-column label="状态" align="center" prop="status" width="90">
         <template #default="scope">
           <el-tag :type="scope.row.status === 1 ? 'success' : scope.row.status === 2 ? 'danger' : 'info'">
             {{ scope.row.statusText }}
           </el-tag>
         </template>
       </el-table-column>
-      <el-table-column label="拒绝原因" align="center" min-width="150">
+      <el-table-column label="拒绝原因" align="center" width="120" show-overflow-tooltip>
         <template #default="scope">
           <span v-if="scope.row.status === 2 && scope.row.rejectReason" class="text-danger">
             {{ scope.row.rejectReason }}
@@ -146,7 +146,7 @@
           <span v-else class="text-gray-400">-</span>
         </template>
       </el-table-column>
-      <el-table-column label="操作" align="center" width="200" fixed="right">
+      <el-table-column label="操作" align="center" width="180" fixed="right">
         <template #default="scope">
           <el-button
             link
