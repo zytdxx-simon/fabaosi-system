@@ -103,6 +103,52 @@ public class AccommodationAuditServiceImpl implements AccommodationAuditService 
     }
 
     @Override
+    public List<AccommodationAuditRespVO> getAccommodationAuditList(AccommodationAuditPageReqVO reqVO) {
+        // 复用分页查询逻辑，但不分页
+        // 先查询所有有住宿表单的活动
+        List<ActivityDO> activitiesWithAccommodation = activityMapper.selectList(
+                Wrappers.<ActivityDO>lambdaQuery()
+                        .isNotNull(ActivityDO::getAccommodationFormId)
+                        .ne(ActivityDO::getAccommodationFormId, 0)
+        );
+        
+        // 收集所有住宿表单ID
+        Set<Long> accommodationFormIds = activitiesWithAccommodation.stream()
+                .map(ActivityDO::getAccommodationFormId)
+                .collect(Collectors.toSet());
+        
+        // 构建查询条件：bizType='accommodation' OR (bizType='activity' AND formId IN 住宿表单IDs)
+        LambdaQueryWrapper<FormSubmissionDO> queryWrapper = Wrappers.<FormSubmissionDO>lambdaQuery()
+                .and(wrapper -> {
+                    wrapper.eq(FormSubmissionDO::getBizType, "accommodation");
+                    if (!accommodationFormIds.isEmpty()) {
+                        wrapper.or().in(FormSubmissionDO::getFormId, accommodationFormIds);
+                    }
+                });
+
+        // 按状态筛选
+        if (reqVO.getStatus() != null) {
+            queryWrapper.eq(FormSubmissionDO::getStatus, reqVO.getStatus());
+        }
+
+        // 按活动ID筛选
+        if (reqVO.getActivityId() != null) {
+            queryWrapper.eq(FormSubmissionDO::getBizId, reqVO.getActivityId());
+        }
+
+        // 排序：按提交时间倒序
+        queryWrapper.orderByDesc(FormSubmissionDO::getSubmitTime);
+
+        // 查询所有数据（不分页）
+        List<FormSubmissionDO> list = submissionMapper.selectList(queryWrapper);
+
+        // 转换为RespVO
+        return list.stream()
+                .map(this::convertToRespVO)
+                .collect(Collectors.toList());
+    }
+
+    @Override
     public AccommodationAuditRespVO getAccommodationAuditDetail(Long id) {
         FormSubmissionDO submission = submissionMapper.selectById(id);
         if (submission == null) {
@@ -234,6 +280,14 @@ public class AccommodationAuditServiceImpl implements AccommodationAuditService 
                 }
                 respVO.setPhone(phoneValue);
                 log.info("✓ 找到手机号: {}", phoneValue);
+            }
+            // 提取入驻开始时间
+            else if (fieldCode != null && fieldCode.equalsIgnoreCase("livebegindate")) {
+                respVO.setLiveBeginDate(value.getValueString());
+            }
+            // 提取入驻离开时间
+            else if (fieldCode != null && fieldCode.equalsIgnoreCase("ruzhuenddate")) {
+                respVO.setLiveEndDate(value.getValueString());
             }
         }
         

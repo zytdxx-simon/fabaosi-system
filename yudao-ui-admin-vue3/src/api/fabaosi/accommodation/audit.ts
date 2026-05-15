@@ -48,5 +48,9 @@ export const AccommodationAuditApi = {
     addToBlacklist?: boolean
   }) => {
     return await request.put({ url: '/fabaosi/accommodation/audit/batch-audit', data })
+  },
+
+  exportExcel: async (params: any) => {
+    return await request.download({ url: '/fabaosi/accommodation/audit/export-excel', params })
   }
 }

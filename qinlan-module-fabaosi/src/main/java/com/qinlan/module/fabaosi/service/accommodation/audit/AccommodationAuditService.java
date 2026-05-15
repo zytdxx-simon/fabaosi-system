@@ -17,6 +17,11 @@ public interface AccommodationAuditService {
     PageResult<AccommodationAuditRespVO> getAccommodationAuditPage(AccommodationAuditPageReqVO reqVO);
 
     /**
+     * 获得住宿审核列表（用于导出）
+     */
+    List<AccommodationAuditRespVO> getAccommodationAuditList(AccommodationAuditPageReqVO reqVO);
+
+    /**
      * 获得住宿审核详情
      */
     AccommodationAuditRespVO getAccommodationAuditDetail(Long id);

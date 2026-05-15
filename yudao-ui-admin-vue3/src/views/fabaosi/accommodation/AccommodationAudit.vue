@@ -79,6 +79,13 @@
       >
         <Icon icon="ep:close" class="mr-5px" /> 批量拒绝
       </el-button>
+      <el-button
+        type="warning"
+        plain
+        @click="handleExport"
+      >
+        <Icon icon="ep:download" class="mr-5px" /> 导出
+      </el-button>
       <span v-if="selectedIds.length > 0" class="ml-10px text-gray-500">
         已选择 {{ selectedIds.length }} 条
       </span>
@@ -95,6 +102,22 @@
       <el-table-column label="序号" type="index" width="60" align="center" />
       <el-table-column label="姓名" align="center" prop="name" min-width="120" />
       <el-table-column label="手机号" align="center" prop="phone" min-width="130" />
+      <el-table-column label="入驻开始时间" align="center" min-width="140">
+        <template #default="scope">
+          <span v-if="scope.row.valueMap && scope.row.valueMap.livebegindate">
+            {{ scope.row.valueMap.livebegindate }}
+          </span>
+          <span v-else class="text-gray-400">-</span>
+        </template>
+      </el-table-column>
+      <el-table-column label="入驻离开时间" align="center" min-width="140">
+        <template #default="scope">
+          <span v-if="scope.row.valueMap && scope.row.valueMap.ruzhuenddate">
+            {{ scope.row.valueMap.ruzhuenddate }}
+          </span>
+          <span v-else class="text-gray-400">-</span>
+        </template>
+      </el-table-column>
       <el-table-column label="来源" align="center" prop="sourceTypeText" min-width="120" />
       <el-table-column label="关联活动" align="center" prop="activityName" min-width="200">
         <template #default="scope">
@@ -277,6 +300,7 @@
 import { ref, reactive, onMounted } from 'vue'
 import { AccommodationAuditApi, AccommodationAuditVO } from '@/api/fabaosi/accommodation/audit'
 import { ElMessage, ElMessageBox } from 'element-plus'
+import download from '@/utils/download'
 
 defineOptions({ name: 'FabaosiAccommodationAudit' })
 
@@ -336,6 +360,25 @@ const handleQuery = () => {
 const resetQuery = () => {
   queryFormRef.value?.resetFields()
   handleQuery()
+}
+
+/** 导出 */
+const handleExport = async () => {
+  try {
+    await ElMessageBox.confirm('确定要导出当前搜索结果吗？', '提示', {
+      confirmButtonText: '确定',
+      cancelButtonText: '取消',
+      type: 'warning'
+    })
+    
+    const data = await AccommodationAuditApi.exportExcel(queryParams)
+    download.excel(data, '住宿审核列表.xls')
+    ElMessage.success('导出成功')
+  } catch (error) {
+    if (error !== 'cancel') {
+      console.error('导出失败:', error)
+    }
+  }
 }
 
 const handleViewDetail = async (row: AccommodationAuditVO) => {

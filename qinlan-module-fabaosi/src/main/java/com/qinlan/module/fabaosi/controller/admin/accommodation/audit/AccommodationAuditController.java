@@ -3,6 +3,7 @@ package com.qinlan.module.fabaosi.controller.admin.accommodation.audit;
 import cn.iocoder.yudao.framework.apilog.core.annotation.ApiAccessLog;
 import cn.iocoder.yudao.framework.common.pojo.CommonResult;
 import cn.iocoder.yudao.framework.common.pojo.PageResult;
+import cn.iocoder.yudao.framework.excel.core.util.ExcelUtils;
 import com.qinlan.module.fabaosi.controller.admin.accommodation.vo.audit.AccommodationAuditBatchReqVO;
 import com.qinlan.module.fabaosi.controller.admin.accommodation.vo.audit.AccommodationAuditPageReqVO;
 import com.qinlan.module.fabaosi.controller.admin.accommodation.vo.audit.AccommodationAuditReqVO;
@@ -18,6 +19,8 @@ import org.springframework.web.bind.annotation.*;
 import javax.annotation.Resource;
 import javax.servlet.http.HttpServletResponse;
 import javax.validation.Valid;
+import java.io.IOException;
+import java.util.List;
 
 import static cn.iocoder.yudao.framework.common.pojo.CommonResult.success;
 
@@ -69,6 +72,17 @@ public class AccommodationAuditController {
                 reqVO.getAddToBlacklist()
         );
         return success(true);
+    }
+
+    @GetMapping("/export-excel")
+    @Operation(summary = "导岀住宿审核Excel")
+    @PreAuthorize("@ss.hasPermission('fabaosi:accommodation:audit:export')")
+    @ApiAccessLog(operateType = cn.iocoder.yudao.framework.apilog.core.enums.OperateTypeEnum.EXPORT)
+    public void exportAccommodationAuditExcel(@Valid AccommodationAuditPageReqVO reqVO,
+                                               HttpServletResponse response) throws IOException {
+        reqVO.setPageSize(200); // 最多导岀200条
+        List<AccommodationAuditRespVO> list = accommodationAuditService.getAccommodationAuditList(reqVO);
+        ExcelUtils.write(response, "住宿审核列表.xls", "住宿审核列表", AccommodationAuditRespVO.class, list);
     }
 
 }
