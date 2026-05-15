@@ -5,7 +5,7 @@
       ref="queryFormRef"
       :model="queryParams"
       :inline="true"
-      class="mb-15px"
+      class="mb-5px"
     >
       <el-form-item label="姓名" prop="name">
         <el-input
@@ -62,7 +62,7 @@
   <!-- 列表 -->
   <ContentWrap>
     <!-- 操作按钮 -->
-    <div class="mb-10px">
+    <div class="mb-5px">
       <el-button
         type="success"
         plain
@@ -97,6 +97,7 @@
       :stripe="true"
       :show-overflow-tooltip="true"
       size="small"
+      :cell-style="{ padding: '8px 4px' }"
       @selection-change="handleSelectionChange"
     >
       <el-table-column type="selection" width="55" align="center" />
