@@ -62,7 +62,7 @@
   <!-- 列表 -->
   <ContentWrap>
     <!-- 操作按钮 -->
-    <div class="mb-15px">
+    <div class="mb-10px">
       <el-button
         type="success"
         plain
