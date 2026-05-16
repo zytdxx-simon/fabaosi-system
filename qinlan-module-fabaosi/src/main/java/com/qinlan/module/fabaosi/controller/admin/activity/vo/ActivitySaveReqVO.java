@@ -2,10 +2,10 @@ package com.qinlan.module.fabaosi.controller.admin.activity.vo;
 
 import io.swagger.v3.oas.annotations.media.Schema;
 import lombok.Data;
+import org.springframework.format.annotation.DateTimeFormat;
 
-import javax.validation.constraints.Min;
 import javax.validation.constraints.NotEmpty;
-import javax.validation.constraints.NotNull;
+import java.time.LocalDateTime;
 
 @Schema(description = "管理后台 - 活动新增/修改 Request VO")
 @Data
@@ -36,7 +36,7 @@ public class ActivitySaveReqVO {
     @Schema(description = "参与人数", example = "30")
     private Integer participantCount;
 
-    @Schema(description = "要求", example = "身心健康，请着宽松衣物")
+    @Schema(description = "要求", example = "身心健康,请着宽松衣物")
     private String requirements;
 
     @Schema(description = "允许住宿", example = "true")
@@ -50,5 +50,22 @@ public class ActivitySaveReqVO {
 
     @Schema(description = "关联报名表单编号", example = "2048")
     private Long registrationFormId;
+
+    @Schema(description = "活动类型", example = "法会")
+    private String activityType;
+
+    @Schema(description = "活动开始时间", example = "2026-05-12 00:00:00")
+    @DateTimeFormat(pattern = "yyyy-MM-dd HH:mm:ss")
+    private String startTime;
+
+    @Schema(description = "活动结束时间", example = "2026-05-30 00:00:00")
+    @DateTimeFormat(pattern = "yyyy-MM-dd HH:mm:ss")
+    private String endTime;
+
+    @Schema(description = "活动地点", example = "清净禅寺禅堂")
+    private String location;
+
+    @Schema(description = "活动状态", example = "REGISTRATION_OPEN")
+    private String status;
 
 }

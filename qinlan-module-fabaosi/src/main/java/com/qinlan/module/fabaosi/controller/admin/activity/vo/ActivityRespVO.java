@@ -2,8 +2,10 @@ package com.qinlan.module.fabaosi.controller.admin.activity.vo;
 
 import cn.idev.excel.annotation.ExcelIgnoreUnannotated;
 import cn.idev.excel.annotation.ExcelProperty;
+import com.fasterxml.jackson.annotation.JsonFormat;
 import io.swagger.v3.oas.annotations.media.Schema;
 import lombok.Data;
+import org.springframework.format.annotation.DateTimeFormat;
 
 import java.time.LocalDateTime;
 
@@ -70,5 +72,29 @@ public class ActivityRespVO {
     @Schema(description = "创建时间", requiredMode = Schema.RequiredMode.REQUIRED)
     @ExcelProperty("创建时间")
     private LocalDateTime createTime;
+
+    @Schema(description = "活动类型", example = "法会")
+    @ExcelProperty("活动类型")
+    private String activityType;
+
+    @Schema(description = "活动开始时间")
+    @ExcelProperty("活动开始时间")
+    @JsonFormat(pattern = "yyyy-MM-dd HH:mm:ss")
+    @DateTimeFormat(pattern = "yyyy-MM-dd HH:mm:ss")
+    private LocalDateTime startTime;
+
+    @Schema(description = "活动结束时间")
+    @ExcelProperty("活动结束时间")
+    @JsonFormat(pattern = "yyyy-MM-dd HH:mm:ss")
+    @DateTimeFormat(pattern = "yyyy-MM-dd HH:mm:ss")
+    private LocalDateTime endTime;
+
+    @Schema(description = "活动地点", example = "清净禅寺禅堂")
+    @ExcelProperty("活动地点")
+    private String location;
+
+    @Schema(description = "活动状态", example = "REGISTRATION_OPEN")
+    @ExcelProperty("活动状态")
+    private String status;
 
 }

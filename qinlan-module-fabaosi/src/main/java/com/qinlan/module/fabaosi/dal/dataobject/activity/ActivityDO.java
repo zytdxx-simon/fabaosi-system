@@ -6,6 +6,8 @@ import com.baomidou.mybatisplus.annotation.TableId;
 import com.baomidou.mybatisplus.annotation.TableName;
 import lombok.*;
 
+import java.time.LocalDateTime;
+
 /**
  * Activity DO.
  */
@@ -72,5 +74,25 @@ public class ActivityDO extends BaseDO {
      * Related registration form ID.
      */
     private Long registrationFormId;
+    /**
+     * Activity type (e.g., 法会, 禅修, 文化, 公益).
+     */
+    private String activityType;
+    /**
+     * Activity start time.
+     */
+    private LocalDateTime startTime;
+    /**
+     * Activity end time.
+     */
+    private LocalDateTime endTime;
+    /**
+     * Activity location.
+     */
+    private String location;
+    /**
+     * Activity status (REGISTRATION_OPEN/UPCOMING/REGISTRATION_CLOSED).
+     */
+    private String status;
 
 }

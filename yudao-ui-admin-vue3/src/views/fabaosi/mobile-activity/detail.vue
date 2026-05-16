@@ -1,363 +1,374 @@
 <template>
   <div class="mobile-activity-detail">
+    <!-- 顶部导航栏 -->
     <header class="detail-nav">
       <button class="nav-btn" type="button" aria-label="返回" @click="goBack">
         <van-icon name="arrow-left" />
       </button>
-      <button class="nav-btn" type="button" aria-label="更多" @click="handleShare">
-        <van-icon name="ellipsis" />
-      </button>
+      <span class="nav-title">活动详情</span>
+      <span class="nav-placeholder"></span>
     </header>
 
     <main ref="scrollRef" class="scroll-container" v-loading="loading">
-      <article class="article-shell">
-        <section class="article-header">
-          <h1 class="article-title">{{ activity.title }}</h1>
-          <div class="article-meta">
-            <span v-if="activity.author" class="meta-item author">{{ activity.author }}</span>
-            <span v-if="activity.createTime" class="meta-item">{{ formatDateTime(activity.createTime) }}</span>
-            <span class="meta-item">参与 {{ activity.participantCount || 0 }} 人</span>
+      <!-- 封面背景区域 -->
+      <section class="hero-section">
+        <div class="hero-cover">
+          <van-image
+            v-if="activity.coverImage"
+            :src="activity.coverImage"
+            fit="cover"
+            class="hero-image"
+          />
+          <div v-else class="hero-placeholder"></div>
+          <!-- 渐变遮罩 -->
+          <div class="hero-overlay"></div>
+        </div>
+        <!-- 状态标签 -->
+        <span v-if="activity.status" class="hero-status-badge" :class="activity.status">
+          {{ getStatusText(activity.status) }}
+        </span>
+        <!-- 标题叠加在封面上 -->
+        <h1 class="hero-title">{{ activity.title }}</h1>
+      </section>
+
+      <!-- 活动信息卡片 -->
+      <section class="info-card">
+        <div class="info-item">
+          <van-icon name="calendar-o" class="info-icon" />
+          <div class="info-content">
+            <span class="info-label">活动时间</span>
+            <span class="info-value">{{ formatTimeRange(activity.startTime, activity.endTime) }}</span>
           </div>
-        </section>
-
-        <section v-if="activity.coverImage" class="cover-section">
-          <van-image :src="activity.coverImage" fit="cover" class="cover-image" />
-        </section>
-
-        <section class="content-section">
-          <div v-if="activity.graphicContent" class="rich-content" v-html="activity.graphicContent"></div>
-          <div v-else class="empty-content">
-            {{ activity.description || activity.introduction || '暂无活动详情' }}
+        </div>
+        <div class="info-item">
+          <van-icon name="location-o" class="info-icon" />
+          <div class="info-content">
+            <span class="info-label">活动地点</span>
+            <span class="info-value">{{ activity.location || '地点待定' }}</span>
           </div>
-        </section>
+        </div>
+        <div class="info-item">
+          <van-icon name="friends-o" class="info-icon" />
+          <div class="info-content">
+            <span class="info-label">报名人数</span>
+            <span class="info-value">{{ activity.registeredCount || 0 }}/{{ activity.participantCount || 0 }}人</span>
+          </div>
+        </div>
+      </section>
 
-        <section v-if="activity.hasRegistrationForm" class="registration-section">
-          <!-- 未报名时显示报名按钮 -->
-          <button v-if="!registrationVisible && !hasRegistered && !isActivityFull" class="registration-btn" type="button" @click="openRegistration">
-            <span>立即报名</span>
-            <van-icon name="arrow-down" />
-          </button>
-          <p v-if="!registrationVisible && !hasRegistered && !isActivityFull" class="registration-tip">
-            点击后在当前页面填写报名表单，无需跳转页面。
-          </p>
+      <!-- 图文内容区域 -->
+      <section class="content-section">
+        <div v-if="activity.graphicContent" class="rich-content" v-html="activity.graphicContent"></div>
+        <div v-else class="empty-content">
+          {{ activity.description || activity.introduction || '暂无活动详情' }}
+        </div>
+      </section>
 
-          <!-- 人数已满提示 -->
-          <div v-if="!registrationVisible && !hasRegistered && isActivityFull" class="activity-full-tip">
-            <van-icon name="info-o" size="32" color="#ff976a" />
-            <h3 class="full-title">人数已满</h3>
-            <p class="full-message">本次活动报名人数已达上限</p>
-            <p class="full-tip">请关注其他活动或联系客服咨询</p>
+      <!-- 报名相关区域 -->
+      <section v-if="activity.hasRegistrationForm && (registrationVisible || hasRegistered || isActivityFull || registrationError || continueMode)" class="registration-section">
+        <!-- 人数已满提示 -->
+        <div v-if="!registrationVisible && !hasRegistered && isActivityFull" class="activity-full-tip">
+          <van-icon name="info-o" size="32" color="#ff976a" />
+          <h3 class="full-title">人数已满</h3>
+          <p class="full-message">本次活动报名人数已达上限</p>
+          <p class="full-tip">请关注其他活动或联系客服咨询</p>
+        </div>
+
+        <!-- 报名成功后显示友好提示 -->
+        <div v-if="hasRegistered" class="registration-success">
+          <van-icon name="checked" size="48" color="#07c160" />
+          <h3 class="success-title">报名成功</h3>
+          <p class="success-message">您已成功报名本次活动</p>
+          <p class="success-tip">请准时参加活动，如有疑问请联系客服</p>
+          <div class="continue-btn-wrapper">
+            <van-button round block @click="continueRegistration" class="continue-btn">
+              继续报名
+            </van-button>
+          </div>
+          <!-- 如果活动允许住宿，显示申请住宿按钮 -->
+          <div v-if="activity.needAccommodation && activity.accommodationFormId" class="accommodation-btn-wrapper">
+            <button class="accommodation-btn" type="button" @click="openAccommodationForm">
+              <span>申请住宿</span>
+              <van-icon name="arrow-down" />
+            </button>
+          </div>
+        </div>
+
+        <!-- 报名失败提示（黑名单、网络异常、系统异常等） -->
+        <div v-if="registrationError && !registrationVisible" class="registration-error">
+          <van-icon name="cross" size="48" color="#ee0a24" />
+          <h3 class="error-title">报名失败</h3>
+          <p class="error-message">{{ registrationError.name === '网络异常' || registrationError.name === '系统异常' ? registrationError.name : registrationError.name + '禁止报名活动' }}</p>
+          <p class="error-reason">{{ registrationError.name === '网络异常' || registrationError.name === '系统异常' ? registrationError.reason : '原因：' + registrationError.reason }}</p>
+          <div class="continue-btn-wrapper">
+            <van-button round block @click="handleErrorContinue" class="error-continue-btn">
+              继续报名
+            </van-button>
+          </div>
+        </div>
+
+        <div v-if="registrationVisible && (!hasRegistered || continueMode)" ref="registrationFormRef" class="form-card">
+          <div class="form-header">
+            <h2 class="form-title">填写报名信息</h2>
+            <p class="form-tip">请确认信息准确，带星号字段为必填。</p>
           </div>
 
-          <!-- 报名成功后显示友好提示 -->
-          <div v-if="hasRegistered" class="registration-success">
-            <van-icon name="checked" size="48" color="#07c160" />
-            <h3 class="success-title">报名成功</h3>
-            <p class="success-message">您已成功报名本次活动</p>
-            <p class="success-tip">请准时参加活动，如有疑问请联系客服</p>
-            <div class="continue-btn-wrapper">
-              <van-button round block @click="continueRegistration" class="continue-btn">
-                继续报名
+          <div v-if="formLoading" class="form-loading">报名表单加载中...</div>
+
+          <van-form v-else-if="registrationForm" @submit="onSubmit" class="registration-form">
+            <div v-for="field in registrationForm.fields" :key="field.id" class="form-field">
+              <van-field
+                v-if="field.widgetType === 'INPUT'"
+                v-model="formData['field_' + field.fieldCode]"
+                :label="field.label"
+                :label-class="field.required ? 'required-label' : ''"
+                :placeholder="field.placeholder || '请输入' + field.label"
+                :required="field.required"
+                :maxlength="field.maxLength"
+                :error-message="nameErrorMap[field.fieldCode]"
+                @blur="checkNameDuplicate(field)"
+              />
+
+              <van-field
+                v-else-if="field.widgetType === 'TEXTAREA'"
+                v-model="formData['field_' + field.fieldCode]"
+                :label="field.label"
+                type="textarea"
+                :rows="4"
+                autosize
+                :placeholder="field.placeholder || '请输入' + field.label"
+                :required="field.required"
+                :maxlength="field.maxLength"
+              />
+
+              <van-field
+                v-else-if="field.widgetType === 'NUMBER'"
+                v-model="formData['field_' + field.fieldCode]"
+                :label="field.label"
+                type="number"
+                :placeholder="field.placeholder || '请输入' + field.label"
+                :required="field.required"
+              />
+
+              <van-field
+                v-else-if="field.widgetType === 'RADIO'"
+                :label="field.label"
+                :required="field.required"
+              >
+                <template #input>
+                  <van-radio-group v-model="formData['field_' + field.fieldCode]" class="option-group">
+                    <van-radio v-for="item in parseOptions(field)" :key="item.value" :name="item.value">
+                      {{ item.label }}
+                    </van-radio>
+                  </van-radio-group>
+                </template>
+              </van-field>
+
+              <van-field
+                v-else-if="field.widgetType === 'SELECT'"
+                :model-value="getDisplayLabel(field, formData['field_' + field.fieldCode])"
+                :label="field.label"
+                :placeholder="field.placeholder || '请选择' + field.label"
+                :required="field.required"
+                is-link
+                readonly
+                @click="openPicker(field)"
+              />
+
+              <van-field
+                v-else-if="field.widgetType === 'CHECKBOX'"
+                :label="field.label"
+                :required="field.required"
+              >
+                <template #input>
+                  <van-checkbox-group
+                    v-model="formData['field_' + field.fieldCode]"
+                    class="option-group"
+                  >
+                    <van-checkbox v-for="item in parseOptions(field)" :key="item.value" :name="item.value">
+                      {{ item.label }}
+                    </van-checkbox>
+                  </van-checkbox-group>
+                </template>
+              </van-field>
+
+              <van-field
+                v-else-if="field.widgetType === 'DATE'"
+                v-model="formData['field_' + field.fieldCode]"
+                :label="field.label"
+                :placeholder="field.placeholder || '请选择日期'"
+                :required="field.required"
+                is-link
+                readonly
+                @click="openDatePicker(field.fieldCode, 'date')"
+              />
+
+              <van-field
+                v-else-if="field.widgetType === 'DATETIME'"
+                v-model="formData['field_' + field.fieldCode]"
+                :label="field.label"
+                :placeholder="field.placeholder || '请选择日期时间'"
+                :required="field.required"
+                is-link
+                readonly
+                @click="openDatePicker(field.fieldCode, 'datetime')"
+              />
+
+              <van-field
+                v-else
+                v-model="formData['field_' + field.fieldCode]"
+                :label="field.label"
+                :placeholder="field.placeholder || '请输入' + field.label"
+                :required="field.required"
+              />
+            </div>
+
+            <div class="submit-btn-wrapper">
+              <van-button
+                round
+                block
+                native-type="submit"
+                :loading="submitLoading"
+                loading-text="提交中..."
+                class="submit-btn"
+              >
+                提交报名
               </van-button>
             </div>
-            <!-- 如果活动允许住宿，显示申请住宿按钮 -->
-            <div v-if="activity.needAccommodation && activity.accommodationFormId" class="accommodation-btn-wrapper">
-              <button class="accommodation-btn" type="button" @click="openAccommodationForm">
-                <span>申请住宿</span>
-                <van-icon name="arrow-down" />
-              </button>
-            </div>
+          </van-form>
+
+          <div v-else class="form-loading">暂无可填写的报名表单。</div>
+        </div>
+        <div v-if="accommodationVisible" ref="accommodationFormRef" class="form-card accommodation-form">
+          <div class="form-header">
+            <h2 class="form-title">申请住宿</h2>
+            <p class="form-tip">请填写住宿信息，带星号字段为必填。</p>
           </div>
 
-          <!-- 报名失败提示（黑名单等） -->
-          <div v-if="registrationError && !registrationVisible" class="registration-error">
-            <van-icon name="cross" size="48" color="#ee0a24" />
-            <h3 class="error-title">报名失败</h3>
-            <p class="error-message">{{ registrationError.name }}禁止报名活动</p>
-            <p class="error-reason">原因：{{ registrationError.reason }}</p>
-            <div class="continue-btn-wrapper">
-              <van-button round block @click="handleErrorContinue" class="error-continue-btn">
-                继续报名
-              </van-button>
-            </div>
-          </div>
+          <div v-if="formLoading" class="form-loading">住宿表单加载中...</div>
 
-          <div v-if="registrationVisible && (!hasRegistered || continueMode)" ref="registrationFormRef" class="form-card">
-            <div class="form-header">
-              <h2 class="form-title">填写报名信息</h2>
-              <p class="form-tip">请确认信息准确，带星号字段为必填。</p>
-            </div>
+          <van-form v-else-if="accommodationForm" @submit="onAccommodationSubmit" class="accommodation-form-inner">
+            <div v-for="field in accommodationForm.fields" :key="field.id" class="form-field">
+              <van-field
+                v-if="field.widgetType === 'INPUT'"
+                v-model="accommodationFormData['field_' + field.fieldCode]"
+                :label="field.label"
+                :label-class="field.required ? 'required-label' : ''"
+                :placeholder="field.placeholder || '请输入' + field.label"
+                :required="field.required"
+                :maxlength="field.maxLength"
+              />
 
-            <div v-if="formLoading" class="form-loading">报名表单加载中...</div>
+              <van-field
+                v-else-if="field.widgetType === 'TEXTAREA'"
+                v-model="accommodationFormData['field_' + field.fieldCode]"
+                :label="field.label"
+                type="textarea"
+                :rows="4"
+                autosize
+                :placeholder="field.placeholder || '请输入' + field.label"
+                :required="field.required"
+                :maxlength="field.maxLength"
+              />
 
-            <van-form v-else-if="registrationForm" @submit="onSubmit" class="registration-form">
-              <div v-for="field in registrationForm.fields" :key="field.id" class="form-field">
-                <van-field
-                  v-if="field.widgetType === 'INPUT'"
-                  v-model="formData['field_' + field.fieldCode]"
-                  :label="field.label"
-                  :label-class="field.required ? 'required-label' : ''"
-                  :placeholder="field.placeholder || '请输入' + field.label"
-                  :required="field.required"
-                  :maxlength="field.maxLength"
-                  :error-message="nameErrorMap[field.fieldCode]"
-                  @blur="checkNameDuplicate(field)"
-                />
+              <van-field
+                v-else-if="field.widgetType === 'NUMBER'"
+                v-model="accommodationFormData['field_' + field.fieldCode]"
+                :label="field.label"
+                type="number"
+                :placeholder="field.placeholder || '请输入' + field.label"
+                :required="field.required"
+              />
 
-                <van-field
-                  v-else-if="field.widgetType === 'TEXTAREA'"
-                  v-model="formData['field_' + field.fieldCode]"
-                  :label="field.label"
-                  type="textarea"
-                  :rows="4"
-                  autosize
-                  :placeholder="field.placeholder || '请输入' + field.label"
-                  :required="field.required"
-                  :maxlength="field.maxLength"
-                />
+              <van-field
+                v-else-if="field.widgetType === 'DATE'"
+                v-model="accommodationFormData['field_' + field.fieldCode]"
+                :label="field.label"
+                :placeholder="field.placeholder || '请选择日期'"
+                :required="field.required"
+                is-link
+                readonly
+                @click="openAccommodationDatePicker(field)"
+              />
 
-                <van-field
-                  v-else-if="field.widgetType === 'NUMBER'"
-                  v-model="formData['field_' + field.fieldCode]"
-                  :label="field.label"
-                  type="number"
-                  :placeholder="field.placeholder || '请输入' + field.label"
-                  :required="field.required"
-                />
+              <van-field
+                v-else-if="field.widgetType === 'SELECT'"
+                v-model="accommodationFormData['field_' + field.fieldCode]"
+                :label="field.label"
+                :placeholder="field.placeholder || '请选择' + field.label"
+                :required="field.required"
+                is-link
+                readonly
+              />
 
-                <van-field
-                  v-else-if="field.widgetType === 'RADIO'"
-                  :label="field.label"
-                  :required="field.required"
-                >
-                  <template #input>
-                    <van-radio-group v-model="formData['field_' + field.fieldCode]" class="option-group">
-                      <van-radio v-for="item in parseOptions(field)" :key="item.value" :name="item.value">
-                        {{ item.label }}
-                      </van-radio>
-                    </van-radio-group>
-                  </template>
-                </van-field>
-
-                <van-field
-                  v-else-if="field.widgetType === 'SELECT'"
-                  :model-value="getDisplayLabel(field, formData['field_' + field.fieldCode])"
-                  :label="field.label"
-                  :placeholder="field.placeholder || '请选择' + field.label"
-                  :required="field.required"
-                  is-link
-                  readonly
-                  @click="openPicker(field)"
-                />
-
-                <van-field
-                  v-else-if="field.widgetType === 'CHECKBOX'"
-                  :label="field.label"
-                  :required="field.required"
-                >
-                  <template #input>
-                    <van-checkbox-group
-                      v-model="formData['field_' + field.fieldCode]"
-                      class="option-group"
+              <van-field
+                v-else-if="field.widgetType === 'RADIO'"
+                v-model="accommodationFormData['field_' + field.fieldCode]"
+                :label="field.label"
+                :required="field.required"
+              >
+                <template #input>
+                  <van-radio-group v-model="accommodationFormData['field_' + field.fieldCode]" direction="horizontal">
+                    <van-radio
+                      v-for="option in parseOptions(field)"
+                      :key="option.value"
+                      :name="option.value"
                     >
-                      <van-checkbox v-for="item in parseOptions(field)" :key="item.value" :name="item.value">
-                        {{ item.label }}
-                      </van-checkbox>
-                    </van-checkbox-group>
-                  </template>
-                </van-field>
+                      {{ option.label }}
+                    </van-radio>
+                  </van-radio-group>
+                </template>
+              </van-field>
 
-                <van-field
-                  v-else-if="field.widgetType === 'DATE'"
-                  v-model="formData['field_' + field.fieldCode]"
-                  :label="field.label"
-                  :placeholder="field.placeholder || '请选择日期'"
-                  :required="field.required"
-                  is-link
-                  readonly
-                  @click="openDatePicker(field.fieldCode, 'date')"
-                />
-
-                <van-field
-                  v-else-if="field.widgetType === 'DATETIME'"
-                  v-model="formData['field_' + field.fieldCode]"
-                  :label="field.label"
-                  :placeholder="field.placeholder || '请选择日期时间'"
-                  :required="field.required"
-                  is-link
-                  readonly
-                  @click="openDatePicker(field.fieldCode, 'datetime')"
-                />
-
-                <van-field
-                  v-else
-                  v-model="formData['field_' + field.fieldCode]"
-                  :label="field.label"
-                  :placeholder="field.placeholder || '请输入' + field.label"
-                  :required="field.required"
-                />
-              </div>
-
-              <div class="submit-btn-wrapper">
-                <van-button
-                  round
-                  block
-                  native-type="submit"
-                  :loading="submitLoading"
-                  loading-text="提交中..."
-                  class="submit-btn"
-                >
-                  提交报名
-                </van-button>
-              </div>
-            </van-form>
-
-            <div v-else class="form-loading">暂无可填写的报名表单。</div>
-          </div>
-
-          <!-- 住宿申请表单 -->
-          <div v-if="accommodationVisible" ref="accommodationFormRef" class="form-card accommodation-form">
-            <div class="form-header">
-              <h2 class="form-title">申请住宿</h2>
-              <p class="form-tip">请填写住宿信息，带星号字段为必填。</p>
+              <van-field
+                v-else-if="field.widgetType === 'CHECKBOX'"
+                v-model="accommodationFormData['field_' + field.fieldCode]"
+                :label="field.label"
+                :required="field.required"
+              >
+                <template #input>
+                  <van-checkbox-group v-model="accommodationFormData['field_' + field.fieldCode]">
+                    <van-checkbox
+                      v-for="option in parseOptions(field)"
+                      :key="option.value"
+                      :name="option.value"
+                    >
+                      {{ option.label }}
+                    </van-checkbox>
+                  </van-checkbox-group>
+                </template>
+              </van-field>
             </div>
 
-            <div v-if="formLoading" class="form-loading">住宿表单加载中...</div>
+            <div class="submit-btn-wrapper">
+              <van-button
+                round
+                block
+                type="primary"
+                native-type="submit"
+                :loading="accommodationSubmitLoading"
+                loading-text="提交中..."
+                class="submit-btn"
+              >
+                提交住宿申请
+              </van-button>
+            </div>
+          </van-form>
 
-            <van-form v-else-if="accommodationForm" @submit="onAccommodationSubmit" class="accommodation-form-inner">
-              <div v-for="field in accommodationForm.fields" :key="field.id" class="form-field">
-                <van-field
-                  v-if="field.widgetType === 'INPUT'"
-                  v-model="accommodationFormData['field_' + field.fieldCode]"
-                  :label="field.label"
-                  :label-class="field.required ? 'required-label' : ''"
-                  :placeholder="field.placeholder || '请输入' + field.label"
-                  :required="field.required"
-                  :maxlength="field.maxLength"
-                />
+          <div v-else class="form-loading">暂无可填写的住宿表单。</div>
+        </div>
+      </section>
 
-                <van-field
-                  v-else-if="field.widgetType === 'TEXTAREA'"
-                  v-model="accommodationFormData['field_' + field.fieldCode]"
-                  :label="field.label"
-                  type="textarea"
-                  :rows="4"
-                  autosize
-                  :placeholder="field.placeholder || '请输入' + field.label"
-                  :required="field.required"
-                  :maxlength="field.maxLength"
-                />
-
-                <van-field
-                  v-else-if="field.widgetType === 'NUMBER'"
-                  v-model="accommodationFormData['field_' + field.fieldCode]"
-                  :label="field.label"
-                  type="number"
-                  :placeholder="field.placeholder || '请输入' + field.label"
-                  :required="field.required"
-                />
-
-                <van-field
-                  v-else-if="field.widgetType === 'DATE'"
-                  v-model="accommodationFormData['field_' + field.fieldCode]"
-                  :label="field.label"
-                  :placeholder="field.placeholder || '请选择日期'"
-                  :required="field.required"
-                  is-link
-                  readonly
-                  @click="openAccommodationDatePicker(field)"
-                />
-
-                <van-field
-                  v-else-if="field.widgetType === 'SELECT'"
-                  v-model="accommodationFormData['field_' + field.fieldCode]"
-                  :label="field.label"
-                  :placeholder="field.placeholder || '请选择' + field.label"
-                  :required="field.required"
-                  is-link
-                  readonly
-                />
-
-                <van-field
-                  v-else-if="field.widgetType === 'RADIO'"
-                  v-model="accommodationFormData['field_' + field.fieldCode]"
-                  :label="field.label"
-                  :required="field.required"
-                >
-                  <template #input>
-                    <van-radio-group v-model="accommodationFormData['field_' + field.fieldCode]" direction="horizontal">
-                      <van-radio
-                        v-for="option in parseOptions(field)"
-                        :key="option.value"
-                        :name="option.value"
-                      >
-                        {{ option.label }}
-                      </van-radio>
-                    </van-radio-group>
-                  </template>
-                </van-field>
-
-                <van-field
-                  v-else-if="field.widgetType === 'CHECKBOX'"
-                  v-model="accommodationFormData['field_' + field.fieldCode]"
-                  :label="field.label"
-                  :required="field.required"
-                >
-                  <template #input>
-                    <van-checkbox-group v-model="accommodationFormData['field_' + field.fieldCode]">
-                      <van-checkbox
-                        v-for="option in parseOptions(field)"
-                        :key="option.value"
-                        :name="option.value"
-                      >
-                        {{ option.label }}
-                      </van-checkbox>
-                    </van-checkbox-group>
-                  </template>
-                </van-field>
-              </div>
-
-              <div class="submit-btn-wrapper">
-                <van-button
-                  round
-                  block
-                  type="primary"
-                  native-type="submit"
-                  :loading="accommodationSubmitLoading"
-                  loading-text="提交中..."
-                  class="submit-btn"
-                >
-                  提交住宿申请
-                </van-button>
-              </div>
-            </van-form>
-
-            <div v-else class="form-loading">暂无可填写的住宿表单。</div>
-          </div>
-        </section>
-
-        <nav class="article-pager" aria-label="上一篇下一篇">
-          <button
-            class="pager-item"
-            type="button"
-            :disabled="!previousActivity"
-            @click="goToNeighbor(previousActivity)"
-          >
-            <span class="pager-label">上一篇</span>
-            <span class="pager-title">{{ previousActivity?.title || '没有上一篇了' }}</span>
-          </button>
-          <button
-            class="pager-item"
-            type="button"
-            :disabled="!nextActivity"
-            @click="goToNeighbor(nextActivity)"
-          >
-            <span class="pager-label">下一篇</span>
-            <span class="pager-title">{{ nextActivity?.title || '没有下一篇了' }}</span>
-          </button>
-        </nav>
-      </article>
+      <!-- 底部占位，避免被固定按钮遮挡 -->
+      <div class="bottom-spacer"></div>
     </main>
+
+    <!-- 底部固定报名按钮 -->
+    <footer v-if="activity.hasRegistrationForm && !registrationVisible && !hasRegistered && !isActivityFull && !registrationError" class="bottom-bar">
+      <button class="register-btn" type="button" @click="openRegistration">
+        我要报名
+      </button>
+    </footer>
 
     <van-popup v-model:show="showDatePicker" position="bottom" round>
       <van-date-picker
@@ -394,7 +405,7 @@ import { useRoute, useRouter } from 'vue-router'
 import { MobileActivityApi, MobileActivityVO } from '@/api/fabaosi/mobile-activity'
 import { MobileFormSubmissionApi } from '@/api/fabaosi/mobile-form-submission'
 import type { FormDetailFieldVO, FormDetailVO } from '@/api/fabaosi/form'
-import { showDialog, showSuccessToast, showToast } from 'vant'
+import { showSuccessToast, showToast } from 'vant'
 import { checkAndRedirectToLogin, getCurrentUser } from '@/utils/mobile-auth'
 
 defineOptions({ name: 'MobileActivityDetail' })
@@ -405,7 +416,6 @@ const loading = ref(false)
 const formLoading = ref(false)
 const submitLoading = ref(false)
 const activity = ref<MobileActivityVO>({} as MobileActivityVO)
-const activityList = ref<MobileActivityVO[]>([])
 const scrollRef = ref<HTMLElement | null>(null)
 const registrationFormRef = ref<HTMLElement | null>(null)
 const accommodationFormRef = ref<HTMLElement | null>(null)
@@ -434,6 +444,40 @@ const accommodationSubmitLoading = ref(false)
 const accommodationDatePickerVisible = ref(false)
 const accommodationCurrentDateField = ref<string>('')
 const accommodationSelectedDate = ref<string[]>([])
+
+// 状态文本映射
+const statusTextMap: Record<string, string> = {
+  REGISTRATION_OPEN: '报名开启',
+  UPCOMING: '即将开始',
+  REGISTRATION_CLOSED: '结束报名'
+}
+
+const getStatusText = (status?: string): string => {
+  if (!status) return ''
+  return statusTextMap[status] || status
+}
+
+const formatTimeRange = (startTime?: string, endTime?: string): string => {
+  if (!startTime && !endTime) return '时间待定'
+
+  const formatSingleDate = (dateStr?: string): string => {
+    if (!dateStr) return ''
+    const date = new Date(dateStr)
+    if (Number.isNaN(date.getTime())) return dateStr
+    const year = date.getFullYear()
+    const month = `${date.getMonth() + 1}`.padStart(2, '0')
+    const day = `${date.getDate()}`.padStart(2, '0')
+    return `${year}年${month}月${day}日`
+  }
+
+  const startStr = formatSingleDate(startTime)
+  const endStr = formatSingleDate(endTime)
+
+  if (startStr && endStr && startStr !== endStr) {
+    return `${startStr} - ${endStr}`
+  }
+  return startStr || endStr || '时间待定'
+}
 
 const openAccommodationDatePicker = (field: FormDetailFieldVO) => {
   accommodationCurrentDateField.value = 'field_' + field.fieldCode
@@ -482,28 +526,6 @@ const isActivityFull = computed(() => {
   return registered >= activity.value.participantCount
 })
 
-const sortedActivityList = computed(() => {
-  return [...activityList.value].sort((a, b) => {
-    const timeA = new Date(a.createTime || 0).getTime()
-    const timeB = new Date(b.createTime || 0).getTime()
-    return timeB - timeA
-  })
-})
-
-const currentIndex = computed(() => {
-  return sortedActivityList.value.findIndex((item) => item.id === activity.value.id)
-})
-
-const previousActivity = computed(() => {
-  if (currentIndex.value <= 0) return null
-  return sortedActivityList.value[currentIndex.value - 1]
-})
-
-const nextActivity = computed(() => {
-  if (currentIndex.value < 0) return null
-  return sortedActivityList.value[currentIndex.value + 1] || null
-})
-
 const loadActivity = async (id: number) => {
   if (!id) {
     showToast('活动ID无效')
@@ -512,21 +534,14 @@ const loadActivity = async (id: number) => {
 
   loading.value = true
   try {
-    const [detail, listData] = await Promise.all([
-      MobileActivityApi.getPublicDetail(id),
-      MobileActivityApi.getPublicList({
-        pageNo: 1,
-        pageSize: 100
-      })
-    ])
+    const detail = await MobileActivityApi.getPublicDetail(id)
     activity.value = detail
-    activityList.value = listData?.list || []
     
     // 重置报名相关状态
-    hasRegistered.value = false // 重置报名状态
-    continueMode.value = false // 重置继续报名模式
-    nameErrorMap.name = '' // 清空姓名错误提示
-    Object.keys(dictOptionsCache).forEach(key => delete dictOptionsCache[key]) // 清空字典缓存
+    hasRegistered.value = false
+    continueMode.value = false
+    nameErrorMap.name = ''
+    Object.keys(dictOptionsCache).forEach(key => delete dictOptionsCache[key])
     registrationVisible.value = false
     registrationForm.value = null
     Object.keys(formData).forEach((key) => delete formData[key])
@@ -539,18 +554,6 @@ const loadActivity = async (id: number) => {
   } finally {
     loading.value = false
   }
-}
-
-const formatDateTime = (value?: string) => {
-  if (!value) return ''
-  const date = new Date(value)
-  if (Number.isNaN(date.getTime())) return value
-  const year = date.getFullYear()
-  const month = `${date.getMonth() + 1}`.padStart(2, '0')
-  const day = `${date.getDate()}`.padStart(2, '0')
-  const hours = `${date.getHours()}`.padStart(2, '0')
-  const minutes = `${date.getMinutes()}`.padStart(2, '0')
-  return `${year}年${month}月${day}日 ${hours}:${minutes}`
 }
 
 const parseOptions = (field: FormDetailFieldVO) => {
@@ -839,10 +842,8 @@ const onSubmit = async () => {
       if (value === undefined || value === null || value === '') {
         isEmpty = true
       } else if (Array.isArray(value) && value.length === 0) {
-        // 复选框等数组类型
         isEmpty = true
       } else if (typeof value === 'string' && value.trim() === '') {
-        // 字符串只包含空格
         isEmpty = true
       }
       
@@ -857,7 +858,6 @@ const onSubmit = async () => {
   const phoneRegex = /^1[3-9]\d{9}$/
   for (const field of registrationForm.value.fields) {
     const fieldCode = field.fieldCode.toLowerCase()
-    // 检查字段代码是否包含 phone 或 mobile
     if (fieldCode.includes('phone') || fieldCode.includes('mobile')) {
       const fieldKey = 'field_' + field.fieldCode
       const value = formData[fieldKey]
@@ -900,68 +900,70 @@ const onSubmit = async () => {
       values
     })
 
-    showSuccessToast('报名成功')
-    hasRegistered.value = true // 标记已报名
-    continueMode.value = false // 重置继续报名模式
+    // 移除Toast提示，因为已有成功提示卡片显示
+    // showSuccessToast('报名成功')
+    hasRegistered.value = true
+    continueMode.value = false
     registrationVisible.value = false
     registrationForm.value = null
     Object.keys(formData).forEach((key) => delete formData[key])
   } catch (error: any) {
     console.error('报名失败:', error)
-    // 处理重复报名错误
     const errorMsg = error?.message || error?.response?.data?.msg || ''
     
-    // 检查是否是重复报名错误（支持多种格式）
+    // 检查是否是重复报名错误
     if (errorMsg.includes('已报名本次活动') || errorMsg.includes('已经报名')) {
-      // 提取姓名：错误格式为"[张三]已报名本次活动"
       const match = errorMsg.match(/\[(.+?)\]/)
       const name = match ? match[1] : '您'
-      // 显示成功样式的提示（绿色）
       hasRegistered.value = true
       registrationError.value = null
-      return // 直接返回，不再显示其他提示
+      return
     }
     
     // 检查是否是黑名单错误
-    // 错误格式："[张三]已被拒绝，原因：xxx"
     if (errorMsg.includes('已被拒绝')) {
-      // 提取姓名和原因
       const nameMatch = errorMsg.match(/\[(.+?)\]/)
       const reasonMatch = errorMsg.match(/原因：(.+)$/)
       
       const name = nameMatch ? nameMatch[1] : '该用户'
       const reason = reasonMatch ? reasonMatch[1] : '未知原因'
       
-      // 隐藏表单，显示红色错误提示卡片
       registrationError.value = { name, reason }
       registrationVisible.value = false
       hasRegistered.value = false
-      return // 直接返回，不再显示其他提示
+      return
     }
     
-    // 其他错误 - 不显示任何提示，直接返回
+    // 网络异常或超时错误 - 使用红色错误卡片显示
+    if (error?.message?.includes('timeout') || error?.message?.includes('Network Error') || !errorMsg) {
+      registrationError.value = { 
+        name: '网络异常', 
+        reason: error?.message?.includes('timeout') ? '请求超时，请检查网络后重试' : '网络连接失败，请检查网络后重试' 
+      }
+      registrationVisible.value = false
+      hasRegistered.value = false
+      return
+    }
+    
+    // 其他服务器异常 - 使用红色错误卡片显示
+    registrationError.value = { 
+      name: '系统异常', 
+      reason: errorMsg || '服务器异常，请稍后重试' 
+    }
+    registrationVisible.value = false
+    hasRegistered.value = false
     return
   } finally {
     submitLoading.value = false
   }
 }
 
-const goToNeighbor = (target?: MobileActivityVO | null) => {
-  if (!target?.id) return
-  router.push(`/mobile/activity/detail/${target.id}`)
-}
-
 const goBack = () => {
   router.back()
 }
 
-const handleShare = () => {
-  showToast('请使用右上角分享')
-}
-
 /** 打开住宿申请表单 */
 const openAccommodationForm = async () => {
-  // 检查是否已登录
   const isLoggedIn = await checkAndRedirectToLogin(route.fullPath)
   if (!isLoggedIn) return
   
@@ -969,29 +971,23 @@ const openAccommodationForm = async () => {
   formLoading.value = true
   
   try {
-    // 加载住宿表单详情
     accommodationForm.value = await MobileFormSubmissionApi.getFormDetail(activity.value.accommodationFormId!)
     
-    // 初始化表单数据
     Object.keys(accommodationFormData).forEach((key) => delete accommodationFormData[key])
     
-    // 自动填充当前用户信息
     const currentUser = getCurrentUser()
     if (currentUser && accommodationForm.value?.fields) {
       for (const field of accommodationForm.value.fields) {
         const fieldKey = 'field_' + field.fieldCode
-        // 手机号字段自动填充
         if (field.fieldCode === 'mobile' && currentUser.mobile) {
           accommodationFormData[fieldKey] = currentUser.mobile
         }
-        // 姓名字段自动填充
         if (field.fieldCode === 'name' && currentUser.name) {
           accommodationFormData[fieldKey] = currentUser.name
         }
       }
     }
     
-    // 滚动到住宿表单
     await nextTick()
     const accommodationFormElement = document.querySelector('.accommodation-form')
     if (accommodationFormElement) {
@@ -1010,7 +1006,6 @@ const openAccommodationForm = async () => {
 const onAccommodationSubmit = async () => {
   if (!accommodationForm.value || !activity.value.id) return
   
-  // 验证必填字段
   for (const field of accommodationForm.value.fields) {
     if (field.required) {
       const value = accommodationFormData['field_' + field.fieldCode]
@@ -1024,13 +1019,11 @@ const onAccommodationSubmit = async () => {
   accommodationSubmitLoading.value = true
   
   try {
-    // 构建提交数据
     const values = accommodationForm.value.fields.map(field => ({
       fieldCode: field.fieldCode,
       value: String(accommodationFormData['field_' + field.fieldCode] || '')
     }))
     
-    // 提交住宿申请
     await MobileFormSubmissionApi.submit({
       formId: activity.value.accommodationFormId!,
       bizType: 'accommodation',
@@ -1046,7 +1039,6 @@ const onAccommodationSubmit = async () => {
     console.error('住宿申请失败:', error)
     const errorMsg = error?.message || error?.response?.data?.msg || ''
     
-    // 检查是否已经申请过住宿
     if (errorMsg.includes('已报名') || errorMsg.includes('已经申请')) {
       showSuccessToast('您已提交过住宿申请')
       accommodationVisible.value = false
@@ -1060,7 +1052,6 @@ const onAccommodationSubmit = async () => {
 }
 
 onMounted(async () => {
-  // 加载活动详情
   loadActivity(Number(route.params.id))
 })
 
@@ -1074,131 +1065,90 @@ watch(
 
 <style scoped lang="scss">
 .mobile-activity-detail {
-  --detail-bg: #151515;
-  --detail-panel: #1f1d19;
-  --detail-text: #e9e4da;
-  --detail-muted: #8c8982;
-  --detail-gold: #d7aa4d;
-  --detail-gold-strong: #f2c45b;
-  --field-bg: rgba(255, 255, 255, 0.06);
-
   position: relative;
   height: 100vh;
   overflow: hidden;
-  background:
-    radial-gradient(circle at 18% 18%, rgba(215, 170, 77, 0.14), transparent 28%),
-    linear-gradient(180deg, #181818 0%, var(--detail-bg) 58%, #101010 100%);
-  color: var(--detail-text);
+  background: #f7f8fa;
+  color: #333;
 }
 
+// 顶部导航
 .detail-nav {
-  position: absolute;
+  position: fixed;
   top: 0;
   left: 0;
   right: 0;
-  z-index: 10;
+  z-index: 20;
   display: flex;
   align-items: center;
   justify-content: space-between;
-  height: 72px;
-  padding: 18px 18px 0;
-  pointer-events: none;
+  height: 44px;
+  padding: 0 16px;
+  background: rgba(255, 255, 255, 0.95);
+  backdrop-filter: blur(10px);
+  border-bottom: 1px solid rgba(0, 0, 0, 0.06);
 }
 
 .nav-btn {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 38px;
-  height: 38px;
+  width: 32px;
+  height: 32px;
   padding: 0;
   border: 0;
-  border-radius: 999px;
-  background: rgba(0, 0, 0, 0.18);
-  color: #f2f0ea;
-  font-size: 28px;
-  pointer-events: auto;
-  backdrop-filter: blur(8px);
+  border-radius: 50%;
+  background: transparent;
+  color: #333;
+  font-size: 20px;
 
   &:active {
-    transform: scale(0.96);
-    opacity: 0.78;
+    background: rgba(0, 0, 0, 0.05);
   }
 }
 
+.nav-title {
+  font-size: 17px;
+  font-weight: 600;
+  color: #333;
+}
+
+.nav-placeholder {
+  width: 32px;
+}
+
+// 滚动容器
 .scroll-container {
   height: 100%;
+  padding-top: 44px;
   overflow-y: auto;
   overflow-x: hidden;
   -webkit-overflow-scrolling: touch;
-  scroll-behavior: smooth;
 
   &::-webkit-scrollbar {
     display: none;
   }
-
   -ms-overflow-style: none;
   scrollbar-width: none;
 }
 
-.article-shell {
-  max-width: 760px;
-  min-height: 100%;
-  margin: 0 auto;
-  padding: 108px 18px 34px;
-}
-
-.article-header {
-  margin-bottom: 34px;
-}
-
-.article-title {
-  margin: 0;
-  color: #eee9df;
-  font-size: 31px;
-  font-weight: 650;
-  line-height: 1.38;
-  letter-spacing: 0.5px;
-  word-break: break-word;
-}
-
-.article-meta {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 12px 16px;
-  margin-top: 18px;
-  color: var(--detail-muted);
-  font-size: 16px;
-  line-height: 1.5;
-}
-
-.meta-item.author {
-  color: #b8d4e8;
-}
-
-.cover-section {
+// 封面英雄区域
+.hero-section {
   position: relative;
-  margin: 0 auto 28px;
+  width: 100%;
+  height: 260px;
   overflow: hidden;
-  border-radius: 18px;
-  background: #2a261f;
-  box-shadow: 0 18px 44px rgba(0, 0, 0, 0.36);
-
-  &::before {
-    position: absolute;
-    inset: 0;
-    z-index: 1;
-    pointer-events: none;
-    content: '';
-    box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.06);
-  }
 }
 
-.cover-image {
+.hero-cover {
+  position: absolute;
+  inset: 0;
+}
+
+.hero-image {
   display: block;
   width: 100%;
-  min-height: 260px;
-  max-height: 560px;
+  height: 100%;
 
   :deep(img) {
     width: 100%;
@@ -1207,14 +1157,117 @@ watch(
   }
 }
 
+.hero-placeholder {
+  width: 100%;
+  height: 100%;
+  background: linear-gradient(135deg, #f5e6d3 0%, #e8d5c0 100%);
+}
+
+.hero-overlay {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(
+    to bottom,
+    rgba(0, 0, 0, 0.05) 0%,
+    rgba(0, 0, 0, 0.1) 40%,
+    rgba(0, 0, 0, 0.5) 100%
+  );
+}
+
+.hero-status-badge {
+  position: absolute;
+  top: 16px;
+  left: 16px;
+  padding: 5px 14px;
+  border-radius: 20px;
+  font-size: 12px;
+  font-weight: 600;
+  color: #fff;
+  z-index: 2;
+
+  &.REGISTRATION_OPEN {
+    background: linear-gradient(135deg, #52c41a 0%, #389e0d 100%);
+  }
+  &.UPCOMING {
+    background: linear-gradient(135deg, #faad14 0%, #d48806 100%);
+  }
+  &.REGISTRATION_CLOSED {
+    background: rgba(0, 0, 0, 0.5);
+  }
+}
+
+.hero-title {
+  position: absolute;
+  bottom: 20px;
+  left: 16px;
+  right: 16px;
+  z-index: 2;
+  margin: 0;
+  color: #fff;
+  font-size: 24px;
+  font-weight: 700;
+  line-height: 1.35;
+  text-shadow: 0 2px 8px rgba(0, 0, 0, 0.3);
+  word-break: break-word;
+}
+
+// 活动信息卡片
+.info-card {
+  margin: -20px 16px 0;
+  position: relative;
+  z-index: 3;
+  background: #fff;
+  border-radius: 12px;
+  padding: 16px;
+  box-shadow: 0 2px 12px rgba(0, 0, 0, 0.08);
+}
+
+.info-item {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  padding: 10px 0;
+
+  &:not(:last-child) {
+    border-bottom: 1px solid #f5f5f5;
+  }
+}
+
+.info-icon {
+  flex-shrink: 0;
+  font-size: 20px;
+  color: #8B4513;
+  margin-top: 2px;
+}
+
+.info-content {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.info-label {
+  font-size: 12px;
+  color: #999;
+}
+
+.info-value {
+  font-size: 15px;
+  color: #333;
+  font-weight: 500;
+  word-break: break-word;
+}
+
+// 图文内容
 .content-section {
-  margin-top: 22px;
+  margin: 16px;
 }
 
 .rich-content {
-  color: #d8d2c7;
-  font-size: 17px;
-  line-height: 1.9;
+  color: #333;
+  font-size: 15px;
+  line-height: 1.8;
   word-break: break-word;
 
   :deep(*) {
@@ -1222,130 +1275,87 @@ watch(
   }
 
   :deep(p) {
-    margin: 14px 0;
+    margin: 12px 0;
   }
 
   :deep(img) {
     display: block;
     max-width: 100%;
     height: auto;
-    margin: 18px auto;
-    border-radius: 14px;
+    margin: 16px auto;
+    border-radius: 8px;
   }
 
   :deep(a) {
-    color: var(--detail-gold-strong);
+    color: #8B4513;
   }
 
   :deep(blockquote) {
-    margin: 18px 0;
-    padding: 12px 16px;
-    border-left: 3px solid var(--detail-gold);
-    background: rgba(255, 255, 255, 0.05);
-    color: #c9c1b3;
+    margin: 16px 0;
+    padding: 10px 14px;
+    border-left: 3px solid #8B4513;
+    background: #faf6f0;
+    color: #666;
   }
 
   :deep(table) {
     width: 100%;
-    margin: 16px 0;
-    overflow: hidden;
+    margin: 14px 0;
     border-collapse: collapse;
-    border-radius: 10px;
+    border-radius: 8px;
+    overflow: hidden;
   }
 
   :deep(td),
   :deep(th) {
-    padding: 9px;
-    border: 1px solid rgba(255, 255, 255, 0.14);
+    padding: 8px;
+    border: 1px solid #eee;
   }
 }
 
 .empty-content {
-  padding: 22px;
-  border: 1px dashed rgba(215, 170, 77, 0.32);
-  border-radius: 16px;
-  color: #bdb4a6;
-  font-size: 16px;
-  line-height: 1.8;
-  background: rgba(255, 255, 255, 0.035);
-}
-
-.registration-section {
-  margin: 34px 0 26px;
-  padding: 18px;
-  border: 1px solid rgba(215, 170, 77, 0.28);
-  border-radius: 20px;
-  background:
-    linear-gradient(135deg, rgba(215, 170, 77, 0.18), rgba(255, 255, 255, 0.04)),
-    var(--detail-panel);
-  box-shadow: 0 18px 40px rgba(0, 0, 0, 0.24);
-
-  // 必填字段红色星号样式
-  :deep(.van-field) {
-    &[required] .van-field__label::before {
-      content: '*';
-      color: #ee0a24;
-      margin-right: 2px;
-    }
-  }
-}
-
-.registration-btn {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 8px;
-  width: 100%;
-  height: 52px;
-  padding: 0 22px;
-  border: 0;
-  border-radius: 999px;
-  background: linear-gradient(135deg, #f0c35f 0%, #b98023 100%);
-  color: #1d1609;
-  font-size: 18px;
-  font-weight: 700;
-  letter-spacing: 1px;
-  box-shadow: 0 10px 24px rgba(185, 128, 35, 0.34);
-
-  &:active {
-    transform: translateY(1px);
-    box-shadow: 0 6px 16px rgba(185, 128, 35, 0.28);
-  }
-}
-
-.registration-tip {
-  margin: 12px 4px 0;
-  color: #9f988d;
-  font-size: 13px;
-  line-height: 1.5;
+  padding: 20px;
+  border: 1px dashed #ddd;
+  border-radius: 12px;
+  color: #999;
+  font-size: 15px;
+  line-height: 1.7;
   text-align: center;
+  background: #fafafa;
+}
+
+// 报名区域
+.registration-section {
+  margin: 16px;
+  padding: 20px;
+  background: #fff;
+  border-radius: 12px;
+  box-shadow: 0 2px 12px rgba(0, 0, 0, 0.06);
 }
 
 // 人数已满提示
 .activity-full-tip {
-  padding: 40px 20px;
+  padding: 30px 20px;
   text-align: center;
-  background: rgba(255, 151, 106, 0.08);
-  border-radius: 16px;
-  border: 2px solid rgba(255, 151, 106, 0.3);
+  background: #fff7f0;
+  border-radius: 12px;
+  border: 1px solid #ffe4d0;
 
   .full-title {
-    margin: 16px 0 12px;
-    font-size: 24px;
+    margin: 14px 0 10px;
+    font-size: 20px;
     font-weight: bold;
     color: #ff976a;
   }
-
   .full-message {
-    margin: 0 0 12px;
-    font-size: 16px;
-    color: #333;
-    line-height: 1.6;
+    margin: 0 0 10px;
+    font-size: 15px;
+    color: #666;
+    line-height: 1.5;
   }
-
   .full-tip {
     margin: 0;
-    font-size: 14px;
+    font-size: 13px;
     color: #999;
     line-height: 1.5;
   }
@@ -1353,216 +1363,217 @@ watch(
 
 // 报名成功提示
 .registration-success {
-  padding: 40px 20px;
+  padding: 30px 20px;
   text-align: center;
-  background: rgba(7, 193, 96, 0.08);
-  border-radius: 16px;
-  border: 2px solid rgba(7, 193, 96, 0.3);
+  background: #f0fff4;
+  border-radius: 12px;
+  border: 1px solid #d0f0dc;
 
   .success-title {
-    margin: 16px 0 12px;
-    font-size: 24px;
+    margin: 14px 0 10px;
+    font-size: 20px;
     font-weight: bold;
     color: #07c160;
   }
-
   .success-message {
-    margin: 0 0 12px;
-    font-size: 16px;
+    margin: 0 0 10px;
+    font-size: 15px;
     color: #333;
-    line-height: 1.6;
+    line-height: 1.5;
   }
-
   .success-tip {
     margin: 0 0 20px;
-    font-size: 14px;
+    font-size: 13px;
     color: #666;
     line-height: 1.5;
   }
 
-  // 继续报名按钮包装器
   .continue-btn-wrapper {
-    margin-top: 24px;
+    margin-top: 20px;
   }
-
-  // 继续报名按钮
   .continue-btn {
-    margin-top: 0;
-    height: 52px;
+    height: 48px;
     border: 0;
     background: linear-gradient(135deg, #07c160 0%, #05a850 100%);
     color: #fff;
     font-weight: 500;
   }
 
-  // 申请住宿按钮包装器
   .accommodation-btn-wrapper {
-    margin-top: 16px;
+    margin-top: 14px;
   }
-
-  // 申请住宿按钮
   .accommodation-btn {
     display: flex;
     align-items: center;
     justify-content: center;
-    gap: 8px;
+    gap: 6px;
     width: 100%;
-    height: 52px;
-    padding: 0 22px;
+    height: 48px;
+    padding: 0 20px;
     border: 0;
     border-radius: 999px;
-    background: linear-gradient(135deg, #f0c35f 0%, #b98023 100%);
-    color: #1d1609;
-    font-size: 18px;
-    font-weight: 700;
-    letter-spacing: 1px;
-    box-shadow: 0 10px 24px rgba(185, 128, 35, 0.34);
+    background: linear-gradient(135deg, #d4a24e 0%, #b98023 100%);
+    color: #fff;
+    font-size: 16px;
+    font-weight: 600;
+    box-shadow: 0 4px 12px rgba(185, 128, 35, 0.25);
 
     &:active {
       transform: translateY(1px);
-      box-shadow: 0 6px 16px rgba(185, 128, 35, 0.28);
     }
   }
 }
 
-// 报名失败提示（红色样式）
+// 报名失败提示
 .registration-error {
-  padding: 40px 20px;
+  padding: 30px 20px;
   text-align: center;
-  background: rgba(238, 10, 36, 0.08);
-  border-radius: 16px;
-  border: 2px solid rgba(238, 10, 36, 0.3);
+  background: #fff0f0;
+  border-radius: 12px;
+  border: 1px solid #ffd0d0;
 
   .error-title {
-    margin: 16px 0 12px;
-    font-size: 24px;
+    margin: 14px 0 10px;
+    font-size: 20px;
     font-weight: bold;
     color: #ee0a24;
   }
-
   .error-message {
-    margin: 0 0 8px;
-    font-size: 16px;
+    margin: 0 0 6px;
+    font-size: 15px;
     color: #333;
-    line-height: 1.6;
-    font-weight: 500;
-  }
-
-  .error-reason {
-    margin: 0 0 20px;
-    font-size: 14px;
-    color: #ee0a24;
     line-height: 1.5;
     font-weight: 500;
   }
-
-  // 继续报名按钮包装器
-  .continue-btn-wrapper {
-    margin-top: 24px;
+  .error-reason {
+    margin: 0 0 20px;
+    font-size: 13px;
+    color: #ee0a24;
+    line-height: 1.5;
   }
 
-  // 继续报名按钮（红色）
+  .continue-btn-wrapper {
+    margin-top: 20px;
+  }
   .error-continue-btn {
-    height: 52px;
+    height: 48px;
     border: 0;
     background: linear-gradient(135deg, #ee0a24 0%, #d00000 100%);
     color: white;
-    font-size: 18px;
-    font-weight: 700;
-    letter-spacing: 1px;
-    box-shadow: 0 10px 24px rgba(238, 10, 36, 0.34);
-
-    &:active {
-      transform: translateY(1px);
-      box-shadow: 0 6px 16px rgba(238, 10, 36, 0.28);
-    }
+    font-size: 16px;
+    font-weight: 600;
   }
 }
 
+// 表单卡片
 .form-card {
   overflow: hidden;
-  border: 1px solid rgba(215, 170, 77, 0.22);
-  border-radius: 18px;
-  background:
-    linear-gradient(135deg, rgba(215, 170, 77, 0.14), rgba(255, 255, 255, 0.035)),
-    var(--detail-panel);
+  background: transparent;
 }
 
 .form-header {
-  padding: 18px 2px 16px;
-}
-
-.form-kicker {
-  color: var(--detail-gold);
-  font-size: 12px;
-  font-weight: 700;
-  letter-spacing: 1.4px;
-  text-transform: uppercase;
+  padding: 16px 16px 12px;
 }
 
 .form-title {
-  margin: 8px 0 6px;
-  color: #efe8dc;
-  font-size: 22px;
-  font-weight: 650;
-  line-height: 1.3;
+  margin: 0 0 4px;
+  color: #333;
+  font-size: 18px;
+  font-weight: 600;
 }
 
 .form-tip {
   margin: 0;
-  color: #9f988d;
-  font-size: 14px;
-  line-height: 1.5;
+  color: #999;
+  font-size: 13px;
 }
 
 .registration-form {
-  padding: 2px 0 4px;
+  padding: 0;
 }
 
 .form-field {
-  margin-bottom: 14px;
+  margin-bottom: 10px;
 }
 
 .option-group {
   display: grid;
-  gap: 10px;
+  gap: 8px;
   width: 100%;
 }
 
 .submit-btn-wrapper {
-  margin-top: 24px;
+  margin: 20px 16px;
 }
 
 .submit-btn {
-  height: 52px;
+  height: 48px;
   border: 0;
-  background: linear-gradient(135deg, #f0c35f 0%, #b98023 100%);
-  color: #1d1609;
-  font-size: 18px;
-  font-weight: 700;
-  letter-spacing: 1px;
-  box-shadow: 0 10px 24px rgba(185, 128, 35, 0.34);
+  background: linear-gradient(135deg, #d4a24e 0%, #b98023 100%);
+  color: #fff;
+  font-size: 16px;
+  font-weight: 600;
+  box-shadow: 0 4px 12px rgba(185, 128, 35, 0.25);
 
   &:active {
     transform: translateY(1px);
-    box-shadow: 0 6px 16px rgba(185, 128, 35, 0.28);
   }
 }
 
 .form-loading {
-  padding: 20px 0 8px;
-  color: #bdb4a6;
-  font-size: 15px;
+  padding: 20px 0;
+  color: #999;
+  font-size: 14px;
   text-align: center;
 }
 
+// 底部占位
+.bottom-spacer {
+  height: 80px;
+}
+
+// 底部固定报名按钮
+.bottom-bar {
+  position: fixed;
+  bottom: 0;
+  left: 0;
+  right: 0;
+  z-index: 15;
+  padding: 10px 16px;
+  padding-bottom: calc(10px + env(safe-area-inset-bottom));
+  background: rgba(255, 255, 255, 0.95);
+  backdrop-filter: blur(10px);
+  border-top: 1px solid rgba(0, 0, 0, 0.06);
+}
+
+.register-btn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  height: 48px;
+  padding: 0;
+  border: 0;
+  border-radius: 24px;
+  background: linear-gradient(135deg, #d4a24e 0%, #b98023 100%);
+  color: #fff;
+  font-size: 17px;
+  font-weight: 700;
+  letter-spacing: 2px;
+  box-shadow: 0 4px 16px rgba(185, 128, 35, 0.3);
+
+  &:active {
+    transform: translateY(1px);
+    box-shadow: 0 2px 8px rgba(185, 128, 35, 0.25);
+  }
+}
+
+// Vant 组件样式覆盖
 :deep(.van-cell) {
-  align-items: flex-start;
-  padding: 14px 14px;
-  border: 1px solid rgba(255, 255, 255, 0.08);
-  border-radius: 16px;
-  background: var(--field-bg);
-  color: var(--detail-text);
+  padding: 12px 16px;
+  background: #fafafa;
+  border-radius: 8px;
+  margin: 0 16px 8px;
 
   &::after {
     display: none;
@@ -1570,107 +1581,41 @@ watch(
 }
 
 :deep(.van-field__label) {
-  width: 6.4em;
-  color: #cfc6b8;
-  font-size: 15px;
-  line-height: 26px;
+  width: 5.6em;
+  color: #666;
+  font-size: 14px;
 }
 
 :deep(.van-field__control) {
-  color: #f3efe7;
-  font-size: 15px;
+  color: #333;
+  font-size: 14px;
 
   &::placeholder {
-    color: #777169;
+    color: #bbb;
   }
 }
 
 :deep(.van-field__right-icon) {
-  color: var(--detail-gold);
+  color: #8B4513;
 }
 
 :deep(.van-field__error-message) {
-  color: #ffb3a7;
+  color: #ee0a24;
 }
 
 :deep(.van-cell--required::before) {
-  color: var(--detail-gold-strong);
+  color: #ee0a24;
 }
 
 :deep(.van-radio__label),
 :deep(.van-checkbox__label) {
-  color: #d8d2c7;
+  color: #333;
   line-height: 1.5;
 }
 
 :deep(.van-radio__icon--checked .van-icon),
 :deep(.van-checkbox__icon--checked .van-icon) {
-  border-color: var(--detail-gold);
-  background: var(--detail-gold);
-}
-
-:deep(.van-popup) {
-  background: #f7f1e6;
-}
-
-.article-pager {
-  display: grid;
-  gap: 12px;
-  margin-top: 28px;
-  padding-top: 18px;
-  border-top: 1px solid rgba(255, 255, 255, 0.08);
-}
-
-.pager-item {
-  display: grid;
-  grid-template-columns: 72px 1fr;
-  gap: 12px;
-  align-items: center;
-  width: 100%;
-  min-height: 54px;
-  padding: 13px 14px;
-  border: 1px solid rgba(255, 255, 255, 0.08);
-  border-radius: 14px;
-  background: rgba(255, 255, 255, 0.045);
-  color: inherit;
-  text-align: left;
-
-  &:not(:disabled):active {
-    background: rgba(215, 170, 77, 0.12);
-  }
-
-  &:disabled {
-    color: #64615b;
-  }
-}
-
-.pager-label {
-  color: var(--detail-gold);
-  font-size: 14px;
-  white-space: nowrap;
-}
-
-.pager-title {
-  overflow: hidden;
-  color: currentColor;
-  font-size: 15px;
-  line-height: 1.45;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-@media (max-width: 375px) {
-  .article-shell {
-    padding-right: 16px;
-    padding-left: 16px;
-  }
-
-  .article-title {
-    font-size: 28px;
-  }
-
-  .article-meta {
-    font-size: 15px;
-  }
+  border-color: #8B4513;
+  background: #8B4513;
 }
 </style>

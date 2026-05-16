@@ -1,131 +1,203 @@
 <template>
   <div class="mobile-activity-list">
-    <header class="top-bar">
-      <button class="icon-btn" type="button" aria-label="返回" @click="goBack">
-        <van-icon name="arrow-left" />
-      </button>
-      <div class="top-title">寺院活动</div>
-      <button class="icon-btn" type="button" aria-label="更多">
-        <van-icon name="ellipsis" />
-      </button>
+    <!-- 顶部头部区域 -->
+    <header class="activity-header">
+      <h1 class="header-title">寺院活动</h1>
+      <p class="header-subtitle">共修共学 增长福慧</p>
     </header>
 
-    <section class="list-toolbar">
-      <div class="content-count">{{ total }} 篇内容</div>
-      <button class="sort-btn" type="button" @click="toggleSortOrder">
-        <span class="sort-icon" :class="{ asc: sortOrder === 'asc' }">
-          <i></i>
-          <i></i>
-          <i></i>
-        </span>
-        <span>{{ sortOrder === 'desc' ? '倒序' : '正序' }}</span>
-      </button>
-    </section>
-
-    <van-pull-refresh v-model="refreshing" @refresh="onRefresh">
-      <van-list
-        v-model:loading="loading"
-        :finished="finished"
-        finished-text="没有更多内容"
-        @load="onLoad"
-      >
-        <div class="activity-feed">
-          <article
-            v-for="activity in displayList"
-            :key="activity.id"
-            class="activity-item"
-            @click="goToDetail(activity.id)"
-          >
-            <div class="activity-copy">
-              <h3 class="activity-title">{{ activity.title }}</h3>
-              <div class="activity-meta">
-                <span>{{ formatDate(activity.createTime) }}</span>
-                <span>参与{{ activity.participantCount || 0 }}</span>
-              </div>
-            </div>
-
-            <div class="thumb-wrap">
-              <van-image
-                v-if="activity.coverImage"
-                :src="activity.coverImage"
-                fit="cover"
-                class="thumb-image"
-              />
-              <div v-else class="thumb-placeholder">暂无</div>
-            </div>
-          </article>
-        </div>
-
-        <van-empty
-          v-if="!loading && displayList.length === 0"
-          description="暂无活动内容"
-          class="empty-state"
+    <!-- 分类筛选栏 -->
+    <div class="category-tabs">
+      <van-tabs v-model:active="activeCategory" sticky animated swipeable @change="onCategoryChange">
+        <van-tab title="全部" name="all" />
+        <van-tab 
+          v-for="dict in activityTypeDicts" 
+          :key="dict.value" 
+          :title="dict.label" 
+          :name="dict.value" 
         />
-      </van-list>
-    </van-pull-refresh>
+      </van-tabs>
+    </div>
+
+    <!-- 字典未加载提示 -->
+    <div v-if="activityTypeDicts.length === 0" class="dict-loading">
+      <van-loading size="24px" vertical>加载中...</van-loading>
+    </div>
+
+    <!-- 活动列表 -->
+    <div class="list-container">
+      <van-pull-refresh v-model="refreshing" @refresh="onRefresh">
+        <van-list
+          v-model:loading="loading"
+          :finished="finished"
+          finished-text="没有更多内容"
+          @load="onLoad"
+        >
+          <div class="activity-feed">
+            <article
+              v-for="activity in displayList"
+              :key="activity.id"
+              class="activity-card"
+              @click="goToDetail(activity.id)"
+            >
+              <!-- 封面图 -->
+              <div class="card-cover">
+                <van-image
+                  v-if="activity.coverImage"
+                  :src="activity.coverImage"
+                  fit="cover"
+                  class="cover-image"
+                />
+                <div v-else class="cover-placeholder">
+                  <van-icon name="photo-o" size="40" />
+                </div>
+                <!-- 状态标签 -->
+                <span v-if="activity.status" class="status-badge" :class="activity.status">
+                  {{ getStatusText(activity.status) }}
+                </span>
+              </div>
+
+              <!-- 内容区 -->
+              <div class="card-content">
+                <h3 class="card-title">{{ activity.title }}</h3>
+
+                <!-- 时间 -->
+                <div class="card-time">
+                  <van-icon name="calendar-o" />
+                  <span>{{ formatTimeRange(activity.startTime, activity.endTime) }}</span>
+                </div>
+
+                <!-- 地点 -->
+                <div class="card-location">
+                  <van-icon name="location-o" />
+                  <span>{{ activity.location || '地点待定' }}</span>
+                </div>
+
+                <!-- 底部信息 -->
+                <div class="card-footer">
+                  <div class="card-tags">
+                    <van-tag v-if="activity.activityType" type="primary" size="medium" plain>
+                      {{ getActivityTypeLabel(activity.activityType) }}
+                    </van-tag>
+                  </div>
+                  <div class="card-participants">
+                    {{ activity.registeredCount || 0 }}/{{ activity.participantCount || 0 }}人
+                  </div>
+                </div>
+              </div>
+            </article>
+          </div>
+
+          <van-empty
+            v-if="!loading && displayList.length === 0"
+            description="暂无活动内容"
+            class="empty-state"
+          />
+        </van-list>
+      </van-pull-refresh>
+    </div>
+
+    <!-- 底部导航栏 -->
+    <van-tabbar v-model="activeTab" :placeholder="false" active-color="#8B4513" inactive-color="#999" @change="onTabChange">
+      <van-tabbar-item icon="fire-o" name="/mobile/buddhism">佛事</van-tabbar-item>
+      <van-tabbar-item icon="calendar-o" name="/mobile/activity/list">活动</van-tabbar-item>
+      <van-tabbar-item icon="notes-o" name="/mobile/training">培训</van-tabbar-item>
+      <van-tabbar-item icon="friends-o" name="/mobile/recruit">招聘</van-tabbar-item>
+      <van-tabbar-item icon="contact" name="/mobile/profile">我的</van-tabbar-item>
+    </van-tabbar>
   </div>
 </template>
 
 <script setup lang="ts">
-import { computed, ref, onActivated } from 'vue'
-import { useRouter } from 'vue-router'
+import { computed, ref, onActivated, onMounted } from 'vue'
+import { useRouter, useRoute } from 'vue-router'
 import { MobileActivityApi, MobileActivityVO } from '@/api/fabaosi/mobile-activity'
 
 defineOptions({ name: 'MobileActivityList' })
 
-type SortOrder = 'desc' | 'asc'
-
 const router = useRouter()
+const route = useRoute()
 const list = ref<MobileActivityVO[]>([])
 const loading = ref(false)
 const finished = ref(false)
 const refreshing = ref(false)
 const pageNo = ref(1)
 const pageSize = 10
-const sortOrder = ref<SortOrder>('desc')
 const total = ref(0)
-let hasLoaded = false // 标记是否已经加载过数据
+const activeCategory = ref('all')
+const activeTab = ref('/mobile/activity/list')
+let hasLoaded = false
+
+// 活动分类字典数据（通过 app-api 免登录获取）
+const activityTypeDicts = ref<{ label: string; value: string }[]>([])
+
+// 通过 app-api 公开接口获取字典数据（无需登录）
+const loadDictData = async () => {
+  try {
+    const appBaseUrl = import.meta.env.VITE_BASE_URL + '/app-api'
+    const response = await fetch(`${appBaseUrl}/system/dict-data/type?type=fabaosi_activity_type`)
+    const result = await response.json()
+    if (result.code === 0 || result.code === 200) {
+      activityTypeDicts.value = (result.data || []).map((item: any) => ({
+        label: item.label,
+        value: item.value
+      }))
+    }
+  } catch (error) {
+    console.error('加载活动分类字典失败:', error)
+  }
+}
+
+onMounted(async () => {
+  await loadDictData()
+  if (!hasLoaded) {
+    onLoad()
+  }
+})
+
+// 状态文本映射
+const statusTextMap: Record<string, string> = {
+  REGISTRATION_OPEN: '报名中',
+  UPCOMING: '即将开始',
+  REGISTRATION_CLOSED: '结束报名'
+}
 
 const displayList = computed(() => {
-  const sorted = [...list.value]
-  sorted.sort((a, b) => {
-    const timeA = new Date(a.createTime || 0).getTime()
-    const timeB = new Date(b.createTime || 0).getTime()
-    return sortOrder.value === 'desc' ? timeB - timeA : timeA - timeB
-  })
-  return sorted
+  return [...list.value]
 })
 
 const onLoad = async () => {
-  // 如果已经加载完成所有数据，不再加载
   if (finished.value) {
     loading.value = false
     return
   }
 
   try {
-    const data = await MobileActivityApi.getPublicList({
+    const params: any = {
       pageNo: pageNo.value,
       pageSize
-    })
+    }
+
+    // 如果选择了分类，添加筛选条件
+    if (activeCategory.value !== 'all') {
+      params.activityType = activeCategory.value
+    }
+
+    const data = await MobileActivityApi.getPublicList(params)
     total.value = data.total || 0
 
     if (refreshing.value) {
-      // 下拉刷新：替换数据
       list.value = data.list || []
       refreshing.value = false
     } else if (pageNo.value === 1) {
-      // 首次加载：替换数据
       list.value = data.list || []
     } else {
-      // 加载更多：追加数据
       list.value.push(...(data.list || []))
     }
 
     loading.value = false
     hasLoaded = true
 
-    // 判断是否还有更多数据
     if (list.value.length >= data.total || (data.list || []).length === 0) {
       finished.value = true
     } else {
@@ -148,7 +220,6 @@ const onRefresh = async () => {
   await onLoad()
 }
 
-// 组件激活时重置状态（针对 keep-alive）
 onActivated(() => {
   if (hasLoaded) {
     list.value = []
@@ -160,18 +231,46 @@ onActivated(() => {
   }
 })
 
-const toggleSortOrder = () => {
-  sortOrder.value = sortOrder.value === 'desc' ? 'asc' : 'desc'
+const onCategoryChange = () => {
+  // 切换分类时重新加载
+  list.value = []
+  total.value = 0
+  pageNo.value = 1
+  finished.value = false
+  onLoad()
 }
 
-const formatDate = (value?: string) => {
+const getStatusText = (status?: string): string => {
+  if (!status) return ''
+  return statusTextMap[status] || status
+}
+
+const getActivityTypeLabel = (value?: string): string => {
   if (!value) return ''
-  const date = new Date(value)
-  if (Number.isNaN(date.getTime())) return value
-  const year = date.getFullYear()
-  const month = `${date.getMonth() + 1}`.padStart(2, '0')
-  const day = `${date.getDate()}`.padStart(2, '0')
-  return `${year}-${month}-${day}`
+  const dict = activityTypeDicts.value.find(item => item.value === value)
+  return dict ? dict.label : value
+}
+
+const formatTimeRange = (startTime?: string, endTime?: string): string => {
+  if (!startTime && !endTime) return '时间待定'
+  
+  const formatDate = (dateStr?: string): string => {
+    if (!dateStr) return ''
+    const date = new Date(dateStr)
+    if (Number.isNaN(date.getTime())) return dateStr
+    const year = date.getFullYear()
+    const month = `${date.getMonth() + 1}`.padStart(2, '0')
+    const day = `${date.getDate()}`.padStart(2, '0')
+    return `${year}年${month}月${day}日`
+  }
+
+  const startStr = formatDate(startTime)
+  const endStr = formatDate(endTime)
+
+  if (startStr && endStr) {
+    return `${startStr} - ${endStr}`
+  }
+  return startStr || endStr || '时间待定'
 }
 
 const goBack = () => {
@@ -181,128 +280,175 @@ const goBack = () => {
 const goToDetail = (id: number) => {
   router.push(`/mobile/activity/detail/${id}`)
 }
+
+const onTabChange = (name: string) => {
+  // 如果点击的是当前页，刷新数据
+  if (name === '/mobile/activity/list') {
+    onRefresh()
+  } else {
+    // 否则跳转到其他页面
+    router.push(name)
+  }
+}
 </script>
 
 <style scoped lang="scss">
 .mobile-activity-list {
-  min-height: 100vh;
-  background: #1b1b1b;
-  color: #f3f3f3;
-}
-
-.top-bar {
-  position: sticky;
-  top: 0;
-  z-index: 10;
+  height: 100vh;
   display: flex;
-  align-items: center;
-  justify-content: space-between;
-  height: 92px;
-  padding: 28px 18px 0;
-  background: #5a5a5a;
-}
-
-.top-title {
-  font-size: 22px;
-  font-weight: 500;
-  letter-spacing: 1px;
-}
-
-.icon-btn {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 36px;
-  height: 36px;
-  padding: 0;
-  border: 0;
-  background: transparent;
-  color: #f5f5f5;
-  font-size: 28px;
-}
-
-.list-toolbar {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  padding: 24px 22px 18px;
-  background: #1b1b1b;
-}
-
-.content-count {
-  font-size: 26px;
-  font-weight: 600;
-  color: #f2f2f2;
-}
-
-.sort-btn {
-  display: inline-flex;
-  align-items: center;
-  gap: 10px;
-  border: 0;
-  padding: 0;
-  background: transparent;
-  color: #969696;
-  font-size: 18px;
-}
-
-.sort-icon {
-  display: inline-flex;
   flex-direction: column;
-  gap: 4px;
+  background: #f7f8fa;
+}
 
-  i {
-    display: block;
-    height: 2px;
-    background: currentColor;
-    border-radius: 999px;
+// 顶部头部区域
+.activity-header {
+  flex-shrink: 0;
+  background: linear-gradient(135deg, #f5e6d3 0%, #faf3eb 100%);
+  padding: 40px 20px 30px;
+  text-align: center;
 
-    &:nth-child(1) {
-      width: 24px;
-    }
-
-    &:nth-child(2) {
-      width: 18px;
-    }
-
-    &:nth-child(3) {
-      width: 12px;
-    }
+  .header-title {
+    margin: 0 0 8px;
+    font-size: 28px;
+    font-weight: 600;
+    color: #5c3d2e;
+    letter-spacing: 2px;
   }
 
-  &.asc {
-    transform: rotate(180deg);
+  .header-subtitle {
+    margin: 0;
+    font-size: 14px;
+    color: #8b7355;
+    letter-spacing: 1px;
   }
 }
 
-.activity-feed {
-  padding-bottom: 28px;
+// 分类标签栏
+.category-tabs {
+  flex-shrink: 0;
+  background: #fff;
+
+  :deep(.van-tabs__wrap) {
+    background: #fff;
+  }
+
+  :deep(.van-tabs__nav) {
+    background: #fff;
+    padding: 0 10px;
+  }
+
+  :deep(.van-tab) {
+    color: #666;
+    font-size: 15px;
+    padding: 0 12px;
+  }
+
+  :deep(.van-tab--active) {
+    color: #8B4513;
+    font-weight: 600;
+  }
+
+  :deep(.van-tabs__line) {
+    background: #8B4513;
+  }
 }
 
-.activity-item {
+// 列表容器 - 关键:设置可滚动区域
+.list-container {
+  flex: 1;
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
+  padding-bottom: 50px; // 为底部导航栏留出空间
+}
+
+// 字典加载提示
+.dict-loading {
   display: flex;
-  align-items: flex-start;
-  gap: 18px;
-  padding: 22px 22px 26px;
-  background: #1b1b1b;
+  justify-content: center;
+  align-items: center;
+  padding: 40px 0;
+  background: #fff;
+}
+
+// 活动列表
+.activity-feed {
+  padding: 16px;
+}
+
+// 活动卡片
+.activity-card {
+  background: #fff;
+  border-radius: 12px;
+  overflow: hidden;
+  margin-bottom: 16px;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.08);
+  transition: transform 0.2s, box-shadow 0.2s;
 
   &:active {
-    background: #303030;
+    transform: scale(0.98);
+    box-shadow: 0 1px 4px rgba(0, 0, 0, 0.1);
   }
 }
 
-.activity-copy {
-  flex: 1;
-  min-width: 0;
+// 封面图
+.card-cover {
+  position: relative;
+  width: 100%;
+  height: 200px;
+  background: #f0f0f0;
+  overflow: hidden;
+
+  .cover-image {
+    width: 100%;
+    height: 100%;
+  }
+
+  .cover-placeholder {
+    width: 100%;
+    height: 100%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    color: #ccc;
+  }
 }
 
-.activity-title {
-  margin: 0;
-  color: #ececec;
-  font-size: 22px;
-  font-weight: 500;
-  line-height: 1.45;
-  word-break: break-word;
+// 状态标签
+.status-badge {
+  position: absolute;
+  top: 12px;
+  left: 12px;
+  padding: 6px 14px;
+  border-radius: 20px;
+  font-size: 12px;
+  font-weight: 600;
+  color: #fff;
+  backdrop-filter: blur(4px);
+
+  &.REGISTRATION_OPEN {
+    background: linear-gradient(135deg, #52c41a 0%, #389e0d 100%);
+  }
+
+  &.UPCOMING {
+    background: linear-gradient(135deg, #faad14 0%, #d48806 100%);
+  }
+
+  &.REGISTRATION_CLOSED {
+    background: rgba(0, 0, 0, 0.5);
+  }
+}
+
+// 卡片内容
+.card-content {
+  padding: 16px;
+}
+
+.card-title {
+  margin: 0 0 12px;
+  font-size: 18px;
+  font-weight: 600;
+  color: #333;
+  line-height: 1.4;
   display: -webkit-box;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -310,49 +456,87 @@ const goToDetail = (id: number) => {
   -webkit-line-clamp: 2;
 }
 
-.activity-meta {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 14px;
-  margin-top: 12px;
-  color: #7d7d7d;
-  font-size: 16px;
-  line-height: 1.4;
-}
-
-.thumb-wrap {
-  flex: 0 0 110px;
-  width: 110px;
-  height: 82px;
-  border-radius: 6px;
-  overflow: hidden;
-  background: #353535;
-}
-
-.thumb-image,
-.thumb-placeholder {
-  width: 100%;
-  height: 100%;
-}
-
-.thumb-placeholder {
+.card-time,
+.card-location {
   display: flex;
   align-items: center;
-  justify-content: center;
-  color: #9a9a9a;
+  gap: 6px;
+  margin-bottom: 8px;
   font-size: 14px;
+  color: #666;
+
+  :deep(.van-icon) {
+    font-size: 16px;
+    color: #999;
+  }
 }
 
+.card-location {
+  margin-bottom: 12px;
+}
+
+// 卡片底部
+.card-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding-top: 12px;
+  border-top: 1px solid #f0f0f0;
+}
+
+.card-tags {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+
+  :deep(.van-tag) {
+    border-radius: 12px;
+    padding: 4px 10px;
+  }
+}
+
+.card-participants {
+  font-size: 14px;
+  color: #999;
+  font-weight: 500;
+}
+
+// 空状态
 .empty-state {
   padding-top: 80px;
 }
 
 :deep(.van-empty__description) {
-  color: #8c8c8c;
+  color: #999;
 }
 
 :deep(.van-list__finished-text),
 :deep(.van-pull-refresh__head) {
-  color: #8c8c8c;
+  color: #999;
+}
+
+// 底部导航栏
+:deep(.van-tabbar) {
+  position: fixed;
+  bottom: 0;
+  left: 0;
+  right: 0;
+  z-index: 100;
+  background: #fff;
+  box-shadow: 0 -2px 8px rgba(0, 0, 0, 0.08);
+}
+
+// 选中项背景高亮
+:deep(.van-tabbar-item--active) {
+  background: linear-gradient(180deg, #f5e6d3 0%, #faf3eb 100%);
+  
+  .van-tabbar-item__icon {
+    color: #8B4513 !important;
+  }
+  
+  .van-tabbar-item__text {
+    color: #8B4513 !important;
+    font-weight: 600;
+  }
 }
 </style>

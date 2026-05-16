@@ -56,6 +56,11 @@ export interface MobileActivityVO {
   hasRegistrationForm?: boolean
   registrationFormId?: number
   createTime?: string
+  activityType?: string
+  startTime?: string
+  endTime?: string
+  location?: string
+  status?: string
 }
 
 export const MobileActivityApi = {

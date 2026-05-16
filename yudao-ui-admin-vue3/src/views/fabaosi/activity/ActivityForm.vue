@@ -12,11 +12,67 @@
         <el-input v-model="formData.title" placeholder="请输入活动标题" />
       </el-form-item>
       
-      <!-- 2. 作者和参与人数 -->
+      <!-- 2. 作者、活动类型 -->
       <el-row :gutter="16">
         <el-col :span="12">
           <el-form-item label="作者" prop="author">
             <el-input v-model="formData.author" placeholder="请输入作者" />
+          </el-form-item>
+        </el-col>
+        <el-col :span="12">
+          <el-form-item label="活动类型" prop="activityType">
+            <el-select
+              v-model="formData.activityType"
+              placeholder="请选择活动类型"
+              clearable
+              class="!w-100%"
+            >
+              <el-option
+                v-for="dict in activityTypeDicts"
+                :key="dict.value"
+                :label="dict.label"
+                :value="dict.value"
+              />
+            </el-select>
+          </el-form-item>
+        </el-col>
+      </el-row>
+      
+      <!-- 3. 活动时间 -->
+      <el-row :gutter="16">
+        <el-col :span="12">
+          <el-form-item label="开始时间" prop="startTime">
+            <el-date-picker
+              v-model="formData.startTime"
+              type="datetime"
+              placeholder="选择活动开始时间"
+              value-format="YYYY-MM-DD HH:mm:ss"
+              class="!w-100%"
+              :teleported="false"
+              :popper-options="{ placement: 'bottom-start' }"
+            />
+          </el-form-item>
+        </el-col>
+        <el-col :span="12">
+          <el-form-item label="结束时间" prop="endTime">
+            <el-date-picker
+              v-model="formData.endTime"
+              type="datetime"
+              placeholder="选择活动结束时间"
+              value-format="YYYY-MM-DD HH:mm:ss"
+              class="!w-100%"
+              :teleported="false"
+              :popper-options="{ placement: 'bottom-start' }"
+            />
+          </el-form-item>
+        </el-col>
+      </el-row>
+      
+      <!-- 4. 活动地点、参与人数 -->
+      <el-row :gutter="16">
+        <el-col :span="12">
+          <el-form-item label="活动地点" prop="location">
+            <el-input v-model="formData.location" placeholder="请输入活动地点" />
           </el-form-item>
         </el-col>
         <el-col :span="12">
@@ -33,12 +89,12 @@
         </el-col>
       </el-row>
       
-      <!-- 3. 封面图片 -->
+      <!-- 5. 封面图片 -->
       <el-form-item label="封面图片" prop="coverImage">
-        <UploadImg v-model="formData.coverImage" :limit="1" />
+        <UploadImg v-model="formData.coverImage" :limit="1" class="cover-upload" />
       </el-form-item>
       
-      <!-- 4. 图文内容 -->
+      <!-- 6. 图文内容 -->
       <el-form-item label="图文内容" prop="graphicContent">
         <Editor
           v-model="formData.graphicContent"
@@ -48,7 +104,7 @@
         />
       </el-form-item>
       
-      <!-- 5. 允许住宿和住宿表单 -->
+      <!-- 7. 允许住宿和住宿表单 -->
       <el-row :gutter="16">
         <el-col :span="6">
           <el-form-item label="允许住宿" prop="needAccommodation">
@@ -80,7 +136,7 @@
         </el-col>
       </el-row>
       
-      <!-- 6. 报名表单开关和选择 -->
+      <!-- 8. 报名表单开关和选择 -->
       <el-row :gutter="16">
         <el-col :span="6">
           <el-form-item label="报名表单" prop="hasRegistrationForm">
@@ -152,11 +208,15 @@ import { Editor } from '@/components/Editor'
 import { UploadImg } from '@/components/UploadFile'
 import { ActivityApi, ActivityVO } from '@/api/fabaosi/activity'
 import { FormApi, FormVO } from '@/api/fabaosi/form'
+import { getStrDictOptions, DICT_TYPE } from '@/utils/dict'
 
 defineOptions({ name: 'FabaosiActivityForm' })
 
 const { t } = useI18n()
 const message = useMessage()
+
+// 活动类型字典
+const activityTypeDicts = getStrDictOptions(DICT_TYPE.FABAOSI_ACTIVITY_TYPE)
 
 const dialogVisible = ref(false)
 const dialogTitle = ref('')
@@ -175,7 +235,12 @@ const formData = ref<ActivityVO>({
   needAccommodation: false,
   accommodationFormId: undefined,
   hasRegistrationForm: false,
-  registrationFormId: undefined
+  registrationFormId: undefined,
+  activityType: undefined,
+  startTime: undefined,
+  endTime: undefined,
+  location: '',
+  status: undefined
 })
 const formRules = reactive({
   title: [{ required: true, message: '标题不能为空', trigger: 'blur' }]
@@ -230,7 +295,15 @@ const open = async (type: string, id?: number) => {
   if (id) {
     formLoading.value = true
     try {
-      formData.value = await ActivityApi.getActivity(id)
+      const data = await ActivityApi.getActivity(id)
+      // 处理时间字段：如果是空字符串或无效时间，设置为 undefined
+      if (!data.startTime || data.startTime === '' || data.startTime === '1970-01-01 00:00:00' || data.startTime === '1970-01-01 08:00:00') {
+        data.startTime = undefined
+      }
+      if (!data.endTime || data.endTime === '' || data.endTime === '1970-01-01 00:00:00' || data.endTime === '1970-01-01 08:00:00') {
+        data.endTime = undefined
+      }
+      formData.value = data
     } finally {
       formLoading.value = false
     }
@@ -247,11 +320,33 @@ const submitForm = async () => {
   formLoading.value = true
   try {
     const data = formData.value as ActivityVO
+    // 清除多余字段，只保留后端需要的字段
+    const submitData: Record<string, any> = {
+      id: data.id,
+      title: data.title,
+      author: data.author,
+      coverImage: data.coverImage,
+      description: data.description,
+      graphicContent: data.graphicContent,
+      introduction: data.introduction,
+      participantCount: data.participantCount,
+      requirements: data.requirements,
+      needAccommodation: data.needAccommodation,
+      accommodationFormId: data.accommodationFormId,
+      hasRegistrationForm: data.hasRegistrationForm,
+      registrationFormId: data.registrationFormId,
+      activityType: data.activityType,
+      startTime: data.startTime,
+      endTime: data.endTime,
+      location: data.location,
+      status: data.status
+    }
+    
     if (formType.value === 'create') {
-      await ActivityApi.createActivity(data)
+      await ActivityApi.createActivity(submitData as ActivityVO)
       message.success(t('common.createSuccess'))
     } else {
-      await ActivityApi.updateActivity(data)
+      await ActivityApi.updateActivity(submitData as ActivityVO)
       message.success(t('common.updateSuccess'))
     }
     dialogVisible.value = false
@@ -276,8 +371,41 @@ const resetForm = () => {
     needAccommodation: false,
     accommodationFormId: undefined,
     hasRegistrationForm: false,
-    registrationFormId: undefined
+    registrationFormId: undefined,
+    activityType: undefined,
+    startTime: undefined,
+    endTime: undefined,
+    location: '',
+    status: undefined
   }
   formRef.value?.resetFields()
 }
 </script>
+
+<style scoped lang="scss">
+// 让弹窗内容区域允许溢出，日期选择面板才能正常显示在输入框下方
+:deep(.el-dialog__body) {
+  overflow: visible;
+}
+
+// 封面图片上传样式（横向图片）
+.cover-upload {
+  :deep(.el-upload--picture-card) {
+    width: 100%;
+    max-width: 600px;
+    height: 200px;
+    border-radius: 8px;
+  }
+
+  :deep(.el-upload-list__item) {
+    width: 100%;
+    max-width: 600px;
+    height: 200px;
+    border-radius: 8px;
+  }
+
+  :deep(.el-upload-list__item-thumbnail) {
+    object-fit: cover;
+  }
+}
+</style>

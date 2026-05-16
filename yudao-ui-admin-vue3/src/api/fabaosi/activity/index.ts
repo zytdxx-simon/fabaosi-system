@@ -15,6 +15,11 @@ export interface ActivityVO {
   accommodationFormId?: number | undefined
   hasRegistrationForm?: boolean
   registrationFormId: number | undefined
+  activityType?: string
+  startTime?: string
+  endTime?: string
+  location?: string
+  status?: string
   createTime?: Date
 }
 
