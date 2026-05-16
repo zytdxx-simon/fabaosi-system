@@ -1,0 +1,77 @@
+import axios from 'axios'
+import { config } from '@/config/axios/config'
+import { getMobileToken } from '@/utils/mobile-auth'
+
+// 移动端 API 使用 app-api 前缀
+const appBaseUrl = import.meta.env.VITE_BASE_URL + '/app-api'
+
+// 创建移动端 API 请求实例
+const appRequest = axios.create({
+  baseURL: appBaseUrl,
+  timeout: config.request_timeout,
+  withCredentials: false
+})
+
+// 请求拦截器：携带移动端token
+appRequest.interceptors.request.use(
+  (config) => {
+    const token = getMobileToken()
+    if (token) {
+      config.headers.Authorization = `Bearer ${token}`
+    }
+    return config
+  }
+)
+
+// 响应拦截器
+appRequest.interceptors.response.use(
+  (response) => {
+    const res = response.data
+    if (res.code !== 0 && res.code !== 200) {
+      return Promise.reject(new Error(res.msg || 'Error'))
+    }
+    return res.data
+  },
+  (error) => {
+    console.error('Profile Request Error:', error)
+    return Promise.reject(error)
+  }
+)
+
+// 用户信息
+export interface UserProfileVO {
+  userId: number
+  name: string
+  mobile: string
+  nickname: string
+  gender: string
+  birthday: string
+  buddhistExperience: string
+  avatar: string
+}
+
+// 我的报名列表项
+export interface MySubmissionVO {
+  id: number
+  activityId: number
+  activityTitle: string
+  startTime: string
+  endTime: string
+  status: string  // PENDING-待确认 APPROVED-已确认 REJECTED-已拒绝
+  submitTime: string
+}
+
+// 移动端个人中心 API
+export const MobileProfileApi = {
+  // 获取当前用户信息
+  getProfile: async (): Promise<UserProfileVO> => {
+    return await appRequest.get('/fabaosi/app-user/profile')
+  },
+
+  // 获取我的报名列表
+  getMySubmissions: async (pageSize: number = 20): Promise<MySubmissionVO[]> => {
+    return await appRequest.get('/fabaosi/mobile-form-submission/my-list', {
+      params: { pageSize }
+    })
+  }
+}

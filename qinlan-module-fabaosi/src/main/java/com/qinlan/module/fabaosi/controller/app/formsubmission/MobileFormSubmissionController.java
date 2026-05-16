@@ -1,8 +1,10 @@
 package com.qinlan.module.fabaosi.controller.app.formsubmission;
 
 import cn.iocoder.yudao.framework.common.pojo.CommonResult;
+import cn.iocoder.yudao.framework.security.core.util.SecurityFrameworkUtils;
 import com.qinlan.module.fabaosi.controller.admin.form.vo.FormDetailRespVO;
 import com.qinlan.module.fabaosi.controller.admin.formsubmission.vo.FormSubmissionSubmitReqVO;
+import com.qinlan.module.fabaosi.controller.app.formsubmission.vo.AppMySubmissionRespVO;
 import com.qinlan.module.fabaosi.service.form.FormService;
 import com.qinlan.module.fabaosi.service.formsubmission.FormSubmissionService;
 import io.swagger.v3.oas.annotations.Operation;
@@ -12,6 +14,7 @@ import org.springframework.web.bind.annotation.*;
 
 import javax.annotation.Resource;
 import javax.validation.Valid;
+import java.util.List;
 
 import static cn.iocoder.yudao.framework.common.pojo.CommonResult.success;
 
@@ -56,6 +59,16 @@ public class MobileFormSubmissionController {
     @Operation(summary = "获取表单详情（公开接口，用于移动端报名）")
     public CommonResult<FormDetailRespVO> getFormDetail(@RequestParam("id") Long id) {
         return success(formService.getFormDetail(id));
+    }
+
+    @GetMapping("/my-list")
+    @Operation(summary = "获取当前用户的报名记录列表（需登录）")
+    public CommonResult<List<AppMySubmissionRespVO>> getMyList(@RequestParam(value = "pageSize", defaultValue = "20") Integer pageSize) {
+        Long userId = SecurityFrameworkUtils.getLoginUserId();
+        if (userId == null) {
+            return success(java.util.Collections.emptyList());
+        }
+        return success(submissionService.getMySubmissions(userId, pageSize));
     }
 
 }

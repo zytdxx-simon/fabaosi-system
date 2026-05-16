@@ -4,7 +4,9 @@ import cn.iocoder.yudao.framework.common.pojo.CommonResult;
 import cn.iocoder.yudao.framework.security.core.util.SecurityFrameworkUtils;
 import com.qinlan.module.fabaosi.controller.app.user.vo.AppUserLoginReqVO;
 import com.qinlan.module.fabaosi.controller.app.user.vo.AppUserLoginRespVO;
+import com.qinlan.module.fabaosi.controller.app.user.vo.AppUserProfileRespVO;
 import com.qinlan.module.fabaosi.controller.app.user.vo.AppUserRegisterReqVO;
+import com.qinlan.module.fabaosi.dal.dataobject.appuser.AppUserDO;
 import com.qinlan.module.fabaosi.service.appuser.AppUserService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
@@ -17,6 +19,8 @@ import javax.annotation.security.PermitAll;
 import javax.validation.Valid;
 
 import static cn.iocoder.yudao.framework.common.pojo.CommonResult.success;
+import static cn.iocoder.yudao.framework.common.exception.util.ServiceExceptionUtil.exception;
+import static com.qinlan.module.fabaosi.enums.ErrorCodeConstants.APP_USER_TOKEN_INVALID;
 
 /**
  * 移动端用户 Controller
@@ -57,5 +61,34 @@ public class MobileAppUserController {
             appUserService.logout(userId);
         }
         return success(true);
+    }
+
+    @GetMapping("/profile")
+    @Operation(summary = "获取当前用户信息（需登录）")
+    public CommonResult<AppUserProfileRespVO> profile() {
+        Long userId = SecurityFrameworkUtils.getLoginUserId();
+        if (userId == null) {
+            throw exception(APP_USER_TOKEN_INVALID);
+        }
+        AppUserDO user = appUserService.getUserById(userId);
+        if (user == null) {
+            throw exception(APP_USER_TOKEN_INVALID);
+        }
+        AppUserProfileRespVO respVO = new AppUserProfileRespVO();
+        respVO.setUserId(user.getId());
+        respVO.setName(user.getName());
+        // 手机号脱敏显示
+        String mobile = user.getMobile();
+        if (mobile != null && mobile.length() >= 11) {
+            respVO.setMobile(mobile.substring(0, 3) + "****" + mobile.substring(7));
+        } else {
+            respVO.setMobile(mobile);
+        }
+        respVO.setNickname(user.getNickname());
+        respVO.setGender(user.getGender());
+        respVO.setBirthday(user.getBirthday());
+        respVO.setBuddhistExperience(user.getBuddhistExperience());
+        respVO.setAvatar(user.getAvatar());
+        return success(respVO);
     }
 }

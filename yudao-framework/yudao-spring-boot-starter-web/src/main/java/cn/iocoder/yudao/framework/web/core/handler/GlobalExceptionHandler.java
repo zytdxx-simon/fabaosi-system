@@ -298,7 +298,12 @@ public class GlobalExceptionHandler {
                 // 忽略日志，避免影响主流程
             }
         }
-        return CommonResult.error(ex.getCode(), ex.getMessage());
+        // 返回错误码和字符串错误码
+        CommonResult<?> result = CommonResult.error(ex.getCode(), ex.getMessage());
+        if (ex.getErrorCode() != null) {
+            result.setErrorCode(ex.getErrorCode());
+        }
+        return result;
     }
 
     /**

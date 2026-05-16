@@ -94,12 +94,32 @@
           </div>
         </div>
 
+        <!-- 住宿申请成功后显示友好提示 -->
+        <div v-if="accommodationSubmitted" class="accommodation-success">
+          <van-icon name="checked" size="48" color="#07c160" />
+          <h3 class="success-title">住宿申请已提交</h3>
+          <p class="success-message">您已经提交住宿申请</p>
+          <p class="success-tip">请等待审核后，在我的中查看</p>
+          <div class="continue-btn-wrapper">
+            <van-button round block @click="continueAccommodation" class="continue-btn">
+              继续申请
+            </van-button>
+          </div>
+        </div>
+
+        <!-- 住宿申请重复提交警告 -->
+        <div v-if="accommodationWarning" class="accommodation-warning">
+          <van-icon name="warning-o" size="48" color="#ed6a0c" />
+          <h3 class="warning-title">{{ accommodationWarning.title }}</h3>
+          <p class="warning-message">{{ accommodationWarning.message }}</p>
+        </div>
+
         <!-- 报名失败提示（黑名单、网络异常、系统异常等） -->
         <div v-if="registrationError && !registrationVisible" class="registration-error">
           <van-icon name="cross" size="48" color="#ee0a24" />
           <h3 class="error-title">报名失败</h3>
-          <p class="error-message">{{ registrationError.name === '网络异常' || registrationError.name === '系统异常' ? registrationError.name : registrationError.name + '禁止报名活动' }}</p>
-          <p class="error-reason">{{ registrationError.name === '网络异常' || registrationError.name === '系统异常' ? registrationError.reason : '原因：' + registrationError.reason }}</p>
+          <p class="error-message">{{ registrationError.name === '网络异常' || registrationError.name === '系统提示' ? registrationError.name : registrationError.name + '禁止报名活动' }}</p>
+          <p class="error-reason">{{ registrationError.name === '网络异常' || registrationError.name === '系统提示' ? registrationError.reason : '原因：' + registrationError.reason }}</p>
           <div class="continue-btn-wrapper">
             <van-button round block @click="handleErrorContinue" class="error-continue-btn">
               继续报名
@@ -357,6 +377,13 @@
 
           <div v-else class="form-loading">暂无可填写的住宿表单。</div>
         </div>
+        
+        <!-- 住宿申请错误提示 - 红色区域 -->
+        <div v-if="accommodationError" class="registration-error">
+          <van-icon name="close-circle-o" size="48" color="#ee0a24" />
+          <h3 class="error-title">{{ accommodationError.title }}</h3>
+          <p class="error-message">{{ accommodationError.message }}</p>
+        </div>
       </section>
 
       <!-- 底部占位，避免被固定按钮遮挡 -->
@@ -439,6 +466,9 @@ const accommodationVisible = ref(false)
 const accommodationForm = ref<FormDetailVO | null>(null)
 const accommodationFormData = reactive<Record<string, any>>({})
 const accommodationSubmitLoading = ref(false)
+const accommodationSubmitted = ref(false) // 住宿申请是否已提交
+const accommodationWarning = ref<{ title: string; message: string } | null>(null) // 住宿申请警告信息
+const accommodationError = ref<{ title: string; message: string } | null>(null) // 住宿申请错误信息
 
 // 住宿表单日期选择器
 const accommodationDatePickerVisible = ref(false)
@@ -909,10 +939,12 @@ const onSubmit = async () => {
     Object.keys(formData).forEach((key) => delete formData[key])
   } catch (error: any) {
     console.error('报名失败:', error)
+    const errorCode = error?.code || error?.response?.data?.code
+    const errorStr = error?.errorCode || error?.response?.data?.errorCode || ''
     const errorMsg = error?.message || error?.response?.data?.msg || ''
     
-    // 检查是否是重复报名错误
-    if (errorMsg.includes('已报名本次活动') || errorMsg.includes('已经报名')) {
+    // 检查字符串错误码 - 重复报名
+    if (errorStr === 'FORM_SUBMISSION_DUPLICATE' || errorCode === 1200004003) {
       const match = errorMsg.match(/\[(.+?)\]/)
       const name = match ? match[1] : '您'
       hasRegistered.value = true
@@ -947,7 +979,7 @@ const onSubmit = async () => {
     
     // 其他服务器异常 - 使用红色错误卡片显示
     registrationError.value = { 
-      name: '系统异常', 
+      name: '系统提示', 
       reason: errorMsg || '服务器异常，请稍后重试' 
     }
     registrationVisible.value = false
@@ -966,6 +998,11 @@ const goBack = () => {
 const openAccommodationForm = async () => {
   const isLoggedIn = await checkAndRedirectToLogin(route.fullPath)
   if (!isLoggedIn) return
+  
+  // 清空错误和警告提示
+  accommodationError.value = null
+  accommodationWarning.value = null
+  accommodationSubmitted.value = false
   
   accommodationVisible.value = true
   formLoading.value = true
@@ -1002,10 +1039,24 @@ const openAccommodationForm = async () => {
   }
 }
 
+/** 继续申请住宿 */
+const continueAccommodation = async () => {
+  // 清空表单数据和警告信息
+  accommodationSubmitted.value = false
+  accommodationWarning.value = null
+  accommodationVisible.value = false
+  accommodationForm.value = null
+  Object.keys(accommodationFormData).forEach((key) => delete accommodationFormData[key])
+  
+  // 重新打开表单
+  await openAccommodationForm()
+}
+
 /** 提交住宿申请 */
 const onAccommodationSubmit = async () => {
   if (!accommodationForm.value || !activity.value.id) return
   
+  // 验证必填字段
   for (const field of accommodationForm.value.fields) {
     if (field.required) {
       const value = accommodationFormData['field_' + field.fieldCode]
@@ -1013,6 +1064,38 @@ const onAccommodationSubmit = async () => {
         showToast(`请填写${field.label}`)
         return
       }
+    }
+  }
+  
+  // 验证手机号格式
+  const phoneRegex = /^1[3-9]\d{9}$/
+  for (const field of accommodationForm.value.fields) {
+    const fieldCode = field.fieldCode.toLowerCase()
+    if (fieldCode.includes('phone') || fieldCode.includes('mobile')) {
+      const fieldKey = 'field_' + field.fieldCode
+      const value = accommodationFormData[fieldKey]
+      if (value && !phoneRegex.test(value)) {
+        showToast('请输入正确的11位手机号')
+        return
+      }
+    }
+  }
+  
+  // 提取姓名和手机号，用于前端重复检测提示
+  let nameValue = ''
+  let mobileValue = ''
+  for (const field of accommodationForm.value.fields) {
+    const fieldCode = field.fieldCode.toLowerCase()
+    const fieldKey = 'field_' + field.fieldCode
+    const value = accommodationFormData[fieldKey]
+    
+    // 匹配住宿人姓名字段 (zhusuname, name, 姓名等)
+    if (fieldCode === 'zhusuname' || fieldCode.includes('name') || fieldCode.includes('姓名') || fieldCode.includes('xingming')) {
+      nameValue = value || ''
+    }
+    // 匹配手机号字段
+    if (fieldCode.includes('phone') || fieldCode.includes('mobile') || fieldCode.includes('手机')) {
+      mobileValue = value || ''
     }
   }
   
@@ -1031,21 +1114,54 @@ const onAccommodationSubmit = async () => {
       values
     })
     
-    showSuccessToast('住宿申请成功')
+    // 移除Toast提示,显示在绿色区域
+    // showSuccessToast('住宿申请成功')
+    accommodationSubmitted.value = true
     accommodationVisible.value = false
     accommodationForm.value = null
     Object.keys(accommodationFormData).forEach((key) => delete accommodationFormData[key])
   } catch (error: any) {
     console.error('住宿申请失败:', error)
+    const errorCode = error?.code || error?.response?.data?.code
+    const errorStr = error?.errorCode || error?.response?.data?.errorCode || ''
     const errorMsg = error?.message || error?.response?.data?.msg || ''
     
-    if (errorMsg.includes('已报名') || errorMsg.includes('已经申请')) {
-      showSuccessToast('您已提交过住宿申请')
+    // 检查字符串错误码 - 重复申请
+    if (errorStr === 'FORM_SUBMISSION_DUPLICATE' || errorCode === 1200004003) {
+      // 提取姓名，显示淡黄色警告
+      const match = errorMsg.match(/\[(.+?)\]/)
+      const name = match ? match[1] : (nameValue || '您')
+      accommodationWarning.value = {
+        title: `${name}已提交本次活动住宿请求`,
+        message: '请勿重复提交'
+      }
+      accommodationError.value = null
       accommodationVisible.value = false
+      accommodationSubmitted.value = false
       return
     }
     
-    showToast('住宿申请失败，请重试')
+    // 网络异常或超时错误 - 使用红色错误卡片显示
+    if (error?.message?.includes('timeout') || error?.message?.includes('Network Error') || !errorMsg) {
+      accommodationError.value = { 
+        title: '网络异常', 
+        message: error?.message?.includes('timeout') ? '请求超时，请检查网络后重试' : '网络连接失败，请检查网络后重试' 
+      }
+      accommodationWarning.value = null
+      accommodationVisible.value = false
+      accommodationSubmitted.value = false
+      return
+    }
+    
+    // 其他服务器异常 - 使用红色错误卡片显示
+    accommodationError.value = { 
+      title: '系统提示', 
+      message: errorMsg || '服务器异常，请稍后重试' 
+    }
+    accommodationWarning.value = null
+    accommodationVisible.value = false
+    accommodationSubmitted.value = false
+    return
   } finally {
     accommodationSubmitLoading.value = false
   }
@@ -1421,6 +1537,56 @@ watch(
     &:active {
       transform: translateY(1px);
     }
+  }
+}
+
+// 住宿申请成功提示
+.accommodation-success {
+  padding: 30px 20px;
+  text-align: center;
+  background: #f0fff4;
+  border-radius: 12px;
+  border: 1px solid #d0f0dc;
+
+  .success-title {
+    margin: 14px 0 10px;
+    font-size: 20px;
+    font-weight: bold;
+    color: #07c160;
+  }
+  .success-message {
+    margin: 0 0 10px;
+    font-size: 15px;
+    color: #333;
+    line-height: 1.5;
+  }
+  .success-tip {
+    margin: 0;
+    font-size: 13px;
+    color: #666;
+    line-height: 1.5;
+  }
+}
+
+// 住宿申请重复提交警告
+.accommodation-warning {
+  padding: 30px 20px;
+  text-align: center;
+  background: #fffbe6;
+  border-radius: 12px;
+  border: 1px solid #ffe58f;
+
+  .warning-title {
+    margin: 14px 0 10px;
+    font-size: 20px;
+    font-weight: bold;
+    color: #ed6a0c;
+  }
+  .warning-message {
+    margin: 0;
+    font-size: 15px;
+    color: #666;
+    line-height: 1.5;
   }
 }
 

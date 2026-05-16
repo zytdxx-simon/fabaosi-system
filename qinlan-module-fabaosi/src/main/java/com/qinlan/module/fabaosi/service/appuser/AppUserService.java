@@ -36,4 +36,9 @@ public interface AppUserService {
      * 退出登录
      */
     void logout(Long userId);
+
+    /**
+     * 根据用户ID查询用户信息
+     */
+    AppUserDO getUserById(Long userId);
 }

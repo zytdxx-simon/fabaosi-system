@@ -18,6 +18,10 @@ public final class ServiceException extends RuntimeException {
      */
     private Integer code;
     /**
+     * 字符串错误码 - 用于前端精确判断业务类型
+     */
+    private String errorCode;
+    /**
      * 错误提示
      */
     private String message;

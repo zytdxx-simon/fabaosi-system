@@ -58,6 +58,16 @@ const routes: RouteRecordRaw[] = [
           requiresAuth: false,
           keepAlive: false
         }
+      },
+      {
+        path: 'profile',
+        name: 'MobileProfile',
+        component: () => import('@/views/fabaosi/mobile-activity/profile.vue'),
+        meta: {
+          title: '我的',
+          requiresAuth: false,
+          keepAlive: false
+        }
       }
     ]
   }

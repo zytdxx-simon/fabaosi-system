@@ -112,6 +112,7 @@
 import { computed, ref, onActivated, onMounted } from 'vue'
 import { useRouter, useRoute } from 'vue-router'
 import { MobileActivityApi, MobileActivityVO } from '@/api/fabaosi/mobile-activity'
+import { isMobileTokenValid } from '@/utils/mobile-auth'
 
 defineOptions({ name: 'MobileActivityList' })
 
@@ -282,6 +283,15 @@ const goToDetail = (id: number) => {
 }
 
 const onTabChange = (name: string) => {
+  // 点击"我的"需要检查登录状态
+  if (name === '/mobile/profile') {
+    if (!isMobileTokenValid()) {
+      // 未登录，跳转到登录页
+      router.push('/mobile/user/login?redirect=' + encodeURIComponent('/mobile/profile'))
+      return
+    }
+  }
+  
   // 如果点击的是当前页，刷新数据
   if (name === '/mobile/activity/list') {
     onRefresh()

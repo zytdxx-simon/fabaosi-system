@@ -155,6 +155,11 @@ public class AppUserServiceImpl implements AppUserService {
         log.info("[AppUser] 用户退出登录, userId={}", userId);
     }
 
+    @Override
+    public AppUserDO getUserById(Long userId) {
+        return appUserMapper.selectById(userId);
+    }
+
     /**
      * 生成Token并返回登录信息
      */

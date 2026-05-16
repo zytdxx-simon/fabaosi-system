@@ -26,6 +26,10 @@ public class CommonResult<T> implements Serializable {
      */
     private Integer code;
     /**
+     * 字符串错误码 - 用于前端精确判断业务类型
+     */
+    private String errorCode;
+    /**
      * 错误提示，用户可阅读
      *
      * @see ErrorCode#getMsg() ()

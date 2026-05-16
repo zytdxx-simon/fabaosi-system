@@ -3,6 +3,7 @@ package com.qinlan.module.fabaosi.service.formsubmission;
 import cn.hutool.core.collection.CollUtil;
 import cn.hutool.core.util.StrUtil;
 import cn.idev.excel.FastExcel;
+import cn.iocoder.yudao.framework.common.exception.ServiceException;
 import cn.iocoder.yudao.framework.common.pojo.PageResult;
 import cn.iocoder.yudao.framework.common.util.collection.CollectionUtils;
 import cn.iocoder.yudao.framework.mybatis.core.query.LambdaQueryWrapperX;
@@ -11,12 +12,15 @@ import com.baomidou.mybatisplus.core.toolkit.Wrappers;
 import com.qinlan.module.fabaosi.controller.admin.formsubmission.vo.FormSubmissionPageReqVO;
 import com.qinlan.module.fabaosi.controller.admin.formsubmission.vo.FormSubmissionRespVO;
 import com.qinlan.module.fabaosi.controller.admin.formsubmission.vo.FormSubmissionSubmitReqVO;
+import com.qinlan.module.fabaosi.controller.app.formsubmission.vo.AppMySubmissionRespVO;
+import com.qinlan.module.fabaosi.dal.dataobject.activity.ActivityDO;
 import com.qinlan.module.fabaosi.dal.dataobject.form.FormDO;
 import com.qinlan.module.fabaosi.dal.dataobject.form.FormFieldDO;
 import com.qinlan.module.fabaosi.dal.dataobject.formfield.FormFieldDefDO;
 import com.qinlan.module.fabaosi.dal.dataobject.formsubmission.FormSubmissionDO;
 import com.qinlan.module.fabaosi.dal.dataobject.formsubmission.FormSubmissionValueDO;
 import com.qinlan.module.fabaosi.dal.dataobject.dict.FabaosiDictDataDO;
+import com.qinlan.module.fabaosi.dal.mysql.activity.ActivityMapper;
 import com.qinlan.module.fabaosi.dal.mysql.formsubmission.FormSubmissionMapper;
 import com.qinlan.module.fabaosi.dal.mysql.formsubmission.FormSubmissionValueMapper;
 import com.qinlan.module.fabaosi.dal.mysql.dict.FabaosiDictDataMapper;
@@ -72,6 +76,9 @@ public class FormSubmissionServiceImpl implements FormSubmissionService {
     @Resource
     private com.qinlan.module.fabaosi.dal.mysql.activity.ActivityMapper activityMapper;
 
+    @Resource
+    private com.qinlan.module.fabaosi.dal.mysql.appuser.AppUserMapper appUserMapper;
+
     @Override
     @Transactional(rollbackFor = Exception.class)
     public Long submit(FormSubmissionSubmitReqVO reqVO) {
@@ -110,6 +117,7 @@ public class FormSubmissionServiceImpl implements FormSubmissionService {
                 .formId(form.getId())
                 .bizType(reqVO.getBizType())
                 .bizId(reqVO.getBizId())
+                .submitterUserId(userId)
                 .submitTime(LocalDateTime.now())
                 .status(SubmissionStatusEnum.PENDING) // 默认状态：待审核
                 .build();
@@ -140,21 +148,40 @@ public class FormSubmissionServiceImpl implements FormSubmissionService {
     }
 
     /**
-     * 检查重复报名
-     * 根据姓名字段检查同一活动是否已经报名
+     * 检查重复报名/申请
+     * 活动报名: 根据姓名字段检查
+     * 住宿申请: 根据姓名(zhusuname)+手机号检查
      */
-    private void checkDuplicateSubmission(FormSubmissionSubmitReqVO reqVO, 
+    private void checkDuplicateSubmission(FormSubmissionSubmitReqVO reqVO,
                                           Map<Long, FormFieldDefDO> defMap, 
                                           Map<String, String> incoming) {
-        // 只在活动报名时检查
+        // 只在活动报名和住宿申请时检查
         if (StrUtil.isBlank(reqVO.getBizType()) || reqVO.getBizId() == null) {
             return;
         }
-
+    
+        // 判断是否是住宿申请
+        boolean isAccommodation = "accommodation".equals(reqVO.getBizType());
+    
+        if (isAccommodation) {
+            // 住宿申请: 检查姓名+手机号
+            checkDuplicateAccommodation(reqVO, incoming);
+        } else {
+            // 活动报名: 检查姓名
+            checkDuplicateActivity(reqVO, defMap, incoming);
+        }
+    }
+    
+    /**
+     * 检查活动报名重复
+     */
+    private void checkDuplicateActivity(FormSubmissionSubmitReqVO reqVO,
+                                       Map<Long, FormFieldDefDO> defMap,
+                                       Map<String, String> incoming) {
         // 查找姓名字段 - 尝试多种可能的字段code
         String nameValue = null;
         String nameFieldCode = null;
-        
+            
         // 尝试常见的姓名字段code
         for (String possibleCode : Arrays.asList("name", "Name", "NAME", "xingming", "姓名")) {
             if (incoming.containsKey(possibleCode)) {
@@ -163,11 +190,11 @@ public class FormSubmissionServiceImpl implements FormSubmissionService {
                 break;
             }
         }
-        
+            
         if (StrUtil.isBlank(nameValue)) {
             return;
         }
-
+    
         // 查询同一活动、同一表单的所有报名记录
         List<FormSubmissionDO> existingSubmissions = submissionMapper.selectList(
                 Wrappers.<FormSubmissionDO>lambdaQuery()
@@ -175,11 +202,11 @@ public class FormSubmissionServiceImpl implements FormSubmissionService {
                         .eq(FormSubmissionDO::getBizType, reqVO.getBizType())
                         .eq(FormSubmissionDO::getBizId, reqVO.getBizId())
         );
-        
+            
         if (CollUtil.isEmpty(existingSubmissions)) {
             return;
         }
-
+    
         // 检查这些报名记录中是否有相同的姓名
         Set<Long> submissionIds = CollectionUtils.convertSet(existingSubmissions, FormSubmissionDO::getId);
         List<FormSubmissionValueDO> existingValues = valueMapper.selectList(
@@ -188,11 +215,90 @@ public class FormSubmissionServiceImpl implements FormSubmissionService {
                         .eq(FormSubmissionValueDO::getFieldCode, nameFieldCode)
                         .eq(FormSubmissionValueDO::getValueString, nameValue)
         );
-
+    
         if (CollUtil.isNotEmpty(existingValues)) {
             log.info("检测到重复报名: formId={}, bizType={}, bizId={}, name={}", 
                     reqVO.getFormId(), reqVO.getBizType(), reqVO.getBizId(), nameValue);
-            throw exception(FORM_SUBMISSION_DUPLICATE_NAME, nameValue);
+            ServiceException exception = (ServiceException) exception(FORM_SUBMISSION_DUPLICATE_NAME, nameValue);
+            exception.setErrorCode(FORM_SUBMISSION_DUPLICATE);
+            throw exception;
+        }
+    }
+    
+    /**
+     * 检查住宿申请重复
+     * 根据姓名(zhusuname)或手机号任一匹配即判定为重复
+     */
+    private void checkDuplicateAccommodation(FormSubmissionSubmitReqVO reqVO,
+                                            Map<String, String> incoming) {
+        // 提取姓名和手机号
+        String nameValue = incoming.get("zhusuname");
+        String mobileValue = null;
+            
+        // 尝试找到手机号字段
+        for (String key : incoming.keySet()) {
+            String lowerKey = key.toLowerCase();
+            if (lowerKey.contains("phone") || lowerKey.contains("mobile") || lowerKey.contains("手机")) {
+                mobileValue = incoming.get(key);
+                break;
+            }
+        }
+            
+        // 如果没有姓名或手机号，不检查
+        if (StrUtil.isBlank(nameValue) && StrUtil.isBlank(mobileValue)) {
+            return;
+        }
+    
+        // 查询同一活动的所有住宿申请记录
+        List<FormSubmissionDO> existingSubmissions = submissionMapper.selectList(
+                Wrappers.<FormSubmissionDO>lambdaQuery()
+                        .eq(FormSubmissionDO::getBizType, reqVO.getBizType())
+                        .eq(FormSubmissionDO::getBizId, reqVO.getBizId())
+        );
+            
+        if (CollUtil.isEmpty(existingSubmissions)) {
+            return;
+        }
+    
+        Set<Long> submissionIds = CollectionUtils.convertSet(existingSubmissions, FormSubmissionDO::getId);
+            
+        // 检查姓名是否重复
+        boolean nameDuplicate = false;
+        if (StrUtil.isNotBlank(nameValue)) {
+            List<FormSubmissionValueDO> nameMatches = valueMapper.selectList(
+                    Wrappers.<FormSubmissionValueDO>lambdaQuery()
+                            .in(FormSubmissionValueDO::getSubmissionId, new ArrayList<>(submissionIds))
+                            .eq(FormSubmissionValueDO::getFieldCode, "zhusuname")
+                            .eq(FormSubmissionValueDO::getValueString, nameValue)
+            );
+            nameDuplicate = CollUtil.isNotEmpty(nameMatches);
+        }
+        
+        // 检查手机号是否重复
+        boolean mobileDuplicate = false;
+        if (StrUtil.isNotBlank(mobileValue)) {
+            // 查找所有手机号字段
+            List<FormSubmissionValueDO> mobileFieldMatches = valueMapper.selectList(
+                    Wrappers.<FormSubmissionValueDO>lambdaQuery()
+                            .in(FormSubmissionValueDO::getSubmissionId, new ArrayList<>(submissionIds))
+                            .eq(FormSubmissionValueDO::getValueString, mobileValue)
+            );
+            
+            // 过滤出手机号字段
+            mobileDuplicate = mobileFieldMatches.stream().anyMatch(v -> {
+                String fieldCode = v.getFieldCode().toLowerCase();
+                return fieldCode.contains("phone") || fieldCode.contains("mobile") || fieldCode.contains("手机");
+            });
+        }
+    
+        // 姓名或手机号任一匹配即判定为重复
+        if (nameDuplicate || mobileDuplicate) {
+            String displayName = StrUtil.isNotBlank(nameValue) ? nameValue : "您";
+            log.info("检测到重复住宿申请: bizType={}, bizId={}, name={}, mobile={}, nameDuplicate={}, mobileDuplicate={}", 
+                    reqVO.getBizType(), reqVO.getBizId(), nameValue, mobileValue, nameDuplicate, mobileDuplicate);
+            ServiceException exception = (ServiceException) exception(FORM_SUBMISSION_DUPLICATE_NAME, displayName);
+            exception.setErrorCode(FORM_SUBMISSION_DUPLICATE);
+            throw exception;
         }
     }
 
@@ -797,6 +903,119 @@ public class FormSubmissionServiceImpl implements FormSubmissionService {
         return submissionMapper.selectById(id);
     }
 
+    @Override
+    public List<AppMySubmissionRespVO> getMySubmissions(Long userId, Integer pageSize) {
+        if (userId == null) {
+            return Collections.emptyList();
+        }
+        
+        // 1. 获取当前用户的手机号
+        com.qinlan.module.fabaosi.dal.dataobject.appuser.AppUserDO user = appUserMapper.selectById(userId);
+        if (user == null || user.getMobile() == null) {
+            log.warn("用户不存在或手机号为空, userId={}", userId);
+            return Collections.emptyList();
+        }
+        String mobile = user.getMobile();
+        log.info("查询用户报名信息, userId={}, mobile={}", userId, mobile);
+        
+        int limit = pageSize != null && pageSize > 0 ? pageSize : 20;
+        
+        // 2. 通过手机号在 form_submission_value 表中查找所有匹配的 submission_id
+        // 手机号字段可能是 'mobile' 字段
+        List<FormSubmissionValueDO> mobileValues = valueMapper.selectList(
+                Wrappers.<FormSubmissionValueDO>lambdaQuery()
+                        .eq(FormSubmissionValueDO::getFieldCode, "mobile")
+                        .eq(FormSubmissionValueDO::getValueNumber, new BigDecimal(mobile))
+        );
+        
+        // 同时也尝试字符串匹配（有些表单可能存为string）
+        List<FormSubmissionValueDO> mobileStringValues = valueMapper.selectList(
+                Wrappers.<FormSubmissionValueDO>lambdaQuery()
+                        .eq(FormSubmissionValueDO::getFieldCode, "mobile")
+                        .eq(FormSubmissionValueDO::getValueString, mobile)
+        );
+        
+        // 合并去重
+        Set<Long> submissionIdsByMobile = new HashSet<>();
+        mobileValues.forEach(v -> submissionIdsByMobile.add(v.getSubmissionId()));
+        mobileStringValues.forEach(v -> submissionIdsByMobile.add(v.getSubmissionId()));
+        
+        // 3. 同时也查询 submitter_user_id 匹配的记录（兼容已登录用户提交的记录）
+        // 注意：只查询 biz_type='activity' 的活动报名，排除 biz_type='accommodation' 的住宿申请
+        List<FormSubmissionDO> submissionsByUserId = submissionMapper.selectList(
+                Wrappers.<FormSubmissionDO>lambdaQuery()
+                        .eq(FormSubmissionDO::getSubmitterUserId, userId)
+                        .eq(FormSubmissionDO::getBizType, "activity")
+        );
+        Set<Long> submissionIdsByUserId = submissionsByUserId.stream()
+                .map(FormSubmissionDO::getId)
+                .collect(Collectors.toSet());
+        
+        // 4. 合并所有 submission_id
+        Set<Long> allSubmissionIds = new HashSet<>();
+        allSubmissionIds.addAll(submissionIdsByMobile);
+        allSubmissionIds.addAll(submissionIdsByUserId);
+        
+        if (allSubmissionIds.isEmpty()) {
+            log.info("未找到用户报名信息, userId={}, mobile={}", userId, mobile);
+            return Collections.emptyList();
+        }
+        
+        log.info("找到报名记录ID列表, userId={}, count={}, ids={}", userId, allSubmissionIds.size(), allSubmissionIds);
+        
+        // 5. 查询报名主表记录，按提交时间倒序
+        // 注意：只查询 biz_type='activity' 的活动报名
+        List<FormSubmissionDO> submissions = submissionMapper.selectList(
+                Wrappers.<FormSubmissionDO>lambdaQuery()
+                        .in(FormSubmissionDO::getId, allSubmissionIds)
+                        .eq(FormSubmissionDO::getBizType, "activity")
+                        .orderByDesc(FormSubmissionDO::getSubmitTime)
+                        .last("LIMIT " + limit)
+        );
+        
+        if (CollUtil.isEmpty(submissions)) {
+            return Collections.emptyList();
+        }
+        
+        // 6. 批量查询活动信息
+        Set<Long> activityIds = submissions.stream()
+                .map(FormSubmissionDO::getBizId)
+                .filter(id -> id != null)
+                .collect(Collectors.toSet());
+        Map<Long, ActivityDO> activityMap = Collections.emptyMap();
+        if (CollUtil.isNotEmpty(activityIds)) {
+            List<ActivityDO> activities = activityMapper.selectBatchIds(activityIds);
+            activityMap = activities.stream()
+                    .collect(Collectors.toMap(ActivityDO::getId, a -> a, (a, b) -> a));
+        }
+        
+        // 7. 组装VO
+        List<AppMySubmissionRespVO> result = new ArrayList<>();
+        for (FormSubmissionDO sub : submissions) {
+            AppMySubmissionRespVO vo = new AppMySubmissionRespVO();
+            vo.setId(sub.getId());
+            vo.setActivityId(sub.getBizId());
+            vo.setSubmitTime(sub.getSubmitTime());
+            // 状态转为字符串
+            String statusStr = mapStatusToString(sub.getStatus());
+            vo.setStatus(statusStr);
+            
+            // 活动信息
+            if (sub.getBizId() != null) {
+                ActivityDO activity = activityMap.get(sub.getBizId());
+                if (activity != null) {
+                    vo.setActivityTitle(activity.getTitle());
+                    vo.setStartTime(activity.getStartTime());
+                    vo.setEndTime(activity.getEndTime());
+                }
+            }
+            result.add(vo);
+        }
+        
+        log.info("返回用户报名列表, userId={}, count={}", userId, result.size());
+        return result;
+    }
+
     /**
      * 将字典value转换为label
      */
@@ -817,6 +1036,21 @@ public class FormSubmissionServiceImpl implements FormSubmissionService {
         }
         
         return valueStr;
+    }
+
+    /**
+     * 将状态数字映射为字符串
+     */
+    private String mapStatusToString(Integer status) {
+        if (status == null) {
+            return "PENDING";
+        }
+        switch (status) {
+            case 0: return "PENDING";
+            case 1: return "APPROVED";
+            case 2: return "REJECTED";
+            default: return "PENDING";
+        }
     }
 
     // 防止 Wrappers 未使用警告
