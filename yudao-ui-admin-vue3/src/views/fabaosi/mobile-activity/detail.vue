@@ -62,9 +62,10 @@
             </div>
             <!-- 如果活动允许住宿，显示申请住宿按钮 -->
             <div v-if="activity.needAccommodation && activity.accommodationFormId" class="accommodation-btn-wrapper">
-              <van-button round block type="primary" @click="openAccommodationForm" class="accommodation-btn">
-                申请住宿
-              </van-button>
+              <button class="accommodation-btn" type="button" @click="openAccommodationForm">
+                <span>申请住宿</span>
+                <van-icon name="arrow-down" />
+              </button>
             </div>
           </div>
 
@@ -1401,11 +1402,26 @@ watch(
 
   // 申请住宿按钮
   .accommodation-btn {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    width: 100%;
     height: 52px;
+    padding: 0 22px;
     border: 0;
-    background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
-    color: #fff;
-    font-weight: 500;
+    border-radius: 999px;
+    background: linear-gradient(135deg, #f0c35f 0%, #b98023 100%);
+    color: #1d1609;
+    font-size: 18px;
+    font-weight: 700;
+    letter-spacing: 1px;
+    box-shadow: 0 10px 24px rgba(185, 128, 35, 0.34);
+
+    &:active {
+      transform: translateY(1px);
+      box-shadow: 0 6px 16px rgba(185, 128, 35, 0.28);
+    }
   }
 }
 

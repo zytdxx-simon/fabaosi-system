@@ -56,5 +56,10 @@ public class BedOccupancyDO extends BaseDO {
      * 备注
      */
     private String remark;
+    /**
+     * 床位描述（楼栋/单元/房间/床号）- 非数据库字段，查询时填充
+     */
+    @TableField(exist = false)
+    private String bedDesc;
 
 }

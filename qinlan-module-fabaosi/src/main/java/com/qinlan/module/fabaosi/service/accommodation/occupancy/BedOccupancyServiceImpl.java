@@ -3,18 +3,15 @@ package com.qinlan.module.fabaosi.service.accommodation.occupancy;
 import cn.iocoder.yudao.framework.common.pojo.PageResult;
 import cn.iocoder.yudao.framework.common.util.object.BeanUtils;
 import com.qinlan.module.fabaosi.controller.admin.accommodation.vo.occupancy.BedOccupancyPageReqVO;
+import com.qinlan.module.fabaosi.controller.admin.accommodation.vo.occupancy.BedOccupancyRespVO;
 import com.qinlan.module.fabaosi.controller.admin.accommodation.vo.occupancy.BedOccupancySaveReqVO;
-import com.qinlan.module.fabaosi.dal.dataobject.accommodation.BedOccupancyDO;
-import com.qinlan.module.fabaosi.dal.dataobject.accommodation.ResidentDO;
-import com.qinlan.module.fabaosi.dal.mysql.accommodation.BedOccupancyMapper;
-import com.qinlan.module.fabaosi.dal.mysql.accommodation.ResidentMapper;
+import com.qinlan.module.fabaosi.dal.dataobject.accommodation.*;
+import com.qinlan.module.fabaosi.dal.mysql.accommodation.*;
 import org.springframework.stereotype.Service;
 import org.springframework.validation.annotation.Validated;
 
 import javax.annotation.Resource;
-import java.util.List;
-import java.util.Map;
-import java.util.Set;
+import java.util.*;
 import java.util.stream.Collectors;
 
 import static cn.iocoder.yudao.framework.common.exception.util.ServiceExceptionUtil.exception;
@@ -32,6 +29,18 @@ public class BedOccupancyServiceImpl implements BedOccupancyService {
 
     @Resource
     private ResidentMapper residentMapper;
+
+    @Resource
+    private BedMapper bedMapper;
+
+    @Resource
+    private RoomMapper roomMapper;
+
+    @Resource
+    private UnitMapper unitMapper;
+
+    @Resource
+    private BuildingMapper buildingMapper;
 
     @Override
     public Long createBedOccupancy(BedOccupancySaveReqVO reqVO) {
@@ -66,9 +75,102 @@ public class BedOccupancyServiceImpl implements BedOccupancyService {
     @Override
     public PageResult<BedOccupancyDO> getBedOccupancyPage(BedOccupancyPageReqVO reqVO) {
         PageResult<BedOccupancyDO> pageResult = bedOccupancyMapper.selectPage(reqVO);
-        // 填充入住人姓名
+        // 填充入住人姓名和床位描述
         populateResidentNames(pageResult.getList());
+        populateBedDescriptions(pageResult.getList());
         return pageResult;
+    }
+
+    /**
+     * 批量填充床位描述（楼栋/单元/房间/床号）
+     */
+    private void populateBedDescriptions(List<BedOccupancyDO> records) {
+        Set<Long> bedIds = records.stream()
+                .map(BedOccupancyDO::getBedId)
+                .filter(id -> id != null)
+                .collect(Collectors.toSet());
+        if (bedIds.isEmpty()) {
+            return;
+        }
+        
+        // 查询床位信息
+        List<BedDO> beds = bedMapper.selectBatchIds(bedIds);
+        if (beds.isEmpty()) {
+            return;
+        }
+        
+        // 收集房间ID
+        Set<Long> roomIds = beds.stream()
+                .map(BedDO::getRoomId)
+                .filter(id -> id != null)
+                .collect(Collectors.toSet());
+        
+        // 查询房间信息
+        List<RoomDO> rooms = roomMapper.selectBatchIds(roomIds);
+        Map<Long, RoomDO> roomMap = rooms.stream()
+                .collect(Collectors.toMap(RoomDO::getId, r -> r));
+        
+        // 收集单元ID
+        Set<Long> unitIds = rooms.stream()
+                .map(RoomDO::getUnitId)
+                .filter(id -> id != null)
+                .collect(Collectors.toSet());
+        
+        // 查询单元信息
+        List<UnitDO> units = unitMapper.selectBatchIds(unitIds);
+        Map<Long, UnitDO> unitMap = units.stream()
+                .collect(Collectors.toMap(UnitDO::getId, u -> u));
+        
+        // 收集楼栋ID
+        Set<Long> buildingIds = units.stream()
+                .map(UnitDO::getBuildingId)
+                .filter(id -> id != null)
+                .collect(Collectors.toSet());
+        
+        // 查询楼栋信息
+        List<BuildingDO> buildings = buildingMapper.selectBatchIds(buildingIds);
+        Map<Long, BuildingDO> buildingMap = buildings.stream()
+                .collect(Collectors.toMap(BuildingDO::getId, b -> b));
+        
+        // 构建床位描述映射
+        Map<Long, String> bedDescMap = new HashMap<>();
+        for (BedDO bed : beds) {
+            RoomDO room = roomMap.get(bed.getRoomId());
+            if (room == null) {
+                bedDescMap.put(bed.getId(), bed.getBedNo());
+                continue;
+            }
+            
+            UnitDO unit = unitMap.get(room.getUnitId());
+            BuildingDO building = unit != null ? buildingMap.get(unit.getBuildingId()) : null;
+            
+            // 构建层级描述：楼栋/单元/房间/床号
+            StringBuilder desc = new StringBuilder();
+            if (building != null) {
+                desc.append(building.getName());
+            }
+            if (unit != null) {
+                if (desc.length() > 0) desc.append("/");
+                desc.append(unit.getName());
+            }
+            if (room.getRoomNo() != null) {
+                if (desc.length() > 0) desc.append("/");
+                desc.append(room.getRoomNo());
+            }
+            if (bed.getBedNo() != null) {
+                if (desc.length() > 0) desc.append("/");
+                desc.append(bed.getBedNo());
+            }
+            
+            bedDescMap.put(bed.getId(), desc.toString());
+        }
+        
+        // 填充床位描述
+        for (BedOccupancyDO record : records) {
+            if (record.getBedId() != null) {
+                record.setBedDesc(bedDescMap.get(record.getBedId()));
+            }
+        }
     }
 
     /**
@@ -82,7 +184,7 @@ public class BedOccupancyServiceImpl implements BedOccupancyService {
         if (residentIds.isEmpty()) {
             return;
         }
-        List<ResidentDO> residents = residentMapper.selectListByIds(residentIds);
+        List<ResidentDO> residents = residentMapper.selectBatchIds(residentIds);
         Map<Long, String> nameMap = residents.stream()
                 .collect(Collectors.toMap(ResidentDO::getId, ResidentDO::getName));
         for (BedOccupancyDO record : records) {

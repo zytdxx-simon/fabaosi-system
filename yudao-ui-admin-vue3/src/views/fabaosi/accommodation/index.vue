@@ -790,12 +790,58 @@ const handleNodeClick = async (data: any) => {
 }
 
 // 点击床位卡片（床位组）
-const handleBedGroupClick = (bedGroup: any) => {
+const handleBedGroupClick = async (bedGroup: any) => {
   // 保存当前节点为上一个节点
   previousNode.value = { ...currentNode.value }
-  // 点击床位组时，显示床位详情视图
-  currentBedGroup.value = bedGroup
-  currentNode.value = { type: 'bed', data: bedGroup }
+  
+  // 重新从API获取床位的最新数据，确保包含所有字段
+  let roomId = 0
+  
+  // 尝试从不同来源获取roomId
+  if (currentNode.value && currentNode.value.type === 'room') {
+    // 从房间节点获取
+    roomId = currentNode.value.data.id
+  } else if (bedGroup.roomId) {
+    // 从床位组对象中获取（allRoomsBedData中的床位组应该包含roomId）
+    roomId = bedGroup.roomId
+  } else if (currentNode.value && currentNode.value.data && currentNode.value.data.roomId) {
+    // 从当前节点数据中获取
+    roomId = currentNode.value.data.roomId
+  }
+  
+  if (roomId > 0) {
+    const beds = await BedApi.getPage({ pageNo: 1, pageSize: 200, roomId: roomId })
+    
+    // 过滤出当前床位组的铺位
+    const updatedBeds = beds.list.filter(bed => bed.bedNo === bedGroup.bedNo)
+    
+    // 按position排序
+    updatedBeds.sort((a, b) => {
+      const posOrder: Record<string, number> = {
+        [BED_POSITION.UPPER]: 3,
+        [BED_POSITION.MIDDLE]: 2,
+        [BED_POSITION.LOWER]: 1,
+        [BED_POSITION.DEFAULT]: 0
+      }
+      const posA = posOrder[String(a.position)] || 0
+      const posB = posOrder[String(b.position)] || 0
+      return posB - posA
+    })
+    
+    // 更新床位组数据
+    currentBedGroup.value = {
+      bedNo: bedGroup.bedNo,
+      beds: updatedBeds,
+      isFullyOccupied: updatedBeds.every(bed => bed.status === BED_STATUS.OCCUPIED),
+      hasOccupied: updatedBeds.some(bed => bed.status === BED_STATUS.OCCUPIED),
+      roomId: roomId
+    }
+  } else {
+    // 如果无法获取roomId，使用原有数据
+    currentBedGroup.value = bedGroup
+  }
+  
+  currentNode.value = { type: 'bed', data: currentBedGroup.value }
   currentTitle.value = `床位 ${bedGroup.bedNo} - 详情`
 }
 
@@ -863,8 +909,37 @@ const formatDateTime = (dateTime: any) => {
     const seconds = String(date.getSeconds()).padStart(2, '0')
     return `${year}-${month}-${day} ${hours}:${minutes}:${seconds}`
   }
-  // 如果已经是字符串，直接返回
-  return dateTime
+  // 如果是字符串格式的时间（如 2024-01-15T10:30:00 或 2024-01-15 10:30:00）
+  if (typeof dateTime === 'string') {
+    // 如果已经是格式化好的时间字符串，直接返回
+    if (dateTime.match(/^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}$/)) {
+      return dateTime
+    }
+    // 如果是 ISO 格式（包含 T），转换为本地时间格式
+    if (dateTime.includes('T')) {
+      const date = new Date(dateTime)
+      const year = date.getFullYear()
+      const month = String(date.getMonth() + 1).padStart(2, '0')
+      const day = String(date.getDate()).padStart(2, '0')
+      const hours = String(date.getHours()).padStart(2, '0')
+      const minutes = String(date.getMinutes()).padStart(2, '0')
+      const seconds = String(date.getSeconds()).padStart(2, '0')
+      return `${year}-${month}-${day} ${hours}:${minutes}:${seconds}`
+    }
+    // 其他字符串格式直接返回
+    return dateTime
+  }
+  // 如果是 Date 对象
+  if (dateTime instanceof Date) {
+    const year = dateTime.getFullYear()
+    const month = String(dateTime.getMonth() + 1).padStart(2, '0')
+    const day = String(dateTime.getDate()).padStart(2, '0')
+    const hours = String(dateTime.getHours()).padStart(2, '0')
+    const minutes = String(dateTime.getMinutes()).padStart(2, '0')
+    const seconds = String(dateTime.getSeconds()).padStart(2, '0')
+    return `${year}-${month}-${day} ${hours}:${minutes}:${seconds}`
+  }
+  return String(dateTime)
 }
 
 // 打开新增住宿人员弹窗
@@ -922,7 +997,8 @@ const getPositionLabel = (position: string | undefined) => {
   if (position === BED_POSITION.LOWER) return '下铺'
   if (position === BED_POSITION.MIDDLE) return '中铺'
   if (position === BED_POSITION.UPPER) return '上铺'
-  return '床位'
+  if (position === BED_POSITION.DEFAULT) return '铺位'
+  return '铺位'
 }
 
 // 获取状态类型
@@ -1101,8 +1177,8 @@ const loadAllRoomsBedData = async (nodeData: any) => {
     const beds = await BedApi.getPage({ pageNo: 1, pageSize: 200, roomId: room.id })
     
     if (beds.list.length > 0) {
-      // 按床号分组
-      const groupedBeds = groupBedsByBedNo(beds.list)
+      // 按床号分组（传入roomId）
+      const groupedBeds = groupBedsByBedNo(beds.list, room.id)
       
       allRoomsBedData.value.push({
         room: room,
@@ -1182,12 +1258,13 @@ const getNodeChildren = async (nodeData: any): Promise<any[]> => {
 }
 
 // 按床号分组床位
-const groupBedsByBedNo = (beds: BedVO[]) => {
+const groupBedsByBedNo = (beds: BedVO[], roomId?: number) => {
   const groups: Record<string, {
     bedNo: string,
     beds: BedVO[],
     isFullyOccupied: boolean,
-    hasOccupied: boolean
+    hasOccupied: boolean,
+    roomId?: number
   }> = {}
   
   beds.forEach(bed => {
@@ -1196,7 +1273,8 @@ const groupBedsByBedNo = (beds: BedVO[]) => {
         bedNo: bed.bedNo!,
         beds: [],
         isFullyOccupied: false,
-        hasOccupied: false
+        hasOccupied: false,
+        roomId: roomId
       }
     }
     groups[bed.bedNo!].beds.push(bed)

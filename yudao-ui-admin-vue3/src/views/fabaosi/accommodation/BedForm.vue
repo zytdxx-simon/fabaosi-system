@@ -225,21 +225,7 @@ const handleSubmit = async () => {
     ElMessage.success('更新成功')
   } else {
     // 新增模式：批量创建铺位
-    const positionMap: Record<string, string> = {
-      [BED_POSITION.DEFAULT]: BED_POSITION.LOWER, // "一个铺位"默认创建下铺
-      [BED_POSITION.LOWER]: BED_POSITION.LOWER,
-      [BED_POSITION.MIDDLE]: BED_POSITION.MIDDLE,
-      [BED_POSITION.UPPER]: BED_POSITION.UPPER
-    }
-    
-    const positions = formData.value.positions
-      .filter((p: string) => p !== BED_POSITION.DEFAULT)
-      .map((p: string) => positionMap[p] || BED_POSITION.LOWER)
-    
-    // 如果选择了"一个铺位"，则默认创建下铺
-    if (formData.value.positions.includes(BED_POSITION.DEFAULT)) {
-      positions.push(BED_POSITION.LOWER)
-    }
+    const positions = formData.value.positions.map((p: string) => p)
     
     // 批量创建
     const createPromises = positions.map((position: string) => {

@@ -1,0 +1,2 @@
+org.springframework.boot.autoconfigure.EnableAutoConfiguration=\
+com.qinlan.module.fabaosi.framework.security.config.FabaosiSecurityConfiguration

@@ -56,20 +56,26 @@ public class FabaosiAppUserTokenFilter extends OncePerRequestFilter {
     @Override
     protected void doFilterInternal(HttpServletRequest request, HttpServletResponse response, FilterChain chain)
             throws ServletException, IOException {
+        String uri = request.getRequestURI();
+        log.info("[AppUserToken] 过滤器执行, URI={}, Method={}", uri, request.getMethod());
+        
         // 1. 从请求中提取Token
         String token = extractToken(request);
         if (token == null || token.isEmpty()) {
-            log.info("[AppUserToken] 未找到Token, URI={}", request.getRequestURI());
+            log.warn("[AppUserToken] 未找到Token, URI={}, Cookies={}, Headers={}", 
+                uri, 
+                request.getCookies() != null ? request.getCookies().length : 0,
+                request.getHeader("Authorization"));
             chain.doFilter(request, response);
             return;
         }
 
-        log.info("[AppUserToken] 提取到Token, URI={}, token={}", request.getRequestURI(), token.substring(0, Math.min(8, token.length())));
+        log.info("[AppUserToken] 提取到Token, URI={}, token前8位={}", uri, token.substring(0, Math.min(8, token.length())));
 
         // 2. 校验Token
         AppUserDO user = appUserService.validateToken(token);
         if (user == null) {
-            log.warn("[AppUserToken] Token验证失败, token={}", token.substring(0, Math.min(8, token.length())));
+            log.warn("[AppUserToken] Token验证失败, token前8位={}", token.substring(0, Math.min(8, token.length())));
             chain.doFilter(request, response);
             return;
         }
@@ -84,7 +90,7 @@ public class FabaosiAppUserTokenFilter extends OncePerRequestFilter {
         loginUser.setTenantId(WebFrameworkUtils.getTenantId(request));
         SecurityFrameworkUtils.setLoginUser(loginUser, request);
 
-        log.info("[AppUserToken] 自动登录成功, userId={}, mobile={}", user.getId(), user.getMobile());
+        log.info("[AppUserToken] 自动登录成功, userId={}, mobile={}, URI={}", user.getId(), user.getMobile(), uri);
 
         chain.doFilter(request, response);
     }

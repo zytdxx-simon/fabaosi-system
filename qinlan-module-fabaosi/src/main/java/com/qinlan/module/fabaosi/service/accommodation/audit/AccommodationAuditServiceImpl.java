@@ -338,6 +338,16 @@ public class AccommodationAuditServiceImpl implements AccommodationAuditService 
             }
         }
 
+        // 如果状态为已拒绝，从黑名单表中查询拒绝原因
+        if (submission.getStatus() != null && submission.getStatus() == 2) {
+            List<com.qinlan.module.fabaosi.dal.dataobject.blacklist.BlacklistDO> blacklists = 
+                    blacklistService.getBlacklistBySubmissionId(submission.getId());
+            if (blacklists != null && !blacklists.isEmpty()) {
+                // 取第一条黑名单记录的原因
+                respVO.setRejectReason(blacklists.get(0).getReason());
+            }
+        }
+
         return respVO;
     }
 

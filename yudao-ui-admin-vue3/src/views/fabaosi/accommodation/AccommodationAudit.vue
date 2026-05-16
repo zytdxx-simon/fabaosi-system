@@ -48,7 +48,7 @@
           <el-option label="已拒绝" :value="2" />
         </el-select>
       </el-form-item>
-      <el-form-item>
+      <el-form-item class="!mb-0">
         <el-button type="primary" @click="handleQuery">
           <Icon icon="ep:search" class="mr-5px" /> 搜索
         </el-button>

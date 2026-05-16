@@ -68,4 +68,12 @@ public interface BlacklistService {
      */
     void updateBlacklist(BlacklistUpdateReqVO updateReqVO);
 
+    /**
+     * 根据提交ID查询黑名单记录
+     * 
+     * @param submissionId 提交ID
+     * @return 黑名单记录列表
+     */
+    List<BlacklistDO> getBlacklistBySubmissionId(Long submissionId);
+
 }

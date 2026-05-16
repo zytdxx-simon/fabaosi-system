@@ -182,4 +182,16 @@ public class BlacklistServiceImpl implements BlacklistService {
                 updateReqVO.getActivityId(), updateReqVO.getBlacklistType());
     }
 
+    @Override
+    public List<BlacklistDO> getBlacklistBySubmissionId(Long submissionId) {
+        if (submissionId == null) {
+            return new ArrayList<>();
+        }
+        
+        return blacklistMapper.selectList(
+                new LambdaQueryWrapperX<BlacklistDO>()
+                        .eq(BlacklistDO::getSubmissionId, submissionId)
+        );
+    }
+
 }

@@ -3,10 +3,10 @@ package com.qinlan.module.fabaosi.framework.security.config;
 import cn.iocoder.yudao.framework.security.core.filter.TokenAuthenticationFilter;
 import com.qinlan.module.fabaosi.framework.security.filter.FabaosiAppUserTokenFilter;
 import com.qinlan.module.fabaosi.service.appuser.AppUserService;
+import org.springframework.boot.autoconfigure.AutoConfiguration;
+import org.springframework.boot.autoconfigure.AutoConfigureOrder;
 import org.springframework.context.annotation.Bean;
-import org.springframework.context.annotation.Configuration;
 import org.springframework.core.Ordered;
-import org.springframework.core.annotation.Order;
 import org.springframework.security.config.Customizer;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.annotation.web.configurers.AbstractHttpConfigurer;
@@ -30,7 +30,8 @@ import javax.annotation.Resource;
  *
  * @author 法宝寺
  */
-@Configuration
+@AutoConfiguration
+@AutoConfigureOrder(-1) // 确保在默认 Security 配置之前加载
 public class FabaosiSecurityConfiguration {
 
     @Resource
@@ -53,7 +54,7 @@ public class FabaosiSecurityConfiguration {
      * 具体鉴权由各 Service 方法通过 SecurityFrameworkUtils.getLoginUserId() 判断。
      */
     @Bean
-    @Order(Ordered.HIGHEST_PRECEDENCE)
+    @org.springframework.core.annotation.Order(Ordered.HIGHEST_PRECEDENCE)
     SecurityFilterChain fabaosiAppApiSecurityFilterChain(HttpSecurity http) throws Exception {
         http
                 // 仅匹配 fabaosi 移动端 API
