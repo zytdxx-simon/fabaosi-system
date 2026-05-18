@@ -24,10 +24,10 @@ window.__APP_CONFIG__ = {
   defaultTenant: '',
   
   // 默认用户名
-  defaultUsername: 'admin',
+  //defaultUsername: 'admin',
   
   // 默认密码
-  defaultPassword: 'admin123',
+  //defaultPassword: '123456',
   
   // 移动端基础URL
   mobileBaseUrl: 'https://adm.fabaosi.cn/',
