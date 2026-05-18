@@ -2,7 +2,7 @@
   <div class="mobile-profile">
     <header class="profile-header">
       <h1 class="header-title">我的</h1>
-      <button class="setting-btn" type="button" @click="goToSettings">设置</button>
+     <!-- <button class="setting-btn" type="button" @click="goToSettings">设置</button>-->
     </header>
 
     <main class="scroll-container" v-loading="loading">
@@ -34,7 +34,7 @@
           </div>
         </div>
       </section>
-
+    <!-- 
       <section class="feature-card" aria-label="个人功能">
         <button
           v-for="item in featureItems"
@@ -47,7 +47,7 @@
           <span class="feature-label">{{ item.label }}</span>
         </button>
       </section>
-
+    -->
       <section class="content-card">
         <div class="section-header">
           <h2 class="section-title">我的报名</h2>
@@ -59,7 +59,7 @@
             :key="item.id"
             class="record-item"
             type="button"
-            @click="goToActivityDetail(item.activityId)"
+            @click="viewSubmissionDetail(item)"
           >
             <span class="record-main">
               <strong class="record-title">{{ item.title }}</strong>
@@ -154,6 +154,48 @@
       </div>
     </transition>
 
+    <!-- 报名详情弹层 -->
+    <transition name="logout-fade">
+      <div v-if="showDetailDialog" class="logout-mask" @click.self="closeDetailDialog">
+        <section
+          class="logout-dialog detail-dialog"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="detailDialogTitle"
+        >
+          <div class="detail-dialog-header">
+            <h2 id="detailDialogTitle" class="detail-dialog-title">{{ detailData.activityTitle }}</h2>
+            <span class="status-pill" :class="detailData.statusType">{{ detailData.statusLabel }}</span>
+          </div>
+          
+          <div class="detail-dialog-content">
+            <div v-if="detailData.fieldValues && detailData.fieldValues.length > 0" class="detail-fields">
+              <div v-for="field in detailData.fieldValues" :key="field.fieldCode" class="detail-field-item">
+                <div class="detail-field-label">{{ field.fieldName }}</div>
+                <div class="detail-field-value">{{ field.fieldValue || '-' }}</div>
+              </div>
+            </div>
+            <div v-else class="detail-empty">暂无报名信息</div>
+            
+            <div v-if="detailData.rejectReason" class="detail-reject-reason">
+              <div class="detail-field-label">拒绝原因</div>
+              <div class="detail-field-value reject">{{ detailData.rejectReason }}</div>
+            </div>
+          </div>
+
+          <div class="detail-dialog-actions">
+            <button
+              class="logout-dialog-btn confirm"
+              type="button"
+              @click="closeDetailDialog"
+            >
+              关闭
+            </button>
+          </div>
+        </section>
+      </div>
+    </transition>
+
     <van-tabbar
       v-model="activeTab"
       active-color="#a64d08"
@@ -172,8 +214,8 @@
 <script setup lang="ts">
 import { computed, onMounted, onActivated, reactive, ref } from 'vue'
 import { useRouter } from 'vue-router'
-import { showToast } from 'vant'
-import { MobileProfileApi, type MySubmissionVO, type UserProfileVO } from '@/api/fabaosi/mobile-profile'
+import { showToast, showLoadingToast, closeToast } from 'vant'
+import { MobileProfileApi, type MySubmissionVO, type UserProfileVO, type MySubmissionDetailVO } from '@/api/fabaosi/mobile-profile'
 import { MobileAuthApi } from '@/api/fabaosi/mobile-auth'
 import { getCurrentUser, isMobileTokenValid, removeMobileToken } from '@/utils/mobile-auth'
 
@@ -200,6 +242,17 @@ const loading = ref(false)
 const logoutLoading = ref(false)
 const showLogoutConfirm = ref(false)
 const activeTab = ref('/mobile/profile')
+
+// 报名详情弹层
+const showDetailDialog = ref(false)
+const detailData = reactive({
+  id: 0,
+  activityTitle: '',
+  statusLabel: '',
+  statusType: '',
+  rejectReason: '',
+  fieldValues: [] as Array<{ fieldCode: string; fieldName: string; fieldValue: string }>
+})
 const userInfo = ref<UserProfileVO>({
   userId: 0,
   name: '',
@@ -420,6 +473,42 @@ const goToEdit = () => {
 
 const viewAllRegistrations = () => {
   showToast('查看全部报名')
+}
+
+// 查看报名详情
+const viewSubmissionDetail = async (item: RegistrationDisplay) => {
+  showLoadingToast({ message: '加载中...', forbidClick: true, duration: 0 })
+  
+  try {
+    const detail = await MobileProfileApi.getSubmissionDetail(Number(item.id))
+    
+    detailData.id = detail.id
+    detailData.activityTitle = detail.activityTitle
+    detailData.rejectReason = detail.rejectReason || ''
+    detailData.fieldValues = detail.fieldValues || []
+    
+    // 转换状态显示
+    const statusMap: Record<string, { label: string; type: string }> = {
+      'PENDING': { label: '待确认', type: 'pending' },
+      'APPROVED': { label: '已确认', type: 'confirmed' },
+      'REJECTED': { label: '已拒绝', type: 'rejected' }
+    }
+    const statusInfo = statusMap[detail.status] || { label: detail.status, type: 'pending' }
+    detailData.statusLabel = statusInfo.label
+    detailData.statusType = statusInfo.type
+    
+    showDetailDialog.value = true
+  } catch (error) {
+    console.error('获取报名详情失败:', error)
+    showToast('加载失败，请重试')
+  } finally {
+    closeToast()
+  }
+}
+
+// 关闭详情弹层
+const closeDetailDialog = () => {
+  showDetailDialog.value = false
 }
 
 const applyAccommodation = () => {
@@ -958,6 +1047,94 @@ const confirmLogout = async () => {
     opacity: 0;
     transform: translateY(10px) scale(0.98);
   }
+}
+
+// 报名详情弹层样式
+.detail-dialog {
+  width: min(360px, 90%);
+  max-height: 75vh;
+  padding: 0;
+  overflow: hidden;
+  text-align: left;
+  display: flex;
+  flex-direction: column;
+}
+
+.detail-dialog-header {
+  padding: 20px 18px 14px;
+  border-bottom: 1px solid #e8dcc8;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.detail-dialog-title {
+  margin: 0;
+  font-size: 16px;
+  font-weight: 700;
+  line-height: 1.3;
+  color: #17120c;
+  flex: 1;
+}
+
+.detail-dialog-content {
+  padding: 16px 18px;
+  overflow-y: auto;
+  flex: 1;
+  max-height: 50vh;
+}
+
+.detail-fields {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.detail-field-item {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.detail-field-label {
+  font-size: 12px;
+  color: #8a7a6a;
+  font-weight: 600;
+}
+
+.detail-field-value {
+  font-size: 14px;
+  color: #17120c;
+  line-height: 1.5;
+  word-break: break-word;
+
+  &.reject {
+    color: #c96510;
+    font-weight: 600;
+  }
+}
+
+.detail-empty {
+  text-align: center;
+  padding: 24px 0;
+  font-size: 14px;
+  color: #8a7a6a;
+}
+
+.detail-reject-reason {
+  margin-top: 16px;
+  padding-top: 16px;
+  border-top: 1px dashed #e8dcc8;
+}
+
+.detail-dialog-actions {
+  padding: 14px 18px 18px;
+  border-top: 1px solid #e8dcc8;
+}
+
+.detail-dialog-actions .logout-dialog-btn {
+  width: 100%;
 }
 
 .bottom-spacer {

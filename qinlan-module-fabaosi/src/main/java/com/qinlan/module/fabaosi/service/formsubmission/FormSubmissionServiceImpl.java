@@ -12,6 +12,7 @@ import com.baomidou.mybatisplus.core.toolkit.Wrappers;
 import com.qinlan.module.fabaosi.controller.admin.formsubmission.vo.FormSubmissionPageReqVO;
 import com.qinlan.module.fabaosi.controller.admin.formsubmission.vo.FormSubmissionRespVO;
 import com.qinlan.module.fabaosi.controller.admin.formsubmission.vo.FormSubmissionSubmitReqVO;
+import com.qinlan.module.fabaosi.controller.app.formsubmission.vo.AppMySubmissionDetailRespVO;
 import com.qinlan.module.fabaosi.controller.app.formsubmission.vo.AppMySubmissionRespVO;
 import com.qinlan.module.fabaosi.dal.dataobject.activity.ActivityDO;
 import com.qinlan.module.fabaosi.dal.dataobject.form.FormDO;
@@ -24,6 +25,7 @@ import com.qinlan.module.fabaosi.dal.mysql.activity.ActivityMapper;
 import com.qinlan.module.fabaosi.dal.mysql.formsubmission.FormSubmissionMapper;
 import com.qinlan.module.fabaosi.dal.mysql.formsubmission.FormSubmissionValueMapper;
 import com.qinlan.module.fabaosi.dal.mysql.dict.FabaosiDictDataMapper;
+import com.qinlan.module.fabaosi.dal.mysql.formfield.FormFieldDefMapper;
 import com.qinlan.module.fabaosi.enums.formfield.FormFieldEnums;
 import com.qinlan.module.fabaosi.enums.SubmissionStatusEnum;
 import com.qinlan.module.fabaosi.service.form.FormService;
@@ -69,6 +71,9 @@ public class FormSubmissionServiceImpl implements FormSubmissionService {
 
     @Resource
     private FabaosiDictDataMapper fabaosiDictDataMapper;
+
+    @Resource
+    private FormFieldDefMapper fieldDefMapper;
 
     @Resource
     private com.qinlan.module.fabaosi.service.blacklist.BlacklistService blacklistService;
@@ -1057,5 +1062,140 @@ public class FormSubmissionServiceImpl implements FormSubmissionService {
     @SuppressWarnings("unused")
     private static void unused() {
         Wrappers.lambdaQuery();
+    }
+
+    @Override
+    public AppMySubmissionDetailRespVO getMySubmissionDetail(Long submissionId, Long userId) {
+        if (submissionId == null || userId == null) {
+            return null;
+        }
+
+        // 1. 获取报名记录
+        FormSubmissionDO submission = submissionMapper.selectById(submissionId);
+        if (submission == null) {
+            log.warn("报名记录不存在, submissionId={}", submissionId);
+            return null;
+        }
+
+        // 2. 验证是否是当前用户的报名
+        com.qinlan.module.fabaosi.dal.dataobject.appuser.AppUserDO user = appUserMapper.selectById(userId);
+        if (user == null || user.getMobile() == null) {
+            log.warn("用户不存在或手机号为空, userId={}", userId);
+            return null;
+        }
+        String mobile = user.getMobile();
+        BigDecimal mobileDecimal = new BigDecimal(mobile);
+
+        boolean isOwner = false;
+
+        // 方式1：submitterUserId匹配
+        if (submission.getSubmitterUserId() != null && submission.getSubmitterUserId().equals(userId)) {
+            isOwner = true;
+        }
+
+        // 方式2：在该提交的所有字段值中查找手机号（不限定fieldCode）
+        if (!isOwner) {
+            List<FormSubmissionValueDO> allValues = valueMapper.selectList(
+                    Wrappers.<FormSubmissionValueDO>lambdaQuery()
+                            .eq(FormSubmissionValueDO::getSubmissionId, submissionId)
+            );
+            for (FormSubmissionValueDO value : allValues) {
+                // 检查字符串值
+                if (mobile.equals(value.getValueString())) {
+                    isOwner = true;
+                    break;
+                }
+                // 检查数字值（BigDecimal比较，不依赖toString）
+                if (value.getValueNumber() != null && mobileDecimal.compareTo(value.getValueNumber()) == 0) {
+                    isOwner = true;
+                    break;
+                }
+            }
+        }
+
+        if (!isOwner) {
+            log.warn("无权查看此报名记录, submissionId={}, userId={}, mobile={}", submissionId, userId, mobile);
+            return null;
+        }
+
+        // 3. 构建详情VO
+        AppMySubmissionDetailRespVO detailVO = new AppMySubmissionDetailRespVO();
+        detailVO.setId(submission.getId());
+        detailVO.setActivityId(submission.getBizId());
+        detailVO.setSubmitTime(submission.getCreateTime());
+
+        // 转换状态
+        String status = mapStatusToString(submission.getStatus());
+        detailVO.setStatus(status);
+        // FormSubmissionDO没有rejectReason字段，暂时留空
+        detailVO.setRejectReason("");
+
+        // 4. 获取活动信息
+        ActivityDO activity = activityMapper.selectById(submission.getBizId());
+        if (activity != null) {
+            detailVO.setActivityTitle(activity.getTitle());
+            detailVO.setStartTime(activity.getStartTime());
+            detailVO.setEndTime(activity.getEndTime());
+        }
+
+        // 5. 获取表单字段值
+        List<FormSubmissionValueDO> values = valueMapper.selectList(
+                Wrappers.<FormSubmissionValueDO>lambdaQuery()
+                        .eq(FormSubmissionValueDO::getSubmissionId, submissionId)
+        );
+
+        // 5.1 批量查询字段定义，构建 fieldCode -> label 的映射
+        Set<String> fieldCodes = values.stream()
+                .map(FormSubmissionValueDO::getFieldCode)
+                .collect(Collectors.toSet());
+        List<FormFieldDefDO> fieldDefs = CollUtil.isNotEmpty(fieldCodes)
+                ? fieldDefMapper.selectList(
+                        Wrappers.<FormFieldDefDO>lambdaQuery()
+                                .in(FormFieldDefDO::getFieldCode, fieldCodes)
+                )
+                : Collections.emptyList();
+        final Map<String, FormFieldDefDO> fieldDefMap = fieldDefs.stream()
+                .collect(Collectors.toMap(FormFieldDefDO::getFieldCode, f -> f, (a, b) -> a));
+
+        // 5.2 构建字段值VO列表
+        List<AppMySubmissionDetailRespVO.FieldValueVO> fieldValues = values.stream()
+                .map(value -> {
+                    AppMySubmissionDetailRespVO.FieldValueVO fieldValueVO = new AppMySubmissionDetailRespVO.FieldValueVO();
+                    fieldValueVO.setFieldCode(value.getFieldCode());
+
+                    // 获取字段定义，优先使用label作为显示名称
+                    FormFieldDefDO fieldDef = fieldDefMap.get(value.getFieldCode());
+                    String fieldName = (fieldDef != null && fieldDef.getLabel() != null)
+                            ? fieldDef.getLabel()
+                            : value.getFieldCode();
+                    fieldValueVO.setFieldName(fieldName);
+
+                    // 获取字段值，按照dataType优先级取值
+                    String fieldValue = null;
+                    if (value.getValueString() != null) {
+                        fieldValue = value.getValueString();
+                    } else if (value.getValueNumber() != null) {
+                        // 使用toPlainString避免科学计数法和多余小数位
+                        fieldValue = value.getValueNumber().stripTrailingZeros().toPlainString();
+                    } else if (value.getValueDate() != null) {
+                        fieldValue = value.getValueDate().toString();
+                    } else if (value.getValueText() != null) {
+                        fieldValue = value.getValueText();
+                    }
+
+                    // 字典翻译：如果字段定义关联了字典类型，将值翻译为字典label
+                    if (fieldDef != null && StrUtil.isNotBlank(fieldDef.getOptionDictType()) && fieldValue != null) {
+                        fieldValue = convertDictValueToLabel(fieldDef.getOptionDictType(), fieldValue);
+                    }
+
+                    fieldValueVO.setFieldValue(fieldValue);
+
+                    return fieldValueVO;
+                })
+                .collect(Collectors.toList());
+
+        detailVO.setFieldValues(fieldValues);
+
+        return detailVO;
     }
 }

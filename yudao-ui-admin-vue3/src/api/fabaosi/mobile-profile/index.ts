@@ -61,6 +61,23 @@ export interface MySubmissionVO {
   submitTime: string
 }
 
+// 我的报名详情
+export interface MySubmissionDetailVO {
+  id: number
+  activityId: number
+  activityTitle: string
+  startTime: string
+  endTime: string
+  status: string
+  submitTime: string
+  rejectReason?: string
+  fieldValues: Array<{
+    fieldCode: string
+    fieldName: string
+    fieldValue: string
+  }>
+}
+
 // 更新用户信息请求
 export interface UpdateProfileReqVO {
   name?: string
@@ -83,6 +100,11 @@ export const MobileProfileApi = {
     return await appRequest.get('/fabaosi/mobile-form-submission/my-list', {
       params: { pageSize }
     })
+  },
+
+  // 获取报名详情
+  getSubmissionDetail: async (id: number): Promise<MySubmissionDetailVO> => {
+    return await appRequest.get(`/fabaosi/mobile-form-submission/detail/${id}`)
   },
 
   // 更新用户信息

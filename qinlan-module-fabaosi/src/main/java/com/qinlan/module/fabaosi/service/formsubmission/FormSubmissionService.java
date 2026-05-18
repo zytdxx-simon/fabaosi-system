@@ -4,6 +4,7 @@ import cn.iocoder.yudao.framework.common.pojo.PageResult;
 import com.qinlan.module.fabaosi.controller.admin.formsubmission.vo.FormSubmissionPageReqVO;
 import com.qinlan.module.fabaosi.controller.admin.formsubmission.vo.FormSubmissionRespVO;
 import com.qinlan.module.fabaosi.controller.admin.formsubmission.vo.FormSubmissionSubmitReqVO;
+import com.qinlan.module.fabaosi.controller.app.formsubmission.vo.AppMySubmissionDetailRespVO;
 import com.qinlan.module.fabaosi.controller.app.formsubmission.vo.AppMySubmissionRespVO;
 import com.qinlan.module.fabaosi.dal.dataobject.formsubmission.FormSubmissionDO;
 
@@ -45,5 +46,14 @@ public interface FormSubmissionService {
 
     /** 查询当前用户的报名记录（移动端我的报名） */
     List<AppMySubmissionRespVO> getMySubmissions(Long userId, Integer pageSize);
+
+    /**
+     * 获取我的报名详情
+     *
+     * @param submissionId 提交ID
+     * @param userId 用户ID
+     * @return 报名详情
+     */
+    AppMySubmissionDetailRespVO getMySubmissionDetail(Long submissionId, Long userId);
 
 }

@@ -153,8 +153,10 @@ import { reactive, ref, onMounted } from 'vue'
 import { useRouter, useRoute } from 'vue-router'
 import { MobileProfileApi, type UserProfileVO } from '@/api/fabaosi/mobile-profile'
 import { showToast, showLoadingToast, closeToast } from 'vant'
-import { updateFile } from '@/api/infra/file'
 import { isMobileTokenValid } from '@/utils/mobile-auth'
+import axios from 'axios'
+import { getMobileToken } from '@/utils/mobile-auth'
+import { config } from '@/config/axios/config'
 
 defineOptions({ name: 'MobileEditProfile' })
 
@@ -265,9 +267,27 @@ const onFileChange = async (event: Event) => {
   })
 
   try {
-    const result = await updateFile({ file })
-    form.avatar = result
-    showToast('上传成功')
+    // 使用系统已有的文件上传接口
+    const appBaseUrl = import.meta.env.VITE_BASE_URL + '/app-api'
+    const formData = new FormData()
+    formData.append('file', file)
+    formData.append('directory', 'avatar') // 指定上传目录
+
+    const response = await axios.post(`${appBaseUrl}/infra/file/upload`, formData, {
+      headers: {
+        'Content-Type': 'multipart/form-data',
+        'Authorization': `Bearer ${getMobileToken()}`
+      },
+      timeout: config.request_timeout
+    })
+
+    const res = response.data
+    if (res.code === 0 || res.code === 200) {
+      form.avatar = res.data
+      showToast('上传成功')
+    } else {
+      throw new Error(res.msg || '上传失败')
+    }
   } catch (error) {
     console.error('上传头像失败:', error)
     showToast('上传失败，请重试')

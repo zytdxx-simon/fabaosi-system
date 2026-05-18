@@ -69,4 +69,9 @@ public interface ErrorCodeConstants {
     ErrorCode APP_USER_TOKEN_INVALID = new ErrorCode(1_200_007_004, "登录凭证无效");
     ErrorCode APP_USER_DISABLED = new ErrorCode(1_200_007_005, "账号已被禁用");
 
+    // ========== File Upload 1-200-008-000 ==========
+    ErrorCode UPLOAD_FILE_TYPE_ERROR = new ErrorCode(1_200_008_000, "仅支持上传图片文件");
+    ErrorCode UPLOAD_FILE_SIZE_EXCEED = new ErrorCode(1_200_008_001, "文件大小不能超过5MB");
+    ErrorCode UPLOAD_FILE_FAILED = new ErrorCode(1_200_008_002, "文件上传失败");
+
 }

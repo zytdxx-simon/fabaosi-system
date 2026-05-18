@@ -4,6 +4,7 @@ import cn.iocoder.yudao.framework.common.pojo.CommonResult;
 import cn.iocoder.yudao.framework.security.core.util.SecurityFrameworkUtils;
 import com.qinlan.module.fabaosi.controller.admin.form.vo.FormDetailRespVO;
 import com.qinlan.module.fabaosi.controller.admin.formsubmission.vo.FormSubmissionSubmitReqVO;
+import com.qinlan.module.fabaosi.controller.app.formsubmission.vo.AppMySubmissionDetailRespVO;
 import com.qinlan.module.fabaosi.controller.app.formsubmission.vo.AppMySubmissionRespVO;
 import com.qinlan.module.fabaosi.service.form.FormService;
 import com.qinlan.module.fabaosi.service.formsubmission.FormSubmissionService;
@@ -69,6 +70,16 @@ public class MobileFormSubmissionController {
             return success(java.util.Collections.emptyList());
         }
         return success(submissionService.getMySubmissions(userId, pageSize));
+    }
+
+    @GetMapping("/detail/{id}")
+    @Operation(summary = "获取报名详情（需登录）")
+    public CommonResult<AppMySubmissionDetailRespVO> getSubmissionDetail(@PathVariable("id") Long id) {
+        Long userId = SecurityFrameworkUtils.getLoginUserId();
+        if (userId == null) {
+            return success(null);
+        }
+        return success(submissionService.getMySubmissionDetail(id, userId));
     }
 
 }
