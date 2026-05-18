@@ -21,6 +21,10 @@ public class UnitSaveReqVO {
     @NotEmpty(message = "单元名称不能为空")
     private String name;
 
+    @Schema(description = "性别限制：MAN-男 WOMEN-女 NOLIMIT-不限", requiredMode = Schema.RequiredMode.REQUIRED, example = "WOMEN")
+    @NotEmpty(message = "性别限制不能为空")
+    private String gender;
+
     @Schema(description = "排序")
     private Integer sort;
 

@@ -26,6 +26,10 @@ public class AccommodationAuditRespVO {
     @ExcelProperty("手机号")
     private String phone;
 
+    @Schema(description = "性别（从字段值中提取）：MAN-男 WOMAN-女")
+    @ExcelProperty("性别")
+    private String gender;
+
     @Schema(description = "入驻开始时间")
     @ExcelProperty("入驻开始时间")
     private String liveBeginDate;
@@ -96,6 +100,24 @@ public class AccommodationAuditRespVO {
         private java.math.BigDecimal valueNumber;
         private LocalDateTime valueDate;
         private String valueText;
+    }
+
+    @Data
+    public static class RoomInfoVO {
+        @Schema(description = "床位ID")
+        private Long id;
+        
+        @Schema(description = "房间ID")
+        private Long roomId;
+        
+        @Schema(description = "床位号")
+        private String roomNo;
+        
+        @Schema(description = "性别限制")
+        private String gender;
+        
+        @Schema(description = "床位完整路径")
+        private String fullPath;
     }
 
 }

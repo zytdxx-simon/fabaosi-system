@@ -23,4 +23,7 @@ public class AccommodationAuditReqVO {
     @Schema(description = "是否加入黑名单（status=2时有效）")
     private Boolean addToBlacklist;
 
+    @Schema(description = "分配的房间ID（status=1时可选）")
+    private Long roomId;
+
 }

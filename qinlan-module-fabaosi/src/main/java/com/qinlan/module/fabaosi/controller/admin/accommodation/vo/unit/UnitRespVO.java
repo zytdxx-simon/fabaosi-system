@@ -28,6 +28,10 @@ public class UnitRespVO {
     @ExcelProperty("单元名称")
     private String name;
 
+    @Schema(description = "性别限制：MAN-男 WOMEN-女 NOLIMIT-不限")
+    @ExcelProperty("性别限制")
+    private String gender;
+
     @Schema(description = "排序")
     @ExcelProperty("排序")
     private Integer sort;

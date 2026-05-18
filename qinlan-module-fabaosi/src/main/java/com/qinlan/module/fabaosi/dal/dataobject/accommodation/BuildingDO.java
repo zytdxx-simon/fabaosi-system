@@ -32,6 +32,10 @@ public class BuildingDO extends BaseDO {
      * 楼栋名称
      */
     private String name;
+    /**
+     * 性别限制：MAN-男 WOMEN-女 NOLIMIT-不限
+     */
+    private String gender;
     private Integer sort;
     private String remark;
 

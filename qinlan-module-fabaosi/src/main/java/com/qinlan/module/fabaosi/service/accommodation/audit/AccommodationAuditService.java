@@ -33,8 +33,17 @@ public interface AccommodationAuditService {
      * @param status 状态：1-已通过，2-已拒绝
      * @param reason 拒绝原因
      * @param addToBlacklist 是否加入黑名单
+     * @param roomId 分配的房间ID（通过时可选）
      */
-    void auditAccommodation(Long id, Integer status, String reason, Boolean addToBlacklist);
+    void auditAccommodation(Long id, Integer status, String reason, Boolean addToBlacklist, Long roomId);
+
+    /**
+     * 获取空闲房间列表（根据性别过滤）
+     *
+     * @param gender 性别：MAN-男 WOMAN-女
+     * @return 空闲房间列表
+     */
+    List<AccommodationAuditRespVO.RoomInfoVO> getAvailableRooms(String gender);
 
     /**
      * 批量审核住宿申请

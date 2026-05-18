@@ -1717,9 +1717,22 @@ onMounted(() => {
     width: 320px;
     flex-shrink: 0;
     overflow-y: auto;
+    -webkit-overflow-scrolling: touch; // iOS滚动支持
 
     .tree-card {
       height: 100%;
+      display: flex;
+      flex-direction: column;
+
+      :deep(.el-card__header) {
+        flex-shrink: 0;
+      }
+
+      :deep(.el-card__body) {
+        flex: 1;
+        overflow-y: auto;
+        -webkit-overflow-scrolling: touch;
+      }
 
       .card-header {
         display: flex;
@@ -1757,6 +1770,32 @@ onMounted(() => {
         gap: 4px;
         opacity: 0;
         transition: opacity 0.2s;
+      }
+    }
+  }
+  
+  // 左侧面板滚动条样式
+  @media (max-width: 768px) {
+    .left-panel {
+      width: 100%;
+      max-height: 40vh;
+      
+      &::-webkit-scrollbar {
+        width: 6px;
+      }
+      
+      &::-webkit-scrollbar-track {
+        background: #f1f1f1;
+        border-radius: 3px;
+      }
+      
+      &::-webkit-scrollbar-thumb {
+        background: #c1c1c1;
+        border-radius: 3px;
+        
+        &:hover {
+          background: #a8a8a8;
+        }
       }
     }
   }

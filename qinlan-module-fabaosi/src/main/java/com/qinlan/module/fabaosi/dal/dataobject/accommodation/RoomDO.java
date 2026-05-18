@@ -32,6 +32,10 @@ public class RoomDO extends BaseDO {
      * 房号
      */
     private String roomNo;
+    /**
+     * 性别限制：MAN-男 WOMEN-女 NOLIMIT-不限
+     */
+    private String gender;
     private Integer sort;
     private String remark;
 

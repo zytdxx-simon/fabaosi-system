@@ -78,6 +78,19 @@ export interface MySubmissionDetailVO {
   }>
 }
 
+// 我的住宿申请列表项
+export interface MyAccommodationVO {
+  id: number
+  activityId: number | null
+  activityName: string  // 活动名称-住宿人，如果没有活动则显示"自我申请"
+  guestName: string     // 住宿人姓名
+  gender: string        // 性别
+  checkInDate: string   // 入驻开始时间
+  checkOutDate: string  // 预计离开时间
+  status: string        // PENDING-待审核 APPROVED-已审核通过 REJECTED-已拒绝 ARRANGED-已安排
+  bedPath: string       // 床位完整路径（例如：女众居士寮房/女众居士楼一楼/西一3/1号房间/A床）
+}
+
 // 更新用户信息请求
 export interface UpdateProfileReqVO {
   name?: string
@@ -105,6 +118,13 @@ export const MobileProfileApi = {
   // 获取报名详情
   getSubmissionDetail: async (id: number): Promise<MySubmissionDetailVO> => {
     return await appRequest.get(`/fabaosi/mobile-form-submission/detail/${id}`)
+  },
+
+  // 获取我的住宿申请列表
+  getMyAccommodations: async (pageSize: number = 20): Promise<MyAccommodationVO[]> => {
+    return await appRequest.get('/fabaosi/mobile-form-submission/my-accommodations', {
+      params: { pageSize }
+    })
   },
 
   // 更新用户信息

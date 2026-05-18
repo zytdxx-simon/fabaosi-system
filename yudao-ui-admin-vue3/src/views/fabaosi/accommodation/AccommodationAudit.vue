@@ -103,6 +103,13 @@
       <el-table-column type="selection" width="55" align="center" />
       <el-table-column label="序号" type="index" width="60" align="center" />
       <el-table-column label="姓名" align="center" prop="name" width="100" />
+      <el-table-column label="性别" align="center" prop="gender" width="80">
+        <template #default="scope">
+          <el-tag v-if="scope.row.gender?.toUpperCase() === 'MAN'" type="primary" size="small">男</el-tag>
+          <el-tag v-else-if="scope.row.gender?.toUpperCase() === 'WOMAN'" type="danger" size="small">女</el-tag>
+          <span v-else class="text-gray-400">-</span>
+        </template>
+      </el-table-column>
       <el-table-column label="手机号" align="center" prop="phone" width="120" />
       <el-table-column label="入驻开始时间" align="center" width="130">
         <template #default="scope">
@@ -296,6 +303,65 @@
       </el-button>
     </template>
   </el-dialog>
+
+  <!-- 床位选择对话框 -->
+  <el-dialog
+    v-model="roomSelectVisible"
+    title="选择床位"
+    width="700px"
+    :close-on-click-modal="false"
+    class="bed-select-dialog"
+  >
+    <div class="mb-15px">
+      <el-alert type="info" :closable="false" show-icon>
+        <template #default>
+          为 <strong>{{ currentApplicant.name }}</strong> 
+          选择房间（性别：<el-tag :type="currentApplicant.gender?.toUpperCase() === 'MAN' ? 'primary' : 'danger'" size="small">
+            {{ currentApplicant.gender?.toUpperCase() === 'MAN' ? '男' : '女' }}
+          </el-tag>）
+        </template>
+      </el-alert>
+    </div>
+
+    <el-form label-width="80px" class="bed-select-form">
+      <el-form-item label="选择床位" required>
+        <el-select
+          v-model="selectedBedId"
+          placeholder="请选择空闲床位"
+          class="w-100%"
+          filterable
+        >
+          <el-option
+            v-for="bed in availableBeds"
+            :key="bed.id"
+            :label="bed.fullPath"
+            :value="bed.id"
+          >
+            <div class="flex items-center justify-between">
+              <span>{{ bed.fullPath }}</span>
+              <el-tag type="success" size="small">空闲</el-tag>
+            </div>
+          </el-option>
+        </el-select>
+        <div v-if="availableBeds.length === 0" class="text-danger mt-5px">
+          <Icon icon="ep:warning" class="mr-5px" />
+          没有可用的空闲床位
+        </div>
+      </el-form-item>
+    </el-form>
+
+    <template #footer>
+      <el-button @click="roomSelectVisible = false">取消</el-button>
+      <el-button
+        type="primary"
+        :loading="auditLoading"
+        :disabled="!selectedBedId || availableBeds.length === 0"
+        @click="confirmApproveWithRoom"
+      >
+        确定
+      </el-button>
+    </template>
+  </el-dialog>
 </template>
 
 <script lang="ts" setup>
@@ -332,6 +398,12 @@ const addToBlacklist = ref(false)
 const auditLoading = ref(false)
 const currentAuditId = ref<number>(0)
 const selectedIds = ref<number[]>([]) // 选中的ID列表
+
+// 房间选择相关
+const roomSelectVisible = ref(false)
+const currentApplicant = ref<{ name: string; gender: string; id: number }>({ name: '', gender: '', id: 0 })
+const selectedBedId = ref<number | undefined>(undefined)
+const availableBeds = ref<any[]>([])
 
 const handleSelectionChange = (selection: any[]) => {
   selectedIds.value = selection.map(item => item.id)
@@ -402,12 +474,38 @@ const handleViewDetail = async (row: AccommodationAuditVO) => {
   }
 }
 
-const handleApprove = (row: AccommodationAuditVO) => {
+const handleApprove = async (row: AccommodationAuditVO) => {
   currentAuditId.value = row.id
-  auditType.value = 'approve'
-  auditReason.value = ''
-  addToBlacklist.value = false
-  auditDialogVisible.value = true
+  
+  // 检查是否有性别信息
+  if (!row.gender) {
+    ElMessage.warning('该申请没有性别信息，无法分配房间')
+    return
+  }
+  
+  // 保存当前申请人信息
+  currentApplicant.value = {
+    id: row.id,
+    name: row.name || '',
+    gender: row.gender
+  }
+  
+  // 加载空闲床位列表
+  try {
+    auditLoading.value = true
+    const beds = await AccommodationAuditApi.getAvailableRooms(row.gender)
+    availableBeds.value = beds || []
+    
+    // 无论是否有床位，都打开对话框
+    // 如果列表为空，弹窗内会显示提示
+    selectedBedId.value = undefined
+    roomSelectVisible.value = true
+  } catch (error) {
+    console.error('加载床位列表失败:', error)
+    ElMessage.error('加载床位列表失败')
+  } finally {
+    auditLoading.value = false
+  }
 }
 
 const handleReject = (row: AccommodationAuditVO) => {
@@ -417,6 +515,34 @@ const handleReject = (row: AccommodationAuditVO) => {
   auditReason.value = ''
   addToBlacklist.value = false
   auditDialogVisible.value = true
+}
+
+/** 确认通过并分配床位 */
+const confirmApproveWithRoom = async () => {
+  if (!selectedBedId.value) {
+    ElMessage.warning('请选择床位')
+    return
+  }
+  
+  try {
+    auditLoading.value = true
+    await AccommodationAuditApi.audit({
+      id: currentApplicant.value.id,
+      status: 1,
+      reason: undefined,
+      addToBlacklist: false,
+      roomId: selectedBedId.value
+    })
+    
+    ElMessage.success('审核通过并分配床位成功')
+    roomSelectVisible.value = false
+    await getList()
+  } catch (error) {
+    console.error('审核失败:', error)
+    ElMessage.error('审核失败')
+  } finally {
+    auditLoading.value = false
+  }
 }
 
 /** 批量通过 */
@@ -583,5 +709,106 @@ const parseOptions = (field: any) => {
 
 .text-danger {
   color: #ef4444;
+}
+
+// 床位选择表单样式
+.bed-select-form {
+  @media (max-width: 768px) {
+    :deep(.el-form-item__label) {
+      width: 100% !important;
+      text-align: left !important;
+      margin-bottom: 8px;
+    }
+    
+    :deep(.el-form-item__content) {
+      margin-left: 0 !important;
+    }
+  }
+}
+</style>
+
+<style lang="scss">
+// 床位选择对话框的移动端适配（不使用scoped，因为el-dialog的DOM不在组件内）
+.bed-select-dialog {
+  // 移动端适配
+  @media (max-width: 768px) {
+    width: 95% !important;
+    margin: 0 auto;
+    
+    .el-dialog {
+      margin: 20px auto !important;
+      max-height: 90vh;
+      display: flex;
+      flex-direction: column;
+    }
+    
+    .el-dialog__header {
+      padding: 15px;
+      flex-shrink: 0;
+    }
+    
+    .el-dialog__body {
+      padding: 15px;
+      flex: 1;
+      overflow-y: auto;
+      -webkit-overflow-scrolling: touch;
+    }
+    
+    .el-dialog__footer {
+      padding: 15px;
+      flex-shrink: 0;
+      border-top: 1px solid #ebeef5;
+      background: #fff;
+    }
+    
+    // 表单标签适配 - 左对齐，与上方提示信息对齐
+    .bed-select-form {
+      .el-form-item {
+        display: block !important;
+        
+        .el-form-item__label {
+          width: 100% !important;
+          text-align: left !important;
+          padding: 0 !important;
+          margin-bottom: 8px;
+          font-size: 14px;
+          color: #606266;
+        }
+        
+        .el-form-item__content {
+          margin-left: 0 !important;
+          width: 100% !important;
+        }
+      }
+    }
+    
+    // 单独适配label宽度（如果有其他表单项）
+    .el-form-item__label {
+      width: 70px !important;
+      font-size: 14px;
+    }
+    
+    .el-form-item__content {
+      margin-left: 70px !important;
+    }
+    
+    // 下拉框适配
+    .el-select {
+      width: 100% !important;
+    }
+    
+    // 按钮适配 - 确保按钮足够大易于点击
+    .el-dialog__footer {
+      display: flex;
+      gap: 10px;
+      
+      .el-button {
+        flex: 1;
+        min-width: 0;
+        padding: 12px 20px;
+        font-size: 15px;
+      }
+    }
+  }
 }
 </style>

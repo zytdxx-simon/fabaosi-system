@@ -89,8 +89,9 @@
                 入住：{{ item.checkIn }}
                 <span class="inline-gap">离寺：{{ item.checkOut }}</span>
               </span>
+              <span v-if="item.bedPath" class="record-desc bed-path">床位：{{ item.bedPath }}</span>
             </span>
-            <span class="status-pill confirmed">{{ item.status }}</span>
+            <span class="status-pill" :class="getAccommodationStatusType(item.status)">{{ item.status }}</span>
           </button>
         </div>
       </section>
@@ -215,7 +216,7 @@
 import { computed, onMounted, onActivated, reactive, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import { showToast, showLoadingToast, closeToast } from 'vant'
-import { MobileProfileApi, type MySubmissionVO, type UserProfileVO, type MySubmissionDetailVO } from '@/api/fabaosi/mobile-profile'
+import { MobileProfileApi, type MySubmissionVO, type UserProfileVO, type MySubmissionDetailVO, type MyAccommodationVO } from '@/api/fabaosi/mobile-profile'
 import { MobileAuthApi } from '@/api/fabaosi/mobile-auth'
 import { getCurrentUser, isMobileTokenValid, removeMobileToken } from '@/utils/mobile-auth'
 
@@ -264,6 +265,7 @@ const userInfo = ref<UserProfileVO>({
   avatar: ''
 })
 const mySubmissions = ref<MySubmissionVO[]>([])
+const myAccommodations = ref<MyAccommodationVO[]>([])
 
 const stats = reactive({
   activityCount: 0,
@@ -307,15 +309,20 @@ const fallbackRegistrations: RegistrationDisplay[] = [
   }
 ]
 
-const accommodationRecords = [
-  {
-    id: 1,
-    title: '男众寮房',
-    checkIn: '2025年4月15日',
-    checkOut: '2025年4月21日',
-    status: '已安排'
+const accommodationRecords = computed(() => {
+  if (!myAccommodations.value.length) {
+    return []
   }
-]
+  
+  return myAccommodations.value.slice(0, 3).map(item => ({
+    id: item.id,
+    title: `${item.activityName} - ${item.guestName}`,
+    checkIn: formatDate(item.checkInDate),
+    checkOut: formatDate(item.checkOutDate),
+    status: getAccommodationStatusLabel(item.status),
+    bedPath: item.bedPath
+  }))
+})
 
 const displayStats = computed(() => ({
   activityCount: stats.activityCount || 3,
@@ -365,6 +372,44 @@ const loadMySubmissions = async () => {
   }
 }
 
+const loadMyAccommodations = async () => {
+  try {
+    myAccommodations.value = await MobileProfileApi.getMyAccommodations(20)
+  } catch (error) {
+    console.error('加载住宿申请列表失败:', error)
+  }
+}
+
+const formatDate = (dateStr?: string): string => {
+  if (!dateStr) return ''
+  const date = new Date(dateStr)
+  if (Number.isNaN(date.getTime())) return dateStr
+  const year = date.getFullYear()
+  const month = date.getMonth() + 1
+  const day = date.getDate()
+  return `${year}年${month}月${day}日`
+}
+
+const getAccommodationStatusLabel = (status: string): string => {
+  const map: Record<string, string> = {
+    PENDING: '待审核',
+    APPROVED: '已审核通过',
+    REJECTED: '已拒绝',
+    ARRANGED: '已安排'
+  }
+  return map[status] || '待审核'
+}
+
+const getAccommodationStatusType = (status: string): string => {
+  const map: Record<string, string> = {
+    PENDING: 'pending',
+    APPROVED: 'confirmed',
+    REJECTED: 'rejected',
+    ARRANGED: 'confirmed'
+  }
+  return map[status] || 'pending'
+}
+
 onMounted(async () => {
   if (!isMobileTokenValid()) {
     router.push('/mobile/user/login?redirect=' + encodeURIComponent('/mobile/profile'))
@@ -372,7 +417,7 @@ onMounted(async () => {
   }
 
   loading.value = true
-  await Promise.all([loadUserInfo(), loadMySubmissions()])
+  await Promise.all([loadUserInfo(), loadMySubmissions(), loadMyAccommodations()])
   loading.value = false
 })
 
@@ -380,7 +425,7 @@ onMounted(async () => {
 onActivated(async () => {
   if (isMobileTokenValid()) {
     loading.value = true
-    await Promise.all([loadUserInfo(), loadMySubmissions()])
+    await Promise.all([loadUserInfo(), loadMySubmissions(), loadMyAccommodations()])
     loading.value = false
   }
 })

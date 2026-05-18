@@ -20,9 +20,9 @@ public class RoomTypeRespVO {
     @ExcelProperty("名称")
     private String name;
 
-    @Schema(description = "性别限制：0-男 1-女 2-不限", example = "1")
+    @Schema(description = "性别限制：MAN-男 WOMEN-女 NOLIMIT-不限", example = "WOMEN")
     @ExcelProperty("性别限制")
-    private Integer gender;
+    private String gender;
 
     @Schema(description = "排序", example = "1")
     @ExcelProperty("排序")

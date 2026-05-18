@@ -18,9 +18,19 @@ export interface AccommodationAuditVO {
   valueMap?: Record<string, any>
   name?: string
   phone?: string
+  gender?: string  // 性别：MAN-男 WOMAN-女
   creator?: string
   creatorName?: string
   createTime?: string
+}
+
+// 空闲床位信息VO
+export interface AvailableBedVO {
+  id: number      // 床位ID
+  roomId: number  // 房间ID
+  roomNo: string  // 床位号
+  gender: string  // 性别限制
+  fullPath: string // 完整路径
 }
 
 export const AccommodationAuditApi = {
@@ -37,6 +47,7 @@ export const AccommodationAuditApi = {
     status: number
     reason?: string
     addToBlacklist?: boolean
+    roomId?: number  // 分配的床位ID
   }) => {
     return await request.put({ url: '/fabaosi/accommodation/audit/audit', data })
   },
@@ -52,5 +63,10 @@ export const AccommodationAuditApi = {
 
   exportExcel: async (params: any) => {
     return await request.download({ url: '/fabaosi/accommodation/audit/export-excel', params })
+  },
+
+  // 获取空闲床位列表（根据性别过滤）
+  getAvailableRooms: async (gender: string): Promise<AvailableBedVO[]> => {
+    return await request.get({ url: '/fabaosi/accommodation/audit/available-rooms', params: { gender } })
   }
 }

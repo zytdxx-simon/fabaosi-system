@@ -4,6 +4,7 @@ import cn.iocoder.yudao.framework.common.pojo.CommonResult;
 import cn.iocoder.yudao.framework.security.core.util.SecurityFrameworkUtils;
 import com.qinlan.module.fabaosi.controller.admin.form.vo.FormDetailRespVO;
 import com.qinlan.module.fabaosi.controller.admin.formsubmission.vo.FormSubmissionSubmitReqVO;
+import com.qinlan.module.fabaosi.controller.app.formsubmission.vo.AppMyAccommodationRespVO;
 import com.qinlan.module.fabaosi.controller.app.formsubmission.vo.AppMySubmissionDetailRespVO;
 import com.qinlan.module.fabaosi.controller.app.formsubmission.vo.AppMySubmissionRespVO;
 import com.qinlan.module.fabaosi.service.form.FormService;
@@ -80,6 +81,16 @@ public class MobileFormSubmissionController {
             return success(null);
         }
         return success(submissionService.getMySubmissionDetail(id, userId));
+    }
+
+    @GetMapping("/my-accommodations")
+    @Operation(summary = "获取当前用户的住宿申请列表（需登录）")
+    public CommonResult<List<AppMyAccommodationRespVO>> getMyAccommodations(@RequestParam(value = "pageSize", defaultValue = "20") Integer pageSize) {
+        Long userId = SecurityFrameworkUtils.getLoginUserId();
+        if (userId == null) {
+            return success(java.util.Collections.emptyList());
+        }
+        return success(submissionService.getMyAccommodations(userId, pageSize));
     }
 
 }

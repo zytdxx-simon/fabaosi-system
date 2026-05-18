@@ -6,9 +6,9 @@
       </el-form-item>
       <el-form-item label="适用性别" prop="gender">
         <el-select v-model="formData.gender" placeholder="请选择适用性别" class="w-100%">
-          <el-option label="不限" :value="0" />
-          <el-option label="女众" :value="1" />
-          <el-option label="男众" :value="2" />
+          <el-option label="不限" value="NOLIMIT" />
+          <el-option label="女众" value="WOMAN" />
+          <el-option label="男众" value="MAN" />
         </el-select>
       </el-form-item>
       <el-form-item label="排序" prop="sort">
@@ -42,7 +42,7 @@ const title = ref('')
 const formRef = ref()
 const formData = ref<RoomTypeVO>({
   name: '',
-  gender: 0,
+  gender: 'NOLIMIT',
   sort: 0,
   status: 0,
   remark: ''
@@ -65,7 +65,7 @@ const open = (type: string, id?: number) => {
 const resetForm = () => {
   formData.value = {
     name: '',
-    gender: 0,
+    gender: 'NOLIMIT',
     sort: 0,
     status: 0,
     remark: ''
@@ -76,6 +76,10 @@ const resetForm = () => {
 const loadData = async (id: number) => {
   const data = await RoomTypeApi.get(id)
   formData.value = data
+  // 标准化gender值为大写，确保与el-option的value匹配
+  if (formData.value.gender) {
+    formData.value.gender = formData.value.gender.toUpperCase()
+  }
 }
 
 const handleSubmit = async () => {

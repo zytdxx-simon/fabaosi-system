@@ -56,7 +56,8 @@ public class AccommodationAuditController {
                 reqVO.getId(),
                 reqVO.getStatus(),
                 reqVO.getReason(),
-                reqVO.getAddToBlacklist()
+                reqVO.getAddToBlacklist(),
+                reqVO.getRoomId()
         );
         return success(true);
     }
@@ -83,6 +84,14 @@ public class AccommodationAuditController {
         reqVO.setPageSize(200); // 最多导岀200条
         List<AccommodationAuditRespVO> list = accommodationAuditService.getAccommodationAuditList(reqVO);
         ExcelUtils.write(response, "住宿审核列表.xls", "住宿审核列表", AccommodationAuditRespVO.class, list);
+    }
+
+    @GetMapping("/available-rooms")
+    @Operation(summary = "获取空闲房间列表")
+    @Parameter(name = "gender", description = "性别：MAN-男 WOMAN-女", required = true)
+    @PreAuthorize("@ss.hasPermission('fabaosi:accommodation:audit:query')")
+    public CommonResult<List<AccommodationAuditRespVO.RoomInfoVO>> getAvailableRooms(@RequestParam("gender") String gender) {
+        return success(accommodationAuditService.getAvailableRooms(gender));
     }
 
 }

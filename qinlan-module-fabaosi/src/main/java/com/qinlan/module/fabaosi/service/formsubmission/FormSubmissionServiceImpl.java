@@ -14,6 +14,7 @@ import com.qinlan.module.fabaosi.controller.admin.formsubmission.vo.FormSubmissi
 import com.qinlan.module.fabaosi.controller.admin.formsubmission.vo.FormSubmissionSubmitReqVO;
 import com.qinlan.module.fabaosi.controller.app.formsubmission.vo.AppMySubmissionDetailRespVO;
 import com.qinlan.module.fabaosi.controller.app.formsubmission.vo.AppMySubmissionRespVO;
+import com.qinlan.module.fabaosi.controller.app.formsubmission.vo.AppMyAccommodationRespVO;
 import com.qinlan.module.fabaosi.dal.dataobject.activity.ActivityDO;
 import com.qinlan.module.fabaosi.dal.dataobject.form.FormDO;
 import com.qinlan.module.fabaosi.dal.dataobject.form.FormFieldDO;
@@ -21,11 +22,25 @@ import com.qinlan.module.fabaosi.dal.dataobject.formfield.FormFieldDefDO;
 import com.qinlan.module.fabaosi.dal.dataobject.formsubmission.FormSubmissionDO;
 import com.qinlan.module.fabaosi.dal.dataobject.formsubmission.FormSubmissionValueDO;
 import com.qinlan.module.fabaosi.dal.dataobject.dict.FabaosiDictDataDO;
+import com.qinlan.module.fabaosi.dal.dataobject.accommodation.BedDO;
+import com.qinlan.module.fabaosi.dal.dataobject.accommodation.BedOccupancyDO;
+import com.qinlan.module.fabaosi.dal.dataobject.accommodation.ResidentDO;
+import com.qinlan.module.fabaosi.dal.dataobject.accommodation.RoomDO;
+import com.qinlan.module.fabaosi.dal.dataobject.accommodation.UnitDO;
+import com.qinlan.module.fabaosi.dal.dataobject.accommodation.BuildingDO;
+import com.qinlan.module.fabaosi.dal.dataobject.accommodation.RoomTypeDO;
 import com.qinlan.module.fabaosi.dal.mysql.activity.ActivityMapper;
 import com.qinlan.module.fabaosi.dal.mysql.formsubmission.FormSubmissionMapper;
 import com.qinlan.module.fabaosi.dal.mysql.formsubmission.FormSubmissionValueMapper;
 import com.qinlan.module.fabaosi.dal.mysql.dict.FabaosiDictDataMapper;
 import com.qinlan.module.fabaosi.dal.mysql.formfield.FormFieldDefMapper;
+import com.qinlan.module.fabaosi.dal.mysql.accommodation.BedMapper;
+import com.qinlan.module.fabaosi.dal.mysql.accommodation.BedOccupancyMapper;
+import com.qinlan.module.fabaosi.dal.mysql.accommodation.ResidentMapper;
+import com.qinlan.module.fabaosi.dal.mysql.accommodation.RoomMapper;
+import com.qinlan.module.fabaosi.dal.mysql.accommodation.UnitMapper;
+import com.qinlan.module.fabaosi.dal.mysql.accommodation.BuildingMapper;
+import com.qinlan.module.fabaosi.dal.mysql.accommodation.RoomTypeMapper;
 import com.qinlan.module.fabaosi.enums.formfield.FormFieldEnums;
 import com.qinlan.module.fabaosi.enums.SubmissionStatusEnum;
 import com.qinlan.module.fabaosi.service.form.FormService;
@@ -83,6 +98,27 @@ public class FormSubmissionServiceImpl implements FormSubmissionService {
 
     @Resource
     private com.qinlan.module.fabaosi.dal.mysql.appuser.AppUserMapper appUserMapper;
+
+    @Resource
+    private BedMapper bedMapper;
+
+    @Resource
+    private BedOccupancyMapper bedOccupancyMapper;
+
+    @Resource
+    private ResidentMapper residentMapper;
+
+    @Resource
+    private RoomMapper roomMapper;
+
+    @Resource
+    private UnitMapper unitMapper;
+
+    @Resource
+    private BuildingMapper buildingMapper;
+
+    @Resource
+    private RoomTypeMapper roomTypeMapper;
 
     @Override
     @Transactional(rollbackFor = Exception.class)
@@ -1197,5 +1233,270 @@ public class FormSubmissionServiceImpl implements FormSubmissionService {
         detailVO.setFieldValues(fieldValues);
 
         return detailVO;
+    }
+
+    @Override
+    public List<AppMyAccommodationRespVO> getMyAccommodations(Long userId, Integer pageSize) {
+        if (userId == null) {
+            return Collections.emptyList();
+        }
+        
+        // 1. 获取当前用户的手机号
+        com.qinlan.module.fabaosi.dal.dataobject.appuser.AppUserDO user = appUserMapper.selectById(userId);
+        if (user == null || user.getMobile() == null) {
+            log.warn("用户不存在或手机号为空, userId={}", userId);
+            return Collections.emptyList();
+        }
+        String mobile = user.getMobile();
+        log.info("查询用户住宿申请记录, userId={}, mobile={}", userId, mobile);
+        
+        int limit = pageSize != null && pageSize > 0 ? pageSize : 20;
+        
+        // 2. 通过手机号在 form_submission_value 表中查找住宿申请的 submission_id
+        List<FormSubmissionValueDO> mobileValues = valueMapper.selectList(
+                Wrappers.<FormSubmissionValueDO>lambdaQuery()
+                        .eq(FormSubmissionValueDO::getFieldCode, "mobile")
+                        .eq(FormSubmissionValueDO::getValueString, mobile)
+        );
+        
+        // 同时也尝试数字匹配
+        List<FormSubmissionValueDO> mobileNumberValues = valueMapper.selectList(
+                Wrappers.<FormSubmissionValueDO>lambdaQuery()
+                        .eq(FormSubmissionValueDO::getFieldCode, "mobile")
+                        .eq(FormSubmissionValueDO::getValueNumber, new BigDecimal(mobile))
+        );
+        
+        // 合并去重
+        Set<Long> submissionIdsByMobile = new HashSet<>();
+        mobileValues.forEach(v -> submissionIdsByMobile.add(v.getSubmissionId()));
+        mobileNumberValues.forEach(v -> submissionIdsByMobile.add(v.getSubmissionId()));
+        
+        if (submissionIdsByMobile.isEmpty()) {
+            log.info("未找到用户住宿申请记录, userId={}, mobile={}", userId, mobile);
+            return Collections.emptyList();
+        }
+        
+        log.info("找到住宿申请记录ID列表, userId={}, count={}, ids={}", userId, submissionIdsByMobile.size(), submissionIdsByMobile);
+        
+        // 3. 查询住宿申请主表记录（biz_type='accommodation'），按提交时间倒序
+        List<FormSubmissionDO> submissions = submissionMapper.selectList(
+                Wrappers.<FormSubmissionDO>lambdaQuery()
+                        .in(FormSubmissionDO::getId, submissionIdsByMobile)
+                        .eq(FormSubmissionDO::getBizType, "accommodation")
+                        .orderByDesc(FormSubmissionDO::getSubmitTime)
+                        .last("LIMIT " + limit)
+        );
+        
+        if (CollUtil.isEmpty(submissions)) {
+            return Collections.emptyList();
+        }
+        
+        // 4. 批量提取所有submission_id用于查询字段值
+        List<Long> submissionIds = CollectionUtils.convertList(submissions, FormSubmissionDO::getId);
+        
+        // 5. 批量查询所有字段值
+        List<FormSubmissionValueDO> allValues = valueMapper.selectList(
+                Wrappers.<FormSubmissionValueDO>lambdaQuery()
+                        .in(FormSubmissionValueDO::getSubmissionId, submissionIds)
+        );
+        Map<Long, List<FormSubmissionValueDO>> valuesBySubId = allValues.stream()
+                .collect(Collectors.groupingBy(FormSubmissionValueDO::getSubmissionId));
+        
+        // 6. 批量查询活动信息（如果有bizId）
+        Set<Long> activityIds = submissions.stream()
+                .map(FormSubmissionDO::getBizId)
+                .filter(id -> id != null)
+                .collect(Collectors.toSet());
+        Map<Long, ActivityDO> activityMap = Collections.emptyMap();
+        if (CollUtil.isNotEmpty(activityIds)) {
+            List<ActivityDO> activities = activityMapper.selectBatchIds(activityIds);
+            activityMap = activities.stream()
+                    .collect(Collectors.toMap(ActivityDO::getId, a -> a, (a, b) -> a));
+        }
+        
+        // 7. 批量查询住宿人员信息（Resident）
+        // 通过submissionId关联到Resident的sourceSubmissionId
+        List<ResidentDO> residents = residentMapper.selectList(
+                Wrappers.<ResidentDO>lambdaQuery()
+                        .in(ResidentDO::getSourceSubmissionId, submissionIds)
+        );
+        Map<Long, ResidentDO> residentBySubmissionId = residents.stream()
+                .collect(Collectors.toMap(ResidentDO::getSourceSubmissionId, r -> r, (a, b) -> a));
+        
+        // 8. 批量查询床位入住记录（BedOccupancy）
+        Set<Long> residentIds = residents.stream()
+                .map(ResidentDO::getId)
+                .collect(Collectors.toSet());
+        List<BedOccupancyDO> occupancies = Collections.emptyList();
+        if (CollUtil.isNotEmpty(residentIds)) {
+            occupancies = bedOccupancyMapper.selectList(
+                    Wrappers.<BedOccupancyDO>lambdaQuery()
+                            .in(BedOccupancyDO::getResidentId, residentIds)
+                            .eq(BedOccupancyDO::getStatus, 0) // 0-在住
+            );
+        }
+        Map<Long, BedOccupancyDO> occupancyByResidentId = occupancies.stream()
+                .collect(Collectors.toMap(BedOccupancyDO::getResidentId, o -> o, (a, b) -> a));
+        
+        // 9. 批量查询床位信息
+        Set<Long> bedIds = occupancies.stream()
+                .map(BedOccupancyDO::getBedId)
+                .collect(Collectors.toSet());
+        Map<Long, BedDO> bedMap = Collections.emptyMap();
+        if (CollUtil.isNotEmpty(bedIds)) {
+            List<BedDO> beds = bedMapper.selectBatchIds(bedIds);
+            bedMap = beds.stream()
+                    .collect(Collectors.toMap(BedDO::getId, b -> b, (a, b) -> a));
+        }
+        
+        // 10. 批量查询房间信息
+        Set<Long> roomIds = bedMap.values().stream()
+                .map(BedDO::getRoomId)
+                .collect(Collectors.toSet());
+        Map<Long, RoomDO> roomMap = Collections.emptyMap();
+        if (CollUtil.isNotEmpty(roomIds)) {
+            List<RoomDO> rooms = roomMapper.selectBatchIds(roomIds);
+            roomMap = rooms.stream()
+                    .collect(Collectors.toMap(RoomDO::getId, r -> r, (a, b) -> a));
+        }
+        
+        // 11. 批量查询单元信息
+        Set<Long> unitIds = roomMap.values().stream()
+                .map(RoomDO::getUnitId)
+                .filter(unitId -> unitId != null)
+                .collect(Collectors.toSet());
+        Map<Long, UnitDO> unitMap = Collections.emptyMap();
+        if (CollUtil.isNotEmpty(unitIds)) {
+            List<UnitDO> units = unitMapper.selectBatchIds(unitIds);
+            unitMap = units.stream()
+                    .collect(Collectors.toMap(UnitDO::getId, u -> u, (a, b) -> a));
+        }
+        
+        // 12. 批量查询楼栋信息
+        Set<Long> buildingIds = unitMap.values().stream()
+                .map(UnitDO::getBuildingId)
+                .filter(buildingId -> buildingId != null)
+                .collect(Collectors.toSet());
+        Map<Long, BuildingDO> buildingMap = Collections.emptyMap();
+        if (CollUtil.isNotEmpty(buildingIds)) {
+            List<BuildingDO> buildings = buildingMapper.selectBatchIds(buildingIds);
+            buildingMap = buildings.stream()
+                    .collect(Collectors.toMap(BuildingDO::getId, b -> b, (a, b) -> a));
+        }
+        
+        // 13. 批量查询房型信息
+        Set<Long> roomTypeIds = buildingMap.values().stream()
+                .map(BuildingDO::getRoomTypeId)
+                .filter(roomTypeId -> roomTypeId != null)
+                .collect(Collectors.toSet());
+        Map<Long, RoomTypeDO> roomTypeMap = Collections.emptyMap();
+        if (CollUtil.isNotEmpty(roomTypeIds)) {
+            List<RoomTypeDO> roomTypes = roomTypeMapper.selectBatchIds(roomTypeIds);
+            roomTypeMap = roomTypes.stream()
+                    .collect(Collectors.toMap(RoomTypeDO::getId, rt -> rt, (a, b) -> a));
+        }
+        
+        // 14. 组装VO列表
+        List<AppMyAccommodationRespVO> result = new ArrayList<>();
+        for (FormSubmissionDO sub : submissions) {
+            AppMyAccommodationRespVO vo = new AppMyAccommodationRespVO();
+            vo.setId(sub.getId());
+            vo.setActivityId(sub.getBizId());
+            vo.setStatus(mapStatusToString(sub.getStatus()));
+            
+            // 获取字段值
+            List<FormSubmissionValueDO> values = valuesBySubId.getOrDefault(sub.getId(), Collections.emptyList());
+            
+            // 提取姓名、性别、入住时间、离开时间
+            String guestName = null;
+            String gender = null;
+            java.time.LocalDateTime checkInDate = null;
+            java.time.LocalDateTime checkOutDate = null;
+            
+            for (FormSubmissionValueDO value : values) {
+                String fieldCode = value.getFieldCode();
+                if ("zhusuname".equals(fieldCode)) {
+                    guestName = value.getValueString();
+                } else if ("gender".equals(fieldCode) || "xingbie".equals(fieldCode)) {
+                    gender = value.getValueString();
+                } else if ("zhurtime".equals(fieldCode) || "checkInDate".equals(fieldCode)) {
+                    if (value.getValueDate() != null) {
+                        checkInDate = value.getValueDate();
+                    }
+                } else if ("churtime".equals(fieldCode) || "checkOutDate".equals(fieldCode)) {
+                    if (value.getValueDate() != null) {
+                        checkOutDate = value.getValueDate();
+                    }
+                }
+            }
+            
+            vo.setGuestName(guestName);
+            vo.setGender(gender);
+            vo.setCheckInDate(checkInDate);
+            vo.setCheckOutDate(checkOutDate);
+            
+            // 活动名称
+            if (sub.getBizId() != null) {
+                ActivityDO activity = activityMap.get(sub.getBizId());
+                if (activity != null) {
+                    vo.setActivityName(activity.getTitle());
+                } else {
+                    vo.setActivityName("自我申请");
+                }
+            } else {
+                vo.setActivityName("自我申请");
+            }
+            
+            // 如果有活动ID但找不到活动，也显示"自我申请"
+            if (vo.getActivityName() == null) {
+                vo.setActivityName("自我申请");
+            }
+            
+            // 如果有入住记录，拼接床位路径
+            ResidentDO resident = residentBySubmissionId.get(sub.getId());
+            if (resident != null) {
+                BedOccupancyDO occupancy = occupancyByResidentId.get(resident.getId());
+                if (occupancy != null) {
+                    BedDO bed = bedMap.get(occupancy.getBedId());
+                    if (bed != null) {
+                        RoomDO room = roomMap.get(bed.getRoomId());
+                        if (room != null) {
+                            // 拼接路径：房型/楼栋/单元/房间/床位
+                            List<String> pathParts = new ArrayList<>();
+                            
+                            UnitDO unit = room.getUnitId() != null ? unitMap.get(room.getUnitId()) : null;
+                            if (unit != null) {
+                                BuildingDO building = unit.getBuildingId() != null ? buildingMap.get(unit.getBuildingId()) : null;
+                                if (building != null) {
+                                    RoomTypeDO roomType = building.getRoomTypeId() != null ? roomTypeMap.get(building.getRoomTypeId()) : null;
+                                    if (roomType != null) {
+                                        pathParts.add(roomType.getName());
+                                    }
+                                    pathParts.add(building.getName());
+                                }
+                                pathParts.add(unit.getName());
+                            }
+                            
+                            pathParts.add(room.getRoomNo());
+                            
+                            // 添加床位号
+                            if (bed.getBedNo() != null) {
+                                pathParts.add(bed.getBedNo());
+                            }
+                            
+                            vo.setBedPath(String.join("/", pathParts));
+                            
+                            // 如果已安排床位，更新状态为"已安排"
+                            vo.setStatus("ARRANGED");
+                        }
+                    }
+                }
+            }
+            
+            result.add(vo);
+        }
+        
+        log.info("返回用户住宿申请列表, userId={}, count={}", userId, result.size());
+        return result;
     }
 }

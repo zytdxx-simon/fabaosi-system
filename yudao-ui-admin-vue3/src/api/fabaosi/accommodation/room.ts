@@ -4,6 +4,7 @@ export interface RoomVO {
   id?: number
   unitId: number
   roomNo: string
+  gender: string  // 性别限制：MAN-男 WOMEN-女 NOLIMIT-不限
   sort?: number
   status?: number
   createTime?: Date
