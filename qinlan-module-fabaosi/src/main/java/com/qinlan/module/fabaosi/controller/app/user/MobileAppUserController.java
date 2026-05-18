@@ -6,6 +6,7 @@ import com.qinlan.module.fabaosi.controller.app.user.vo.AppUserLoginReqVO;
 import com.qinlan.module.fabaosi.controller.app.user.vo.AppUserLoginRespVO;
 import com.qinlan.module.fabaosi.controller.app.user.vo.AppUserProfileRespVO;
 import com.qinlan.module.fabaosi.controller.app.user.vo.AppUserRegisterReqVO;
+import com.qinlan.module.fabaosi.controller.app.user.vo.AppUserUpdateReqVO;
 import com.qinlan.module.fabaosi.dal.dataobject.appuser.AppUserDO;
 import com.qinlan.module.fabaosi.service.appuser.AppUserService;
 import io.swagger.v3.oas.annotations.Operation;
@@ -90,5 +91,18 @@ public class MobileAppUserController {
         respVO.setBuddhistExperience(user.getBuddhistExperience());
         respVO.setAvatar(user.getAvatar());
         return success(respVO);
+    }
+
+    @PutMapping("/update")
+    @Operation(summary = "更新用户信息（需登录）")
+    public CommonResult<Boolean> updateUser(@Valid @RequestBody AppUserUpdateReqVO reqVO) {
+        Long userId = SecurityFrameworkUtils.getLoginUserId();
+        if (userId == null) {
+            throw exception(APP_USER_TOKEN_INVALID);
+        }
+        // 设置用户ID
+        reqVO.setUserId(userId);
+        appUserService.updateUser(reqVO);
+        return success(true);
     }
 }

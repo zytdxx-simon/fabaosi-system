@@ -94,3 +94,6 @@ location VARCHAR(200) COMMENT '活动地点',
 
 
 仔细看这两张图片中的样式，先还原到第一版的样式（后台代码如果正确不用还原），我的报名的样式仔细看住宿申请的样式仔细看。当然内容仍然是上面你给出的内容，样式要和这个图片中的细节一样！
+
+
+如图是D:\zhangyt\zhangyt\code\fabaosi\ruoyi-vue-pro\yudao-ui-admin-vue3\src\views\fabaosi\mobile-activity\profile.vue 文件，请参考如图的样式，注意每个细节，来修改这个文件。图一是上半部分，图二是下半部分

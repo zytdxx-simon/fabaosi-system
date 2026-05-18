@@ -11,7 +11,7 @@
     <main class="login-container">
       <div class="logo-section">
         <div class="logo-placeholder">
-          <van-icon name="user-circle-o" size="64" color="#d7aa4d" />
+          <van-icon name="user-circle-o" size="64" color="#d46f14" />
         </div>
         <p class="welcome-text">欢迎回来</p>
         <p class="sub-text">登录后享受更多服务</p>
@@ -149,8 +149,8 @@ const goToRegister = () => {
 <style scoped lang="scss">
 .mobile-login {
   min-height: 100vh;
-  background: #1b1b1b;
-  color: #f3f3f3;
+  color: #17130f;
+  background: #fbfaf5;
 }
 
 .top-bar {
@@ -160,28 +160,29 @@ const goToRegister = () => {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  height: 92px;
-  padding: 28px 18px 0;
-  background: #5a5a5a;
+  height: 52px;
+  padding: 0 16px;
+  background: rgb(255 255 255 / 96%);
+  border-bottom: 1px solid #eee6d7;
 }
 
 .top-title {
-  font-size: 22px;
-  font-weight: 500;
-  letter-spacing: 1px;
+  font-size: 17px;
+  font-weight: 700;
+  letter-spacing: 0;
 }
 
 .icon-btn {
   display: inline-flex;
-  align-items: center;
-  justify-content: center;
   width: 36px;
   height: 36px;
   padding: 0;
-  border: 0;
+  font-size: 24px;
+  color: #17130f;
   background: transparent;
-  color: #f5f5f5;
-  font-size: 28px;
+  border: 0;
+  align-items: center;
+  justify-content: center;
 }
 
 .icon-btn-placeholder {
@@ -189,42 +190,59 @@ const goToRegister = () => {
 }
 
 .login-container {
-  padding: 40px 22px 0;
   max-width: 400px;
+  padding: 26px 16px 0;
   margin: 0 auto;
 }
 
 .logo-section {
+  padding: 26px 16px 24px;
+  margin-bottom: 22px;
+  overflow: hidden;
   text-align: center;
-  margin-bottom: 40px;
+  background:
+    radial-gradient(circle at 18% 8%, rgb(255 255 255 / 70%), transparent 38%),
+    linear-gradient(135deg, #eadcc7 0%, #f6ebdc 54%, #ebe4d6 100%);
+  border-radius: 12px;
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 55%);
 }
 
 .logo-placeholder {
-  margin-bottom: 16px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 86px;
+  height: 86px;
+  margin-bottom: 14px;
+  background: #fffefb;
+  border-radius: 50%;
+  box-shadow: 0 1px 5px rgb(70 49 24 / 10%);
 }
 
 .welcome-text {
   margin: 0;
-  font-size: 24px;
-  font-weight: 600;
-  color: #f2f2f2;
+  font-size: 22px;
+  font-weight: 800;
+  color: #17120c;
 }
 
 .sub-text {
   margin: 8px 0 0;
   font-size: 14px;
-  color: #8c8c8c;
+  color: #6e5b4d;
 }
 
 .form-group {
-  margin-bottom: 16px;
+  margin-bottom: 12px;
   
   :deep(.van-cell) {
-    background: rgba(255, 255, 255, 0.06);
-    border: 1px solid rgba(255, 255, 255, 0.08);
-    border-radius: 16px;
-    color: #f3efe7;
-    padding: 14px;
+    min-height: 54px;
+    padding: 15px 14px;
+    color: #17130f;
+    background: #fffefb;
+    border: 1px solid #eee4d5;
+    border-radius: 12px;
+    box-shadow: 0 1px 5px rgb(70 49 24 / 8%);
 
     &::after {
       display: none;
@@ -232,63 +250,72 @@ const goToRegister = () => {
   }
 
   :deep(.van-field__label) {
-    color: #cfc6b8;
     width: 5em;
+    color: #4b4036;
   }
 
   :deep(.van-field__control) {
-    color: #f3efe7;
     font-size: 15px;
+    color: #17130f;
 
     &::placeholder {
-      color: #777169;
+      color: #a79a8d;
     }
   }
 
   :deep(.van-field__error-message) {
-    color: #ffb3a7;
+    color: #be3131;
   }
 }
 
 .password-toggle {
-  color: #8c8c8c;
   font-size: 20px;
+  color: #8f8174;
 }
 
 .submit-btn-wrapper {
-  margin-top: 32px;
+  margin-top: 28px;
 }
 
 .login-btn {
   height: 52px;
-  border: 0;
-  background: linear-gradient(135deg, #f0c35f 0%, #b98023 100%);
-  color: #1d1609;
   font-size: 18px;
   font-weight: 700;
-  letter-spacing: 1px;
-  box-shadow: 0 10px 24px rgba(185, 128, 35, 0.34);
+  letter-spacing: 0;
+  color: #fffdf9;
+  background: linear-gradient(135deg, #f2992d 0%, #c96510 100%);
+  border: 0;
+  box-shadow: 0 8px 18px rgb(201 101 16 / 24%);
 
   &:active {
     transform: translateY(1px);
-    box-shadow: 0 6px 16px rgba(185, 128, 35, 0.28);
+    box-shadow: 0 5px 12px rgb(201 101 16 / 20%);
   }
 }
 
 .register-link {
   margin-top: 32px;
-  text-align: center;
   font-size: 14px;
-  color: #8c8c8c;
+  color: #6f5f52;
+  text-align: center;
 }
 
 .link-text {
-  color: #d7aa4d;
-  font-weight: 500;
+  font-weight: 700;
+  color: #a64d08;
   cursor: pointer;
   
   &:active {
     opacity: 0.7;
+  }
+}
+
+@media (width >= 480px) {
+  .mobile-login {
+    max-width: 420px;
+    margin: 0 auto;
+    border-right: 1px solid #eee5d8;
+    border-left: 1px solid #eee5d8;
   }
 }
 </style>

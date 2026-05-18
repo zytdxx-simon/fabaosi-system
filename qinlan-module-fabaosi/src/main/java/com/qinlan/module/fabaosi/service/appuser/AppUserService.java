@@ -3,6 +3,7 @@ package com.qinlan.module.fabaosi.service.appuser;
 import com.qinlan.module.fabaosi.controller.app.user.vo.AppUserLoginReqVO;
 import com.qinlan.module.fabaosi.controller.app.user.vo.AppUserLoginRespVO;
 import com.qinlan.module.fabaosi.controller.app.user.vo.AppUserRegisterReqVO;
+import com.qinlan.module.fabaosi.controller.app.user.vo.AppUserUpdateReqVO;
 import com.qinlan.module.fabaosi.dal.dataobject.appuser.AppUserDO;
 
 /**
@@ -41,4 +42,9 @@ public interface AppUserService {
      * 根据用户ID查询用户信息
      */
     AppUserDO getUserById(Long userId);
+
+    /**
+     * 更新用户信息
+     */
+    void updateUser(AppUserUpdateReqVO reqVO);
 }

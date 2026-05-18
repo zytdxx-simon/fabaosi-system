@@ -119,6 +119,41 @@
       <div class="bottom-spacer"></div>
     </main>
 
+    <transition name="logout-fade">
+      <div v-if="showLogoutConfirm" class="logout-mask" @click.self="cancelLogout">
+        <section
+          class="logout-dialog"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="logoutDialogTitle"
+        >
+          <div class="logout-dialog-icon">
+            <van-icon name="warning-o" />
+          </div>
+          <h2 id="logoutDialogTitle" class="logout-dialog-title">确认退出登录？</h2>
+          <p class="logout-dialog-text">退出后需要重新登录，才能查看个人报名和资料。</p>
+          <div class="logout-dialog-actions">
+            <button
+              class="logout-dialog-btn cancel"
+              type="button"
+              :disabled="logoutLoading"
+              @click="cancelLogout"
+            >
+              取消
+            </button>
+            <button
+              class="logout-dialog-btn confirm"
+              type="button"
+              :disabled="logoutLoading"
+              @click="confirmLogout"
+            >
+              {{ logoutLoading ? '退出中...' : '确认退出' }}
+            </button>
+          </div>
+        </section>
+      </div>
+    </transition>
+
     <van-tabbar
       v-model="activeTab"
       active-color="#a64d08"
@@ -135,9 +170,9 @@
 </template>
 
 <script setup lang="ts">
-import { computed, onMounted, reactive, ref } from 'vue'
+import { computed, onMounted, onActivated, reactive, ref } from 'vue'
 import { useRouter } from 'vue-router'
-import { showConfirmDialog, showToast } from 'vant'
+import { showToast } from 'vant'
 import { MobileProfileApi, type MySubmissionVO, type UserProfileVO } from '@/api/fabaosi/mobile-profile'
 import { MobileAuthApi } from '@/api/fabaosi/mobile-auth'
 import { getCurrentUser, isMobileTokenValid, removeMobileToken } from '@/utils/mobile-auth'
@@ -162,6 +197,8 @@ interface RegistrationDisplay {
 
 const router = useRouter()
 const loading = ref(false)
+const logoutLoading = ref(false)
+const showLogoutConfirm = ref(false)
 const activeTab = ref('/mobile/profile')
 const userInfo = ref<UserProfileVO>({
   userId: 0,
@@ -286,6 +323,15 @@ onMounted(async () => {
   loading.value = false
 })
 
+// 页面激活时刷新数据（从编辑页面返回时）
+onActivated(async () => {
+  if (isMobileTokenValid()) {
+    loading.value = true
+    await Promise.all([loadUserInfo(), loadMySubmissions()])
+    loading.value = false
+  }
+})
+
 const maskMobile = (mobile?: string): string => {
   if (!mobile) return ''
   return mobile.replace(/^(\d{3})\d{4}(\d{4})$/, '$1****$2')
@@ -369,7 +415,7 @@ const goToSettings = () => {
 }
 
 const goToEdit = () => {
-  showToast('编辑功能开发中')
+  router.push('/mobile/profile/edit')
 }
 
 const viewAllRegistrations = () => {
@@ -386,20 +432,18 @@ const goToActivityDetail = (activityId: number) => {
   }
 }
 
-const onLogout = async () => {
-  try {
-    await showConfirmDialog({
-      title: '确认退出',
-      message: '确定要退出登录吗？',
-      confirmButtonText: '确认退出',
-      cancelButtonText: '取消',
-      confirmButtonColor: '#b45309',
-      teleport: 'body'
-    })
-  } catch {
-    return
-  }
+const onLogout = () => {
+  showLogoutConfirm.value = true
+}
 
+const cancelLogout = () => {
+  if (logoutLoading.value) return
+  showLogoutConfirm.value = false
+}
+
+const confirmLogout = async () => {
+  if (logoutLoading.value) return
+  logoutLoading.value = true
   try {
     await MobileAuthApi.logout()
   } catch (error) {
@@ -407,6 +451,7 @@ const onLogout = async () => {
   }
 
   removeMobileToken()
+  showLogoutConfirm.value = false
   showToast({
     message: '已退出登录',
     duration: 1000
@@ -414,6 +459,7 @@ const onLogout = async () => {
   setTimeout(() => {
     window.location.href = '/mobile/user/login'
   }, 1000)
+  logoutLoading.value = false
 }
 </script>
 
@@ -806,6 +852,112 @@ const onLogout = async () => {
   font-size: 13px;
   background: #fffdf9;
   border-radius: 9px;
+}
+
+.logout-mask {
+  position: fixed;
+  inset: 0;
+  z-index: 300;
+  display: flex;
+  padding: 22px;
+  background: rgb(20 16 12 / 46%);
+  backdrop-filter: blur(2px);
+  align-items: center;
+  justify-content: center;
+}
+
+.logout-dialog {
+  width: min(310px, 100%);
+  padding: 24px 18px 18px;
+  overflow: hidden;
+  text-align: center;
+  background:
+    radial-gradient(circle at 18% 8%, rgb(255 255 255 / 72%), transparent 38%),
+    linear-gradient(135deg, #fffefb 0%, #f6ecdd 100%);
+  border: 1px solid #eadcca;
+  border-radius: 16px;
+  box-shadow: 0 18px 42px rgb(70 49 24 / 24%);
+}
+
+.logout-dialog-icon {
+  display: inline-flex;
+  width: 50px;
+  height: 50px;
+  margin-bottom: 14px;
+  font-size: 28px;
+  color: #c96510;
+  background: #fff3df;
+  border-radius: 50%;
+  align-items: center;
+  justify-content: center;
+}
+
+.logout-dialog-title {
+  margin: 0;
+  font-size: 18px;
+  font-weight: 800;
+  line-height: 1.25;
+  color: #17120c;
+}
+
+.logout-dialog-text {
+  margin: 9px 8px 0;
+  font-size: 13px;
+  line-height: 1.55;
+  color: #6f5f50;
+}
+
+.logout-dialog-actions {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+  margin-top: 22px;
+}
+
+.logout-dialog-btn {
+  height: 42px;
+  padding: 0 12px;
+  font-size: 15px;
+  font-weight: 700;
+  border: 0;
+  border-radius: 999px;
+
+  &:disabled {
+    opacity: 0.72;
+  }
+}
+
+.logout-dialog-btn.cancel {
+  color: #6f5f52;
+  background: #f7f3ea;
+  border: 1px solid #eadcca;
+}
+
+.logout-dialog-btn.confirm {
+  color: #fffdf9;
+  background: linear-gradient(135deg, #f2992d 0%, #c96510 100%);
+  box-shadow: 0 8px 18px rgb(201 101 16 / 22%);
+}
+
+.logout-fade-enter-active,
+.logout-fade-leave-active {
+  transition: opacity 0.18s ease;
+
+  .logout-dialog {
+    transition:
+      transform 0.18s ease,
+      opacity 0.18s ease;
+  }
+}
+
+.logout-fade-enter-from,
+.logout-fade-leave-to {
+  opacity: 0;
+
+  .logout-dialog {
+    opacity: 0;
+    transform: translateY(10px) scale(0.98);
+  }
 }
 
 .bottom-spacer {

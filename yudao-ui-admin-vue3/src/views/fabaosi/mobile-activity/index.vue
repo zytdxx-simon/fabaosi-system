@@ -98,7 +98,7 @@
     </div>
 
     <!-- 底部导航栏 -->
-    <van-tabbar v-model="activeTab" :placeholder="false" active-color="#8B4513" inactive-color="#999" @change="onTabChange">
+    <van-tabbar v-model="activeTab" :placeholder="false" active-color="#a64d08" inactive-color="#6f5f52" @change="onTabChange">
       <van-tabbar-item icon="fire-o" name="/mobile/buddhism">佛事</van-tabbar-item>
       <van-tabbar-item icon="calendar-o" name="/mobile/activity/list">活动</van-tabbar-item>
       <van-tabbar-item icon="notes-o" name="/mobile/training">培训</van-tabbar-item>
@@ -528,25 +528,41 @@ const onTabChange = (name: string) => {
 // 底部导航栏
 :deep(.van-tabbar) {
   position: fixed;
+  right: 0;
   bottom: 0;
   left: 0;
-  right: 0;
   z-index: 100;
-  background: #fff;
-  box-shadow: 0 -2px 8px rgba(0, 0, 0, 0.08);
+  height: 56px;
+  background: #fffdfa;
+  border-top: 1px solid #eee5d8;
+  box-shadow: none;
 }
 
-// 选中项背景高亮
+:deep(.van-tabbar-item) {
+  color: #6f5f52;
+  font-size: 11px;
+}
+
+:deep(.van-tabbar-item__icon) {
+  margin-bottom: 3px;
+  font-size: 20px;
+}
+
 :deep(.van-tabbar-item--active) {
-  background: linear-gradient(180deg, #f5e6d3 0%, #faf3eb 100%);
-  
-  .van-tabbar-item__icon {
-    color: #8B4513 !important;
-  }
-  
+  color: #a64d08;
+  background: transparent;
+
   .van-tabbar-item__text {
-    color: #8B4513 !important;
-    font-weight: 600;
+    font-weight: 700;
+  }
+}
+
+@media (min-width: 480px) {
+  :deep(.van-tabbar) {
+    right: 50%;
+    left: 50%;
+    width: min(420px, 100vw);
+    transform: translateX(-50%);
   }
 }
 </style>

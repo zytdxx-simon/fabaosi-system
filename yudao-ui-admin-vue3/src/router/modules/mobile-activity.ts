@@ -68,6 +68,16 @@ const routes: RouteRecordRaw[] = [
           requiresAuth: false,
           keepAlive: false
         }
+      },
+      {
+        path: 'profile/edit',
+        name: 'MobileEditProfile',
+        component: () => import('@/views/fabaosi/mobile-activity/edit-profile.vue'),
+        meta: {
+          title: '编辑资料',
+          requiresAuth: false,  // 改为false，页面内部会检查移动端token
+          keepAlive: false
+        }
       }
     ]
   }

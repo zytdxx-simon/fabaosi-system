@@ -288,41 +288,42 @@ const goToLogin = () => {
   position: relative;
   height: 100vh;
   overflow: hidden;
-  background: #1b1b1b;
-  color: #f3f3f3;
+  color: #17130f;
+  background: #fbfaf5;
 }
 
 .top-bar {
   position: absolute;
   top: 0;
-  left: 0;
   right: 0;
+  left: 0;
   z-index: 10;
   display: flex;
+  height: 52px;
+  padding: 0 16px;
+  background: rgb(255 255 255 / 96%);
+  border-bottom: 1px solid #eee6d7;
   align-items: center;
   justify-content: space-between;
-  height: 92px;
-  padding: 28px 18px 0;
-  background: #5a5a5a;
 }
 
 .top-title {
-  font-size: 22px;
-  font-weight: 500;
-  letter-spacing: 1px;
+  font-size: 17px;
+  font-weight: 700;
+  letter-spacing: 0;
 }
 
 .icon-btn {
   display: inline-flex;
-  align-items: center;
-  justify-content: center;
   width: 36px;
   height: 36px;
   padding: 0;
-  border: 0;
+  font-size: 24px;
+  color: #17130f;
   background: transparent;
-  color: #f5f5f5;
-  font-size: 28px;
+  border: 0;
+  align-items: center;
+  justify-content: center;
 }
 
 .icon-btn-placeholder {
@@ -331,49 +332,55 @@ const goToLogin = () => {
 
 .register-container {
   height: 100%;
-  overflow-y: auto;
-  overflow-x: hidden;
+  max-width: 400px;
+  padding: 72px 16px 32px;
+  margin: 0 auto;
+  overflow: hidden auto;
   -webkit-overflow-scrolling: touch;
   scroll-behavior: smooth;
-  padding: 132px 22px 40px;
-  max-width: 400px;
-  margin: 0 auto;
+  -ms-overflow-style: none;
+  scrollbar-width: none;
 
   &::-webkit-scrollbar {
     display: none;
   }
-
-  -ms-overflow-style: none;
-  scrollbar-width: none;
 }
 
 .header-section {
-  text-align: center;
-  margin-bottom: 32px;
+  padding: 20px 16px;
+  margin-bottom: 16px;
+  overflow: hidden;
+  background:
+    radial-gradient(circle at 18% 8%, rgb(255 255 255 / 70%), transparent 38%),
+    linear-gradient(135deg, #eadcc7 0%, #f6ebdc 54%, #ebe4d6 100%);
+  border-radius: 12px;
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 55%);
 }
 
 .title-text {
   margin: 0;
-  font-size: 24px;
-  font-weight: 600;
-  color: #f2f2f2;
+  font-size: 20px;
+  font-weight: 800;
+  color: #17120c;
 }
 
 .sub-text {
   margin: 8px 0 0;
   font-size: 14px;
-  color: #8c8c8c;
+  color: #6e5b4d;
 }
 
 .form-group {
-  margin-bottom: 16px;
+  margin-bottom: 12px;
   
   :deep(.van-cell) {
-    background: rgba(255, 255, 255, 0.06);
-    border: 1px solid rgba(255, 255, 255, 0.08);
-    border-radius: 16px;
-    color: #f3efe7;
-    padding: 14px;
+    min-height: 54px;
+    padding: 15px 14px;
+    color: #17130f;
+    background: #fffefb;
+    border: 1px solid #eee4d5;
+    border-radius: 12px;
+    box-shadow: 0 1px 5px rgb(70 49 24 / 8%);
 
     &::after {
       display: none;
@@ -381,77 +388,90 @@ const goToLogin = () => {
   }
 
   :deep(.van-field__label) {
-    color: #cfc6b8;
     width: 6em;
+    color: #4b4036;
   }
 
   // 必填字段红色星号样式
   :deep(.van-field--required) {
     .van-field__label::before {
-      content: '*';
-      color: #ee0a24;
       margin-right: 2px;
+      color: #d46f14;
+      content: '*';
     }
   }
 
   :deep(.van-field__control) {
-    color: #f3efe7;
     font-size: 15px;
+    color: #17130f;
 
     &::placeholder {
-      color: #777169;
+      color: #a79a8d;
     }
   }
 
   :deep(.van-field__error-message) {
-    color: #ffb3a7;
+    color: #be3131;
   }
 
   :deep(.van-field__word-limit) {
-    color: #777169;
+    color: #8f8174;
   }
 }
 
 .password-toggle {
-  color: #8c8c8c;
   font-size: 20px;
+  color: #8f8174;
 }
 
 .submit-btn-wrapper {
-  margin-top: 32px;
+  margin-top: 26px;
 }
 
 .register-btn {
   height: 52px;
-  border: 0;
-  background: linear-gradient(135deg, #f0c35f 0%, #b98023 100%);
-  color: #1d1609;
   font-size: 18px;
   font-weight: 700;
-  letter-spacing: 1px;
-  box-shadow: 0 10px 24px rgba(185, 128, 35, 0.34);
+  letter-spacing: 0;
+  color: #fffdf9;
+  background: linear-gradient(135deg, #f2992d 0%, #c96510 100%);
+  border: 0;
+  box-shadow: 0 8px 18px rgb(201 101 16 / 24%);
 
   &:active {
     transform: translateY(1px);
-    box-shadow: 0 6px 16px rgba(185, 128, 35, 0.28);
+    box-shadow: 0 5px 12px rgb(201 101 16 / 20%);
   }
 }
 
 .login-link {
-  margin-top: 32px;
   padding-bottom: 40px;
-  text-align: center;
+  margin-top: 32px;
   font-size: 14px;
-  color: #8c8c8c;
+  color: #6f5f52;
+  text-align: center;
 }
 
 .link-text {
-  color: #d7aa4d;
-  font-weight: 500;
+  font-weight: 700;
+  color: #a64d08;
   cursor: pointer;
   
   &:active {
     opacity: 0.7;
+  }
+}
+
+:deep(.van-popup) {
+  background: #fffefb;
+}
+
+@media (width >= 480px) {
+  .mobile-register {
+    max-width: 420px;
+    margin: 0 auto;
+    border-right: 1px solid #eee5d8;
+    border-left: 1px solid #eee5d8;
   }
 }
 </style>

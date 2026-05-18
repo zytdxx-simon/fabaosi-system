@@ -61,6 +61,16 @@ export interface MySubmissionVO {
   submitTime: string
 }
 
+// 更新用户信息请求
+export interface UpdateProfileReqVO {
+  name?: string
+  nickname?: string
+  avatar?: string
+  birthday?: string
+  gender?: string
+  buddhistExperience?: string
+}
+
 // 移动端个人中心 API
 export const MobileProfileApi = {
   // 获取当前用户信息
@@ -73,5 +83,10 @@ export const MobileProfileApi = {
     return await appRequest.get('/fabaosi/mobile-form-submission/my-list', {
       params: { pageSize }
     })
+  },
+
+  // 更新用户信息
+  updateProfile: async (data: UpdateProfileReqVO): Promise<void> => {
+    return await appRequest.put('/fabaosi/app-user/update', data)
   }
 }

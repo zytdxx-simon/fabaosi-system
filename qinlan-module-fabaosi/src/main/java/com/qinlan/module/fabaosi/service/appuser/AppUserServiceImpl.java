@@ -5,6 +5,7 @@ import cn.hutool.core.util.IdUtil;
 import com.qinlan.module.fabaosi.controller.app.user.vo.AppUserLoginReqVO;
 import com.qinlan.module.fabaosi.controller.app.user.vo.AppUserLoginRespVO;
 import com.qinlan.module.fabaosi.controller.app.user.vo.AppUserRegisterReqVO;
+import com.qinlan.module.fabaosi.controller.app.user.vo.AppUserUpdateReqVO;
 import com.qinlan.module.fabaosi.dal.dataobject.appuser.AppUserDO;
 import com.qinlan.module.fabaosi.dal.dataobject.appuser.AppUserTokenDO;
 import com.qinlan.module.fabaosi.dal.mysql.appuser.AppUserMapper;
@@ -158,6 +159,29 @@ public class AppUserServiceImpl implements AppUserService {
     @Override
     public AppUserDO getUserById(Long userId) {
         return appUserMapper.selectById(userId);
+    }
+
+    @Override
+    public void updateUser(AppUserUpdateReqVO reqVO) {
+        // 1. 查询用户是否存在
+        AppUserDO user = appUserMapper.selectById(reqVO.getUserId());
+        if (user == null) {
+            throw exception(APP_USER_NOT_FOUND);
+        }
+
+        // 2. 更新用户信息
+        AppUserDO updateDO = AppUserDO.builder()
+                .id(reqVO.getUserId())
+                .name(reqVO.getName())
+                .nickname(reqVO.getNickname())
+                .avatar(reqVO.getAvatar())
+                .birthday(reqVO.getBirthday())
+                .gender(reqVO.getGender())
+                .buddhistExperience(reqVO.getBuddhistExperience())
+                .build();
+        appUserMapper.updateById(updateDO);
+
+        log.info("[AppUser] 更新用户信息, userId={}", reqVO.getUserId());
     }
 
     /**
