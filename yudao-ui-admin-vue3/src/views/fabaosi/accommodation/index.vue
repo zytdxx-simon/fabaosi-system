@@ -315,13 +315,13 @@
       <el-form-item label="床位" prop="bedDesc">
         <el-input v-model="checkInForm.bedDesc" disabled />
       </el-form-item>
-      <el-form-item label="住宿人员" prop="residentId">
+      <el-form-item label="住宿申请" prop="residentId">
         <div style="display: flex; gap: 8px; width: 100%">
-          <el-select v-model="checkInForm.residentId" filterable placeholder="请选择住宿人员" style="flex: 1">
+          <el-select v-model="checkInForm.residentId" filterable placeholder="请选择住宿申请" style="flex: 1">
             <el-option v-for="resident in residentList" :key="resident.id" :label="resident.name" :value="Number(resident.id)" />
           </el-select>
           <el-button type="primary" @click="openAddResident">
-            <Icon icon="ep:plus" /> 添加
+            <Icon icon="ep:plus" /> 直接登记
           </el-button>
         </div>
       </el-form-item>
@@ -466,8 +466,8 @@
         </el-table-column>
         <el-table-column label="状态" width="100" align="center">
           <template #default="{ row }">
-            <el-tag :type="row.status === BED_STATUS.OCCUPIED ? 'success' : 'info'" size="small">
-              {{ row.status === BED_STATUS.OCCUPIED ? '在住' : '已退' }}
+            <el-tag :type="row.status === 0 ? 'success' : 'info'" size="small">
+              {{ row.status === 0 ? '在住' : '已退' }}
             </el-tag>
           </template>
         </el-table-column>
@@ -485,33 +485,159 @@
   </el-dialog>
 
   <!-- 新增住宿人员弹窗 -->
-  <el-dialog v-model="addResidentVisible" title="新增住宿人员" width="600px" :close-on-click-modal="false">
-    <el-form ref="addResidentFormRef" :model="addResidentForm" :rules="addResidentRules" label-width="100px">
-      <el-form-item label="姓名" prop="name">
-        <el-input v-model="addResidentForm.name" placeholder="请输入姓名" />
+  <el-dialog v-model="addResidentVisible" title="直接登记住宿人员" width="800px" :close-on-click-modal="false">
+    <el-form ref="addResidentFormRef" :model="addResidentForm" :rules="addResidentRules" label-width="120px">
+      <el-row :gutter="20">
+        <el-col :span="12">
+          <el-form-item label="姓名" prop="name">
+            <el-input v-model="addResidentForm.name" placeholder="请输入姓名" />
+          </el-form-item>
+        </el-col>
+        <el-col :span="12">
+          <el-form-item label="性别" prop="gender">
+            <el-select v-model="addResidentForm.gender" placeholder="请选择性别" style="width: 100%">
+              <el-option label="男" value="MAN" />
+              <el-option label="女" value="WOMAN" />
+              <el-option label="不限" value="NOLIMIT" />
+            </el-select>
+          </el-form-item>
+        </el-col>
+      </el-row>
+      
+      <el-row :gutter="20">
+        <el-col :span="12">
+          <el-form-item label="身份证号" prop="idCard">
+            <el-input v-model="addResidentForm.idCard" placeholder="请输入身份证号" />
+          </el-form-item>
+        </el-col>
+        <el-col :span="12">
+          <el-form-item label="手机号" prop="phone">
+            <el-input v-model="addResidentForm.phone" placeholder="请输入手机号" />
+          </el-form-item>
+        </el-col>
+      </el-row>
+      
+      <el-row :gutter="20">
+        <el-col :span="12">
+          <el-form-item label="民族" prop="nation">
+            <el-select v-model="addResidentForm.nation" placeholder="请选择民族" filterable style="width: 100%">
+              <el-option label="汉族" value="汉族" />
+              <el-option label="蒙古族" value="蒙古族" />
+              <el-option label="回族" value="回族" />
+              <el-option label="藏族" value="藏族" />
+              <el-option label="维吾尔族" value="维吾尔族" />
+              <el-option label="苗族" value="苗族" />
+              <el-option label="彝族" value="彝族" />
+              <el-option label="壮族" value="壮族" />
+              <el-option label="布依族" value="布依族" />
+              <el-option label="朝鲜族" value="朝鲜族" />
+              <el-option label="满族" value="满族" />
+              <el-option label="侗族" value="侗族" />
+              <el-option label="瑶族" value="瑶族" />
+              <el-option label="白族" value="白族" />
+              <el-option label="土家族" value="土家族" />
+              <el-option label="哈尼族" value="哈尼族" />
+              <el-option label="哈萨克族" value="哈萨克族" />
+              <el-option label="傣族" value="傣族" />
+              <el-option label="黎族" value="黎族" />
+              <el-option label="傈僳族" value="傈僳族" />
+              <el-option label="佤族" value="佤族" />
+              <el-option label="畲族" value="畲族" />
+              <el-option label="高山族" value="高山族" />
+              <el-option label="拉祜族" value="拉祜族" />
+              <el-option label="水族" value="水族" />
+              <el-option label="东乡族" value="东乡族" />
+              <el-option label="纳西族" value="纳西族" />
+              <el-option label="景颇族" value="景颇族" />
+              <el-option label="柯尔克孜族" value="柯尔克孜族" />
+              <el-option label="土族" value="土族" />
+              <el-option label="达斡尔族" value="达斡尔族" />
+              <el-option label="仫佬族" value="仫佬族" />
+              <el-option label="羌族" value="羌族" />
+              <el-option label="布朗族" value="布朗族" />
+              <el-option label="撒拉族" value="撒拉族" />
+              <el-option label="毛难族" value="毛难族" />
+              <el-option label="仡佬族" value="仡佬族" />
+              <el-option label="锡伯族" value="锡伯族" />
+              <el-option label="阿昌族" value="阿昌族" />
+              <el-option label="普米族" value="普米族" />
+              <el-option label="塔吉克族" value="塔吉克族" />
+              <el-option label="怒族" value="怒族" />
+              <el-option label="乌孜别克族" value="乌孜别克族" />
+              <el-option label="俄罗斯族" value="俄罗斯族" />
+              <el-option label="鄂温克族" value="鄂温克族" />
+              <el-option label="德昂族" value="德昂族" />
+              <el-option label="保安族" value="保安族" />
+              <el-option label="裕固族" value="裕固族" />
+              <el-option label="京族" value="京族" />
+              <el-option label="塔塔尔族" value="塔塔尔族" />
+              <el-option label="独龙族" value="独龙族" />
+              <el-option label="鄂伦春族" value="鄂伦春族" />
+              <el-option label="赫哲族" value="赫哲族" />
+              <el-option label="门巴族" value="门巴族" />
+              <el-option label="珞巴族" value="珞巴族" />
+              <el-option label="基诺族" value="基诺族" />
+            </el-select>
+          </el-form-item>
+        </el-col>
+        <el-col :span="12">
+          <el-form-item label="出生日期" prop="birthDate">
+            <el-date-picker
+              v-model="addResidentForm.birthDate"
+              type="date"
+              placeholder="选择出生日期"
+              value-format="YYYY-MM-DD"
+              style="width: 100%"
+            />
+          </el-form-item>
+        </el-col>
+      </el-row>
+      
+      <el-row :gutter="20">
+        <el-col :span="12">
+          <el-form-item label="登记日期" prop="registerDate">
+            <el-date-picker
+              v-model="addResidentForm.registerDate"
+              type="date"
+              placeholder="选择登记日期"
+              value-format="YYYY-MM-DD"
+              style="width: 100%"
+            />
+          </el-form-item>
+        </el-col>
+        <el-col :span="12">
+          <el-form-item label="分类" prop="category">
+            <el-select v-model="addResidentForm.category" placeholder="请选择分类" style="width: 100%">
+              <el-option label="居士" value="居士" />
+              <el-option label="僧众" value="僧众" />
+              <el-option label="义工" value="义工" />
+              <el-option label="访客" value="访客" />
+              <el-option label="其他" value="其他" />
+            </el-select>
+          </el-form-item>
+        </el-col>
+      </el-row>
+      
+      <el-form-item label="地址" prop="address">
+        <el-input v-model="addResidentForm.address" placeholder="请输入地址" type="textarea" :rows="2" />
       </el-form-item>
-      <el-form-item label="性别" prop="gender">
-        <el-radio-group v-model="addResidentForm.gender">
-          <el-radio :label="1">女</el-radio>
-          <el-radio :label="2">男</el-radio>
-        </el-radio-group>
-      </el-form-item>
-      <el-form-item label="年龄" prop="age">
-        <el-input-number v-model="addResidentForm.age" :min="0" :max="150" style="width: 100%" />
-      </el-form-item>
-      <el-form-item label="身份证号" prop="idCard">
-        <el-input v-model="addResidentForm.idCard" placeholder="请输入身份证号" />
-      </el-form-item>
-      <el-form-item label="分类" prop="category">
-        <el-select v-model="addResidentForm.category" placeholder="请选择分类" style="width: 100%">
-          <el-option label="居士" :value="1" />
-          <el-option label="僧众" :value="2" />
-          <el-option label="其他" :value="3" />
-        </el-select>
-      </el-form-item>
-      <el-form-item label="手机号" prop="phone">
-        <el-input v-model="addResidentForm.phone" placeholder="请输入手机号" />
-      </el-form-item>
+      
+      <el-row :gutter="20">
+        <el-col :span="12">
+          <el-form-item label="身份证有效期限" prop="idCardValidity">
+            <el-input v-model="addResidentForm.idCardValidity" placeholder="例：2020.01.01-2030.01.01" />
+          </el-form-item>
+        </el-col>
+        <el-col :span="12">
+          <el-form-item label="收缴火种" prop="fireSeedCollection">
+            <el-select v-model="addResidentForm.fireSeedCollection" placeholder="请选择" style="width: 100%">
+              <el-option label="有" value="有" />
+              <el-option label="无" value="无" />
+            </el-select>
+          </el-form-item>
+        </el-col>
+      </el-row>
+      
       <el-form-item label="备注" prop="remark">
         <el-input v-model="addResidentForm.remark" type="textarea" :rows="3" placeholder="请输入备注" />
       </el-form-item>
@@ -616,15 +742,21 @@ const addResidentVisible = ref(false)
 const addResidentFormRef = ref()
 const addResidentForm = reactive({
   name: '',
-  gender: 1,
-  age: 0,
+  gender: 'MAN',
   idCard: '',
-  category: 1,
   phone: '',
+  nation: '',
+  birthDate: '',
+  address: '',
+  idCardValidity: '',
+  fireSeedCollection: '',
+  registerDate: '',
+  category: '居士',
   remark: ''
 })
 const addResidentRules = {
-  name: [{ required: true, message: '请输入姓名', trigger: 'blur' }]
+  name: [{ required: true, message: '请输入姓名', trigger: 'blur' }],
+  gender: [{ required: true, message: '请选择性别', trigger: 'change' }]
 }
 
 // 床位分组（按床号分组）
@@ -946,11 +1078,16 @@ const formatDateTime = (dateTime: any) => {
 const openAddResident = () => {
   // 重置表单
   addResidentForm.name = ''
-  addResidentForm.gender = 1
-  addResidentForm.age = 0
+  addResidentForm.gender = 'MAN'
   addResidentForm.idCard = ''
-  addResidentForm.category = 1
   addResidentForm.phone = ''
+  addResidentForm.nation = ''
+  addResidentForm.birthDate = ''
+  addResidentForm.address = ''
+  addResidentForm.idCardValidity = ''
+  addResidentForm.fireSeedCollection = ''
+  addResidentForm.registerDate = new Date().toISOString().split('T')[0]  // 默认今天
+  addResidentForm.category = '居士'
   addResidentForm.remark = ''
   
   // 打开弹窗
@@ -1169,25 +1306,46 @@ const loadAllRoomsBedData = async (nodeData: any) => {
   statistics.maleCount = 0
   statistics.femaleCount = 0
   
-  // 递归获取所有房间
-  const rooms = await collectAllRooms(nodeData)
-  
-  // 获取每个房间的床位数据
-  for (const room of rooms) {
-    const beds = await BedApi.getPage({ pageNo: 1, pageSize: 200, roomId: room.id })
-    
-    if (beds.list.length > 0) {
-      // 按床号分组（传入roomId）
-      const groupedBeds = groupBedsByBedNo(beds.list, room.id)
-      
+  // 先查询当前节点本身的直接挂载床位（如果是 building/unit）
+  let directBeds: any[] = []
+  if (nodeData.type === 'building') {
+    const result = await BedApi.getPage({ 
+      pageNo: 1, pageSize: 200, 
+      parentType: 'BUILDING', parentId: nodeData.data.id 
+    })
+    directBeds = result.list
+    if (directBeds.length > 0) {
+      const groupedBeds = groupBedsByBedNo(directBeds)
       allRoomsBedData.value.push({
-        room: room,
-        roomPath: room.path,
+        room: { id: nodeData.data.id, roomNo: nodeData.data.name || nodeData.label, path: nodeData.label },
+        roomPath: nodeData.label,
         groupedBeds: groupedBeds
       })
-      
       // 统计
-      beds.list.forEach(bed => {
+      directBeds.forEach((bed: any) => {
+        statistics.totalBeds++
+        if (bed.status === BED_STATUS.OCCUPIED) {
+          statistics.occupiedBeds++
+        } else if (bed.status === BED_STATUS.VACANT) {
+          statistics.vacantBeds++
+        }
+      })
+    }
+  } else if (nodeData.type === 'unit') {
+    const result = await BedApi.getPage({ 
+      pageNo: 1, pageSize: 200, 
+      parentType: 'UNIT', parentId: nodeData.data.id 
+    })
+    directBeds = result.list
+    if (directBeds.length > 0) {
+      const groupedBeds = groupBedsByBedNo(directBeds)
+      allRoomsBedData.value.push({
+        room: { id: nodeData.data.id, roomNo: nodeData.data.name || nodeData.label, path: nodeData.label },
+        roomPath: nodeData.label,
+        groupedBeds: groupedBeds
+      })
+      // 统计
+      directBeds.forEach((bed: any) => {
         statistics.totalBeds++
         if (bed.status === BED_STATUS.OCCUPIED) {
           statistics.occupiedBeds++
@@ -1198,31 +1356,113 @@ const loadAllRoomsBedData = async (nodeData: any) => {
     }
   }
   
-  // 统计男女数量（需要从住宿人员信息中获取）
+  // 再收集所有子节点的床位
+  const nodes = await collectAllNodesWithBeds(nodeData)
+  
+  for (const node of nodes) {
+    if (node.beds && node.beds.length > 0) {
+      // 避免重复添加当前节点（已在上面处理过）
+      if ((nodeData.type === 'building' && node.type === 'building' && node.id === nodeData.data.id) ||
+          (nodeData.type === 'unit' && node.type === 'unit' && node.id === nodeData.data.id)) {
+        continue
+      }
+      
+      const groupedBeds = groupBedsByBedNo(node.beds, node.id)
+      allRoomsBedData.value.push({
+        room: { id: node.id, roomNo: node.label, path: node.path },
+        roomPath: node.path,
+        groupedBeds: groupedBeds
+      })
+      
+      // 统计
+      node.beds.forEach((bed: any) => {
+        statistics.totalBeds++
+        if (bed.status === BED_STATUS.OCCUPIED) {
+          statistics.occupiedBeds++
+        } else if (bed.status === BED_STATUS.VACANT) {
+          statistics.vacantBeds++
+        }
+      })
+    }
+  }
+  
+  // 统计男女数量
   await countMaleFemale()
 }
 
-// 递归收集所有房间
-const collectAllRooms = async (nodeData: any): Promise<Array<{id: number, path: string}>> => {
-  const rooms: Array<{id: number, path: string}> = []
+// 递归收集所有节点及其床位
+const collectAllNodesWithBeds = async (nodeData: any): Promise<Array<{
+  id: number, 
+  label: string, 
+  path: string, 
+  type: string,
+  beds: any[]
+}>> => {
+  const nodes: Array<{id: number, label: string, path: string, type: string, beds: any[]}> = []
   
-  // 根据节点类型获取下级
+  // 获取当前节点的子节点（确保传递正确的path）
   const children = await getNodeChildren(nodeData)
   
   for (const child of children) {
     if (child.type === 'room') {
-      rooms.push({
-        id: child.data.id,
-        path: child.path
+      // 房间节点：查询该房间的床位（parentType=ROOM）
+      const bedsResult = await BedApi.getPage({ 
+        pageNo: 1, pageSize: 200, 
+        parentType: 'ROOM', parentId: child.data.id 
       })
+      nodes.push({
+        id: child.data.id,
+        label: child.data.roomNo || child.label,
+        path: child.path,
+        type: 'room',
+        beds: bedsResult.list
+      })
+    } else if (child.type === 'building') {
+      // 楼栋节点：查询直接挂载的床位 + 递归子节点
+      const childNodes = await collectAllNodesWithBeds(child)
+      nodes.push(...childNodes)
+      
+      // 查询直接挂载到楼栋的床位
+      const directBeds = await BedApi.getPage({ 
+        pageNo: 1, pageSize: 200, 
+        parentType: 'BUILDING', parentId: child.data.id 
+      })
+      if (directBeds.list.length > 0) {
+        nodes.push({
+          id: child.data.id,
+          label: child.data.name || child.label,
+          path: child.path,
+          type: 'building',
+          beds: directBeds.list
+        })
+      }
+    } else if (child.type === 'unit') {
+      // 单元节点：查询直接挂载的床位 + 递归子节点
+      const childNodes = await collectAllNodesWithBeds(child)
+      nodes.push(...childNodes)
+      
+      // 查询直接挂载到单元的床位
+      const directBeds = await BedApi.getPage({ 
+        pageNo: 1, pageSize: 200, 
+        parentType: 'UNIT', parentId: child.data.id 
+      })
+      if (directBeds.list.length > 0) {
+        nodes.push({
+          id: child.data.id,
+          label: child.data.name || child.label,
+          path: child.path,
+          type: 'unit',
+          beds: directBeds.list
+        })
+      }
     } else {
-      // 递归获取下级房间
-      const subRooms = await collectAllRooms(child)
-      rooms.push(...subRooms)
+      // 其他节点（如roomType）：递归子节点
+      const childNodes = await collectAllNodesWithBeds(child)
+      nodes.push(...childNodes)
     }
   }
   
-  return rooms
+  return nodes
 }
 
 // 获取节点的下级
@@ -1306,13 +1546,30 @@ const countMaleFemale = async () => {
   // 获取所有住宿人员
   const residents = await ResidentApi.getPage({ pageNo: 1, pageSize: 200 })
   
-  // 统计已入住的人员性别
+  // 获取所有床位ID（用于过滤）
+  const allBedIds = new Set<number>()
+  
+  // 收集直接挂载的床位ID
+  if (allRoomsBedData.value.length > 0) {
+    allRoomsBedData.value.forEach(roomData => {
+      roomData.groupedBeds.forEach(group => {
+        group.beds.forEach(bed => {
+          if (bed.id) {
+            allBedIds.add(bed.id)
+          }
+        })
+      })
+    })
+  }
+  
+  // 统计已入住的人员性别（只统计当前层级下的床位）
   residents.list.forEach(resident => {
-    if (resident.currentBedId) {
-      if (resident.gender === 1) {
-        statistics.femaleCount++
-      } else if (resident.gender === 2) {
+    if (resident.currentBedId && allBedIds.has(resident.currentBedId)) {
+      // resident.gender: 0=男, 1=女
+      if (resident.gender === 0) {
         statistics.maleCount++
+      } else if (resident.gender === 1) {
+        statistics.femaleCount++
       }
     }
   })
@@ -1325,9 +1582,13 @@ const handleRefreshTree = () => {
 
 // 刷新床位列表（用于新增/编辑床位后）
 const handleRefreshBeds = async () => {
-  // 如果当前选中的是房间，则刷新床位列表
-  if (currentNode.value && currentNode.value.type === 'room') {
-    await refreshCurrentRoomBeds()
+  // 刷新树形结构
+  await handleRefreshTree()
+  
+  // 如果当前选中的是房间、楼栋或单元，则刷新当前视图
+  if (currentNode.value && (currentNode.value.type === 'room' || currentNode.value.type === 'building' || currentNode.value.type === 'unit')) {
+    // 重新触发节点点击，刷新右侧内容
+    await handleNodeClick(currentNode.value)
   }
 }
 
@@ -1365,7 +1626,7 @@ const handleAddRoom = (data: any) => {
 
 // 新增床位
 const handleAddBed = (data: any) => {
-  bedFormRef.value?.open('create')
+  bedFormRef.value?.open('create', undefined, 'ROOM')
   // 设置默认的房间ID
   setTimeout(() => {
     bedFormRef.value?.setRoomId(data.data.id)
@@ -1443,7 +1704,17 @@ const openAddBed = () => {
     return
   }
   
-  bedFormRef.value?.open('create')
+  // 根据当前节点类型确定parentType
+  let parentType = 'ROOM'
+  if (currentNode.value.type === 'building') {
+    parentType = 'BUILDING'
+  } else if (currentNode.value.type === 'unit') {
+    parentType = 'UNIT'
+  } else if (currentNode.value.type === 'room') {
+    parentType = 'ROOM'
+  }
+  
+  bedFormRef.value?.open('create', undefined, parentType)
   
   // 构建位置路径并设置
   const locationPath = buildLocationPath(currentNode.value)
@@ -1453,12 +1724,10 @@ const openAddBed = () => {
     }, 100)
   }
   
-  // 如果当前选中的是房间，设置默认的房间ID
-  if (currentNode.value.type === 'room') {
-    setTimeout(() => {
-      bedFormRef.value?.setRoomId(currentNode.value.data.id)
-    }, 100)
-  }
+  // 根据当前节点类型设置默认parentId
+  setTimeout(() => {
+    bedFormRef.value?.setParentId(currentNode.value.data.id, parentType)
+  }, 100)
 }
 
 // 构建位置路径
@@ -1488,7 +1757,25 @@ const buildLocationPath = (node: any): string => {
 const loadManageBeds = async () => {
   bedsLoading.value = true
   try {
-    const data = await BedApi.getPage({ pageNo: 1, pageSize: 200, roomId: currentRoomId.value })
+    // 根据当前节点类型查询床位
+    let params: any = { pageNo: 1, pageSize: 200 }
+    
+    if (currentNode.value) {
+      if (currentNode.value.type === 'room') {
+        // 房间节点：使用roomId查询（兼容旧数据）
+        params.roomId = currentNode.value.data.id
+      } else if (currentNode.value.type === 'building') {
+        // 楼栋节点：查询挂载在楼栋上的床位
+        params.parentType = 'BUILDING'
+        params.parentId = currentNode.value.data.id
+      } else if (currentNode.value.type === 'unit') {
+        // 单元节点：查询挂载在单元上的床位
+        params.parentType = 'UNIT'
+        params.parentId = currentNode.value.data.id
+      }
+    }
+    
+    const data = await BedApi.getPage(params)
     manageBedList.value = data.list
   } finally {
     bedsLoading.value = false
@@ -1496,7 +1783,7 @@ const loadManageBeds = async () => {
 }
 
 const handleAddBedInManage = () => {
-  bedFormRef.value?.open('create')
+  bedFormRef.value?.open('create', undefined, 'ROOM')
   // 设置默认的房间ID
   setTimeout(() => {
     bedFormRef.value?.setRoomId(currentRoomId.value)
@@ -1560,9 +1847,19 @@ const openCheckIn = async () => {
   checkInForm.expectedCheckOutTime = ''
   checkInForm.remark = ''
 
-  // 加载未入住人员
-  const residents = await ResidentApi.getPage({ pageNo: 1, pageSize: 200 })
-  residentList.value = residents.list.filter(r => !r.currentBedId)
+  // 加载待审核的住宿申请列表（根据床位性别过滤）
+  const gender = currentBed.value?.gender || undefined
+  const pendingList = await ResidentApi.getPendingAuditList(gender)
+  
+  // 转换为ResidentVO格式供下拉框使用
+  residentList.value = (pendingList || []).map((item: any) => ({
+    id: item.id,
+    name: item.name,
+    phone: item.phone,
+    gender: item.gender === 'MAN' ? 0 : item.gender === 'WOMAN' ? 1 : 2,
+    liveBeginDate: item.liveBeginDate,
+    liveEndDate: item.liveEndDate
+  }))
 
   checkInVisible.value = true
 }

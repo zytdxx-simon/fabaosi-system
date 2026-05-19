@@ -105,32 +105,41 @@ public class BedOccupancyServiceImpl implements BedOccupancyService {
                 .filter(id -> id != null)
                 .collect(Collectors.toSet());
         
-        // 查询房间信息
-        List<RoomDO> rooms = roomMapper.selectBatchIds(roomIds);
-        Map<Long, RoomDO> roomMap = rooms.stream()
-                .collect(Collectors.toMap(RoomDO::getId, r -> r));
+        // 查询房间信息（防止空集合导致SQL语法错误）
+        Map<Long, RoomDO> roomMap = new HashMap<>();
+        if (!roomIds.isEmpty()) {
+            List<RoomDO> rooms = roomMapper.selectBatchIds(roomIds);
+            roomMap = rooms.stream()
+                    .collect(Collectors.toMap(RoomDO::getId, r -> r));
+        }
         
-        // 收集单元ID
-        Set<Long> unitIds = rooms.stream()
+        // 收集单元ID（从roomMap中获取）
+        Set<Long> unitIds = roomMap.values().stream()
                 .map(RoomDO::getUnitId)
                 .filter(id -> id != null)
                 .collect(Collectors.toSet());
         
-        // 查询单元信息
-        List<UnitDO> units = unitMapper.selectBatchIds(unitIds);
-        Map<Long, UnitDO> unitMap = units.stream()
-                .collect(Collectors.toMap(UnitDO::getId, u -> u));
+        // 查询单元信息（防止空集合导致SQL语法错误）
+        Map<Long, UnitDO> unitMap = new HashMap<>();
+        if (!unitIds.isEmpty()) {
+            List<UnitDO> units = unitMapper.selectBatchIds(unitIds);
+            unitMap = units.stream()
+                    .collect(Collectors.toMap(UnitDO::getId, u -> u));
+        }
         
-        // 收集楼栋ID
-        Set<Long> buildingIds = units.stream()
+        // 收集楼栋ID（从unitMap中获取）
+        Set<Long> buildingIds = unitMap.values().stream()
                 .map(UnitDO::getBuildingId)
                 .filter(id -> id != null)
                 .collect(Collectors.toSet());
         
-        // 查询楼栋信息
-        List<BuildingDO> buildings = buildingMapper.selectBatchIds(buildingIds);
-        Map<Long, BuildingDO> buildingMap = buildings.stream()
-                .collect(Collectors.toMap(BuildingDO::getId, b -> b));
+        // 查询楼栋信息（防止空集合导致SQL语法错误）
+        Map<Long, BuildingDO> buildingMap = new HashMap<>();
+        if (!buildingIds.isEmpty()) {
+            List<BuildingDO> buildings = buildingMapper.selectBatchIds(buildingIds);
+            buildingMap = buildings.stream()
+                    .collect(Collectors.toMap(BuildingDO::getId, b -> b));
+        }
         
         // 构建床位描述映射
         Map<Long, String> bedDescMap = new HashMap<>();

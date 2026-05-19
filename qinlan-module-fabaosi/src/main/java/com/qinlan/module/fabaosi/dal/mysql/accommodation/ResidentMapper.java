@@ -24,6 +24,7 @@ public interface ResidentMapper extends BaseMapperX<ResidentDO> {
                 .likeIfPresent(ResidentDO::getPhone, reqVO.getPhone())
                 .eqIfPresent(ResidentDO::getCategory, reqVO.getCategory())
                 .eqIfPresent(ResidentDO::getSourceType, reqVO.getSourceType())
+                .eqIfPresent(ResidentDO::getStatus, reqVO.getStatus())
                 .betweenIfPresent(ResidentDO::getCreateTime, reqVO.getCreateTime())
                 .orderByDesc(ResidentDO::getId));
     }

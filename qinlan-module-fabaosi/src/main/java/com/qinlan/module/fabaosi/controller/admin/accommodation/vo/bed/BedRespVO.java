@@ -20,6 +20,21 @@ public class BedRespVO {
     @ExcelProperty("房间ID")
     private Long roomId;
 
+    @Schema(description = "挂载层级：BUILDING-楼栋 UNIT-单元 ROOM-房间")
+    @ExcelProperty("挂载层级")
+    private String parentType;
+
+    @Schema(description = "挂载层级对应的ID")
+    private Long parentId;
+
+    @Schema(description = "完整路径")
+    @ExcelProperty("完整路径")
+    private String fullPath;
+
+    @Schema(description = "性别限制（来自房间/层级）")
+    @ExcelProperty("性别限制")
+    private String gender;
+
     @Schema(description = "房号")
     @ExcelProperty("房号")
     private String roomNo;

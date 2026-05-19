@@ -9,8 +9,10 @@ import cn.iocoder.yudao.framework.excel.core.util.ExcelUtils;
 import com.qinlan.module.fabaosi.controller.admin.accommodation.vo.resident.ResidentPageReqVO;
 import com.qinlan.module.fabaosi.controller.admin.accommodation.vo.resident.ResidentRespVO;
 import com.qinlan.module.fabaosi.controller.admin.accommodation.vo.resident.ResidentSaveReqVO;
+import com.qinlan.module.fabaosi.controller.admin.accommodation.vo.audit.AccommodationAuditRespVO;
 import com.qinlan.module.fabaosi.dal.dataobject.accommodation.ResidentDO;
 import com.qinlan.module.fabaosi.service.accommodation.resident.ResidentService;
+import com.qinlan.module.fabaosi.service.accommodation.audit.AccommodationAuditService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.tags.Tag;
@@ -38,6 +40,9 @@ public class ResidentController {
 
     @Resource
     private ResidentService residentService;
+
+    @Resource
+    private AccommodationAuditService accommodationAuditService;
 
     @PostMapping("/create")
     @Operation(summary = "创建住宿人员")
@@ -98,6 +103,15 @@ public class ResidentController {
         List<ResidentDO> list = residentService.getResidentPage(reqVO).getList();
         ExcelUtils.write(response, "住宿人员.xls", "数据", ResidentRespVO.class,
                 BeanUtils.toBean(list, ResidentRespVO.class));
+    }
+
+    @GetMapping("/pending-audit-list")
+    @Operation(summary = "获取待审核的住宿申请列表（用于床位管理入驻）")
+    @Parameter(name = "gender", description = "性别过滤：MAN-男 WOMAN-女", required = false)
+    @PreAuthorize("@ss.hasPermission('fabaosi:accommodation:bed:check-in')")
+    public CommonResult<List<AccommodationAuditRespVO>> getPendingAuditList(@RequestParam(value = "gender", required = false) String gender) {
+        List<AccommodationAuditRespVO> list = accommodationAuditService.getPendingAuditListForCheckIn(gender);
+        return success(list);
     }
 
 }

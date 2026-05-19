@@ -91,6 +91,15 @@ public class AccommodationAuditRespVO {
     @Schema(description = "创建时间")
     private LocalDateTime createTime;
 
+    @Schema(description = "入驻房间ID（床位ID）")
+    private Long liveRoomId;
+
+    @Schema(description = "入驻房间完整路径")
+    private String liveRoomDesc;
+
+    @Schema(description = "备注")
+    private String remark;
+
     @Data
     public static class ValueVO {
         private Long fieldDefId;
@@ -109,6 +118,12 @@ public class AccommodationAuditRespVO {
         
         @Schema(description = "房间ID")
         private Long roomId;
+        
+        @Schema(description = "挂载层级：BUILDING-楼栋 UNIT-单元 ROOM-房间")
+        private String parentType;
+        
+        @Schema(description = "挂载节点ID")
+        private Long parentId;
         
         @Schema(description = "床位号")
         private String roomNo;

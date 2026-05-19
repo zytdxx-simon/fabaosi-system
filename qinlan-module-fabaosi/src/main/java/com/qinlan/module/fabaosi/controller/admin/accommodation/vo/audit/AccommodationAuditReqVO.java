@@ -2,8 +2,12 @@ package com.qinlan.module.fabaosi.controller.admin.accommodation.vo.audit;
 
 import io.swagger.v3.oas.annotations.media.Schema;
 import lombok.Data;
+import org.springframework.format.annotation.DateTimeFormat;
 
 import javax.validation.constraints.NotNull;
+import java.time.LocalDate;
+
+import static cn.iocoder.yudao.framework.common.util.date.DateUtils.FORMAT_YEAR_MONTH_DAY;
 
 @Schema(description = "管理后台 - 住宿审核 Request VO")
 @Data
@@ -25,5 +29,13 @@ public class AccommodationAuditReqVO {
 
     @Schema(description = "分配的房间ID（status=1时可选）")
     private Long roomId;
+
+    @Schema(description = "入驻开始时间（status=1时可选）")
+    @DateTimeFormat(pattern = FORMAT_YEAR_MONTH_DAY)
+    private LocalDate liveBeginDate;
+
+    @Schema(description = "预计离开时间（status=1时可选）")
+    @DateTimeFormat(pattern = FORMAT_YEAR_MONTH_DAY)
+    private LocalDate liveEndDate;
 
 }

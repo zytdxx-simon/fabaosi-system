@@ -4,6 +4,7 @@ import cn.iocoder.yudao.framework.common.pojo.PageResult;
 import com.qinlan.module.fabaosi.controller.admin.formsubmission.vo.FormSubmissionPageReqVO;
 import com.qinlan.module.fabaosi.controller.admin.formsubmission.vo.FormSubmissionRespVO;
 import com.qinlan.module.fabaosi.controller.admin.formsubmission.vo.FormSubmissionSubmitReqVO;
+import com.qinlan.module.fabaosi.controller.app.formsubmission.vo.AppMyAccommodationDetailRespVO;
 import com.qinlan.module.fabaosi.controller.app.formsubmission.vo.AppMyAccommodationRespVO;
 import com.qinlan.module.fabaosi.controller.app.formsubmission.vo.AppMySubmissionDetailRespVO;
 import com.qinlan.module.fabaosi.controller.app.formsubmission.vo.AppMySubmissionRespVO;
@@ -65,5 +66,14 @@ public interface FormSubmissionService {
      * @return 住宿申请列表
      */
     List<AppMyAccommodationRespVO> getMyAccommodations(Long userId, Integer pageSize);
+
+    /**
+     * 获取住宿申请详情
+     *
+     * @param id 提交ID
+     * @param userId 用户ID
+     * @return 住宿申请详情
+     */
+    AppMyAccommodationDetailRespVO getMyAccommodationDetail(Long id, Long userId);
 
 }

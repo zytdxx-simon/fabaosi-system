@@ -31,6 +31,16 @@ public class BedDO extends BaseDO {
      * 房间ID
      */
     private Long roomId;
+    
+    /**
+     * 挂载层级：BUILDING-楼栋 UNIT-单元 ROOM-房间
+     */
+    private String parentType;
+    
+    /**
+     * 挂载层级对应的ID，根据parentType关联不同表
+     */
+    private Long parentId;
     /**
      * 床号
      */
@@ -60,6 +70,13 @@ public class BedDO extends BaseDO {
      */
     @TableField(exist = false)
     private String currentResidentName;
+    
+    /**
+     * 性别限制（非数据库字段，查询时从房间/层级填充）
+     */
+    @TableField(exist = false)
+    private String gender;
+    
     private Integer sort;
     private String remark;
 

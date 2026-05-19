@@ -5,6 +5,7 @@ import io.swagger.v3.oas.annotations.media.Schema;
 import lombok.Data;
 import org.springframework.format.annotation.DateTimeFormat;
 
+import java.time.LocalDate;
 import java.time.LocalDateTime;
 
 import static cn.iocoder.yudao.framework.common.util.date.DateUtils.FORMAT_YEAR_MONTH_DAY_HOUR_MINUTE_SECOND;
@@ -16,8 +17,8 @@ public class ResidentPageReqVO extends PageParam {
     @Schema(description = "姓名", example = "张三")
     private String name;
 
-    @Schema(description = "性别：0-男 1-女")
-    private Integer gender;
+    @Schema(description = "性别：MAN-男 WOMAN-女 NOLIMIT-不限")
+    private String gender;
 
     @Schema(description = "身份证号")
     private String idCard;
@@ -28,8 +29,11 @@ public class ResidentPageReqVO extends PageParam {
     @Schema(description = "分类")
     private String category;
 
-    @Schema(description = "来源：0-手动 1-报名")
-    private Integer sourceType;
+    @Schema(description = "来源：MANUAL-手动建档 ACTIVITY-活动报名")
+    private String sourceType;
+
+    @Schema(description = "状态：PENDING-待审核 APPROVED-已通过 REJECTED-已拒绝 CHECKED_IN-已入住 CHECKED_OUT-已离开")
+    private String status;
 
     @Schema(description = "创建时间")
     @DateTimeFormat(pattern = FORMAT_YEAR_MONTH_DAY_HOUR_MINUTE_SECOND)

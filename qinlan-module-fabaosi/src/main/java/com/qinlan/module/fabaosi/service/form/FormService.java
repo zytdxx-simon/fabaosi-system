@@ -27,6 +27,9 @@ public interface FormService {
     /** 包含字段定义合并的详情，用于设计器/填写页/查看. */
     FormDetailRespVO getFormDetail(Long id);
 
+    /** 根据表单类型获取表单详情，用于移动端住宿申请等场景. */
+    FormDetailRespVO getFormDetailByType(String formType);
+
     /** 校验表单存在并启用，返回主表 + 字段配置. */
     FormDO validateUsableForm(Long id);
 

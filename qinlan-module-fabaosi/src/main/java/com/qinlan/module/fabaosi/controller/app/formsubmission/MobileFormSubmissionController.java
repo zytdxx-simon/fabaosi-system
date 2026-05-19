@@ -4,6 +4,7 @@ import cn.iocoder.yudao.framework.common.pojo.CommonResult;
 import cn.iocoder.yudao.framework.security.core.util.SecurityFrameworkUtils;
 import com.qinlan.module.fabaosi.controller.admin.form.vo.FormDetailRespVO;
 import com.qinlan.module.fabaosi.controller.admin.formsubmission.vo.FormSubmissionSubmitReqVO;
+import com.qinlan.module.fabaosi.controller.app.formsubmission.vo.AppMyAccommodationDetailRespVO;
 import com.qinlan.module.fabaosi.controller.app.formsubmission.vo.AppMyAccommodationRespVO;
 import com.qinlan.module.fabaosi.controller.app.formsubmission.vo.AppMySubmissionDetailRespVO;
 import com.qinlan.module.fabaosi.controller.app.formsubmission.vo.AppMySubmissionRespVO;
@@ -91,6 +92,23 @@ public class MobileFormSubmissionController {
             return success(java.util.Collections.emptyList());
         }
         return success(submissionService.getMyAccommodations(userId, pageSize));
+    }
+
+    @GetMapping("/accommodation-detail/{id}")
+    @Operation(summary = "获取住宿申请详情（需登录）")
+    public CommonResult<AppMyAccommodationDetailRespVO> getAccommodationDetail(@PathVariable("id") Long id) {
+        Long userId = SecurityFrameworkUtils.getLoginUserId();
+        if (userId == null) {
+            return success(null);
+        }
+        return success(submissionService.getMyAccommodationDetail(id, userId));
+    }
+
+    @GetMapping("/accommodation-form")
+    @Operation(summary = "获取住宿申请表单（公开接口，用于移动端申请住宿）")
+    public CommonResult<FormDetailRespVO> getAccommodationForm() {
+        // 根据form_type='accommodation'动态查找表单，不需要写死ID
+        return success(formService.getFormDetailByType("accommodation"));
     }
 
 }

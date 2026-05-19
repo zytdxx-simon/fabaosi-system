@@ -22,6 +22,11 @@ export interface AccommodationAuditVO {
   creator?: string
   creatorName?: string
   createTime?: string
+  liveRoomId?: number  // 入驻房间ID（床位ID）
+  liveRoomDesc?: string  // 入驻房间完整路径
+  liveBeginDate?: string  // 入驻开始时间
+  liveEndDate?: string    // 预计离开时间
+  remark?: string         // 备注
 }
 
 // 空闲床位信息VO
@@ -48,6 +53,8 @@ export const AccommodationAuditApi = {
     reason?: string
     addToBlacklist?: boolean
     roomId?: number  // 分配的床位ID
+    liveBeginDate?: string  // 入驻开始时间
+    liveEndDate?: string    // 预计离开时间
   }) => {
     return await request.put({ url: '/fabaosi/accommodation/audit/audit', data })
   },

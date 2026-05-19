@@ -7,12 +7,21 @@ import com.qinlan.module.fabaosi.controller.admin.accommodation.vo.bed.BedSaveRe
 import com.qinlan.module.fabaosi.dal.dataobject.accommodation.BedDO;
 import com.qinlan.module.fabaosi.dal.dataobject.accommodation.BedOccupancyDO;
 import com.qinlan.module.fabaosi.dal.dataobject.accommodation.ResidentDO;
+import com.qinlan.module.fabaosi.dal.dataobject.accommodation.BuildingDO;
+import com.qinlan.module.fabaosi.dal.dataobject.accommodation.UnitDO;
+import com.qinlan.module.fabaosi.dal.dataobject.accommodation.RoomDO;
+import com.qinlan.module.fabaosi.dal.dataobject.accommodation.RoomTypeDO;
 import com.qinlan.module.fabaosi.dal.mysql.accommodation.BedMapper;
 import com.qinlan.module.fabaosi.dal.mysql.accommodation.BedOccupancyMapper;
 import com.qinlan.module.fabaosi.dal.mysql.accommodation.ResidentMapper;
+import com.qinlan.module.fabaosi.dal.mysql.accommodation.BuildingMapper;
+import com.qinlan.module.fabaosi.dal.mysql.accommodation.UnitMapper;
+import com.qinlan.module.fabaosi.dal.mysql.accommodation.RoomMapper;
+import com.qinlan.module.fabaosi.dal.mysql.accommodation.RoomTypeMapper;
 import com.qinlan.module.fabaosi.enums.BedPositionEnum;
 import com.qinlan.module.fabaosi.enums.BedStatusEnum;
 import com.qinlan.module.fabaosi.enums.BedOccupancyStatusEnum;
+import com.qinlan.module.fabaosi.enums.BedParentTypeEnum;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.validation.annotation.Validated;
@@ -42,6 +51,18 @@ public class BedServiceImpl implements BedService {
 
     @Resource
     private ResidentMapper residentMapper;
+    
+    @Resource
+    private BuildingMapper buildingMapper;
+    
+    @Resource
+    private UnitMapper unitMapper;
+    
+    @Resource
+    private RoomMapper roomMapper;
+    
+    @Resource
+    private RoomTypeMapper roomTypeMapper;
 
     @Override
     public Long createBed(BedSaveReqVO reqVO) {
@@ -93,6 +114,8 @@ public class BedServiceImpl implements BedService {
         PageResult<BedDO> pageResult = bedMapper.selectPage(reqVO);
         // 填充入住人姓名
         populateResidentNames(pageResult.getList());
+        // 填充性别限制
+        populateGender(pageResult.getList());
         return pageResult;
     }
 
@@ -114,6 +137,46 @@ public class BedServiceImpl implements BedService {
             if (bed.getCurrentResidentId() != null) {
                 bed.setCurrentResidentName(nameMap.get(bed.getCurrentResidentId()));
             }
+        }
+    }
+    
+    /**
+     * 批量填充性别限制到 BedDO
+     * 从床位挂载的层级实体直接获取gender字段
+     */
+    private void populateGender(List<BedDO> beds) {
+        if (beds == null || beds.isEmpty()) {
+            return;
+        }
+        
+        for (BedDO bed : beds) {
+            if (bed.getParentType() == null || bed.getParentId() == null) {
+                continue;
+            }
+            
+            String gender = null;
+            switch (bed.getParentType()) {
+                case BedParentTypeEnum.ROOM:
+                    RoomDO room = roomMapper.selectById(bed.getParentId());
+                    if (room != null) {
+                        gender = room.getGender();
+                    }
+                    break;
+                case BedParentTypeEnum.UNIT:
+                    UnitDO unit = unitMapper.selectById(bed.getParentId());
+                    if (unit != null) {
+                        gender = unit.getGender();
+                    }
+                    break;
+                case BedParentTypeEnum.BUILDING:
+                    BuildingDO building = buildingMapper.selectById(bed.getParentId());
+                    if (building != null) {
+                        gender = building.getGender();
+                    }
+                    break;
+            }
+            
+            bed.setGender(gender);
         }
     }
 

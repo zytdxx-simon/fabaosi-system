@@ -193,6 +193,22 @@ public class FormServiceImpl implements FormService {
     }
 
     @Override
+    public FormDetailRespVO getFormDetailByType(String formType) {
+        // 根据form_type动态查询表单（取最新的启用表单）
+        FormDO form = formMapper.selectOne(
+                new com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper<FormDO>()
+                        .eq(FormDO::getFormType, formType)
+                        .eq(FormDO::getStatus, 0) // 0-启用
+                        .orderByDesc(FormDO::getId)
+                        .last("LIMIT 1")
+        );
+        if (form == null) {
+            throw exception(FORM_NOT_EXISTS);
+        }
+        return getFormDetail(form.getId());
+    }
+
+    @Override
     public FormDO validateUsableForm(Long id) {
         FormDO form = formMapper.selectById(id);
         if (form == null) {

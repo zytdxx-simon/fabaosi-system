@@ -57,7 +57,9 @@ public class AccommodationAuditController {
                 reqVO.getStatus(),
                 reqVO.getReason(),
                 reqVO.getAddToBlacklist(),
-                reqVO.getRoomId()
+                reqVO.getRoomId(),
+                reqVO.getLiveBeginDate(),
+                reqVO.getLiveEndDate()
         );
         return success(true);
     }

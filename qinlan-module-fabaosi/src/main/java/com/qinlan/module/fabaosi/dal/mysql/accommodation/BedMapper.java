@@ -19,6 +19,8 @@ public interface BedMapper extends BaseMapperX<BedDO> {
     default PageResult<BedDO> selectPage(BedPageReqVO reqVO) {
         return selectPage(reqVO, new LambdaQueryWrapperX<BedDO>()
                 .eqIfPresent(BedDO::getRoomId, reqVO.getRoomId())
+                .eqIfPresent(BedDO::getParentType, reqVO.getParentType())
+                .eqIfPresent(BedDO::getParentId, reqVO.getParentId())
                 .likeIfPresent(BedDO::getBedNo, reqVO.getBedNo())
                 .eqIfPresent(BedDO::getStatus, reqVO.getStatus())
                 .eqIfPresent(BedDO::getCurrentResidentId, reqVO.getCurrentResidentId())
@@ -29,6 +31,17 @@ public interface BedMapper extends BaseMapperX<BedDO> {
     default List<BedDO> selectListByRoomId(Long roomId) {
         return selectList(new LambdaQueryWrapperX<BedDO>()
                 .eqIfPresent(BedDO::getRoomId, roomId)
+                .orderByAsc(BedDO::getSort)
+                .orderByDesc(BedDO::getId));
+    }
+
+    /**
+     * 根据挂载层级查询床位
+     */
+    default List<BedDO> selectListByParent(Long parentId, String parentType) {
+        return selectList(new LambdaQueryWrapperX<BedDO>()
+                .eq(BedDO::getParentId, parentId)
+                .eq(BedDO::getParentType, parentType)
                 .orderByAsc(BedDO::getSort)
                 .orderByDesc(BedDO::getId));
     }

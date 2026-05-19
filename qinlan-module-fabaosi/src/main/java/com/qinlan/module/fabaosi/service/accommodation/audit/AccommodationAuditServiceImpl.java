@@ -30,12 +30,15 @@ import com.qinlan.module.fabaosi.dal.mysql.accommodation.BedOccupancyMapper;
 import com.qinlan.module.fabaosi.dal.mysql.accommodation.ResidentMapper;
 import com.qinlan.module.fabaosi.service.blacklist.BlacklistService;
 import com.qinlan.module.fabaosi.service.formsubmission.FormSubmissionService;
+import com.qinlan.module.fabaosi.enums.BedParentTypeEnum;
+import com.qinlan.module.fabaosi.enums.ResidentStatusEnum;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.validation.annotation.Validated;
 
 import javax.annotation.Resource;
+import java.time.LocalDate;
 import java.util.*;
 import java.util.stream.Collectors;
 
@@ -189,12 +192,34 @@ public class AccommodationAuditServiceImpl implements AccommodationAuditService 
         if (submission == null) {
             throw new RuntimeException("住宿申请不存在");
         }
-        return convertToRespVO(submission);
+        AccommodationAuditRespVO respVO = convertToRespVO(submission);
+        
+        // 尝试从住宿人员表中获取房间信息（如果已通过审核并分配了床位）
+        if (submission.getStatus() != null && submission.getStatus() == 1) {
+            // 已通过审核，查找对应的住宿人员记录
+            List<ResidentDO> residents = residentMapper.selectList(
+                    Wrappers.<ResidentDO>lambdaQuery()
+                            .eq(ResidentDO::getSourceSubmissionId, id)
+                            .last("LIMIT 1")
+            );
+            if (!residents.isEmpty()) {
+                ResidentDO resident = residents.get(0);
+                respVO.setLiveRoomId(resident.getLiveRoomId());
+                respVO.setLiveRoomDesc(resident.getLiveRoomDesc());
+                respVO.setLiveBeginDate(resident.getLiveBeginDate() != null ? resident.getLiveBeginDate().toString() : null);
+                respVO.setLiveEndDate(resident.getLiveEndDate() != null ? resident.getLiveEndDate().toString() : null);
+                respVO.setRemark(resident.getRemark());
+            }
+        }
+        
+        return respVO;
     }
 
     @Override
-    public void auditAccommodation(Long id, Integer status, String reason, Boolean addToBlacklist, Long roomId) {
-        log.info("审核住宿申请: id={}, status={}, roomId={}", id, status, roomId);
+    public void auditAccommodation(Long id, Integer status, String reason, Boolean addToBlacklist, Long roomId,
+                                  LocalDate liveBeginDate, LocalDate liveEndDate) {
+        log.info("审核住宿申请: id={}, status={}, roomId={}, liveBeginDate={}, liveEndDate={}", 
+                id, status, roomId, liveBeginDate, liveEndDate);
 
         // 更新状态
         submissionService.updateSubmissionStatus(id, status);
@@ -207,13 +232,16 @@ public class AccommodationAuditServiceImpl implements AccommodationAuditService 
                 // 2. 获取住宿申请详情（姓名、手机号）
                 AccommodationAuditRespVO detail = getAccommodationAuditDetail(id);
                 
-                // 3. 创建或查找住宿人员
-                Long residentId = createOrFindResident(detail);
+                // 3. 计算床位完整路径描述
+                String bedFullPath = calculateBedFullPath(bed);
                 
-                // 4. 创建床位占用记录
+                // 4. 创建或查找住宿人员（同时写入房间ID、路径描述和入住时间）
+                Long residentId = createOrFindResident(detail, roomId, bedFullPath, liveBeginDate, liveEndDate);
+                
+                // 5. 创建床位占用记录
                 createBedOccupancy(roomId, residentId, detail);
                 
-                // 5. 更新床位状态为已占用
+                // 6. 更新床位状态为已占用
                 BedDO updateBed = new BedDO();
                 updateBed.setId(roomId);
                 updateBed.setStatus("OCCUPIED");
@@ -221,7 +249,7 @@ public class AccommodationAuditServiceImpl implements AccommodationAuditService 
                 updateBed.setCurrentCheckInTime(java.time.LocalDateTime.now());
                 bedMapper.updateById(updateBed);
                 
-                log.info("创建入住记录成功: bedId={}, residentId={}", roomId, residentId);
+                log.info("创建入住记录成功: bedId={}, residentId={}, bedPath={}", roomId, residentId, bedFullPath);
             }
         }
 
@@ -265,57 +293,115 @@ public class AccommodationAuditServiceImpl implements AccommodationAuditService 
             return Collections.emptyList();
         }
 
-        // 2. 批量查询房间信息
-        List<Long> roomIds = vacantBeds.stream().map(BedDO::getRoomId).distinct().collect(Collectors.toList());
-        List<RoomDO> rooms = roomMapper.selectBatchIds(roomIds);
+        // 2. 批量查询房间信息（用于ROOM类型的床位）
+        List<Long> roomIds = vacantBeds.stream()
+                .filter(b -> BedParentTypeEnum.isRoom(b.getParentType()))
+                .map(BedDO::getRoomId)
+                .filter(id -> id != null && id > 0)
+                .distinct()
+                .collect(Collectors.toList());
+        List<RoomDO> rooms = roomIds.isEmpty() ? Collections.emptyList() : roomMapper.selectBatchIds(roomIds);
         Map<Long, RoomDO> roomMap = rooms.stream().collect(Collectors.toMap(RoomDO::getId, r -> r));
 
-        // 3. 批量查询单元信息
-        List<Long> unitIds = rooms.stream().map(RoomDO::getUnitId).distinct().collect(Collectors.toList());
-        List<UnitDO> units = unitIds.isEmpty() ? Collections.emptyList() : unitMapper.selectBatchIds(unitIds);
+        // 3. 批量查询单元信息（用于UNIT类型床位及其上级）
+        List<Long> unitIds = vacantBeds.stream()
+                .filter(b -> BedParentTypeEnum.isUnit(b.getParentType()))
+                .map(BedDO::getParentId)
+                .filter(id -> id != null && id > 0)
+                .distinct()
+                .collect(Collectors.toList());
+        // 也包含ROOM类型床位的单元
+        roomIds.forEach(rid -> {
+            RoomDO room = roomMap.get(rid);
+            if (room != null && room.getUnitId() != null) {
+                unitIds.add(room.getUnitId());
+            }
+        });
+        List<UnitDO> units = unitIds.isEmpty() ? Collections.emptyList() : unitMapper.selectBatchIds(unitIds.stream().distinct().collect(Collectors.toList()));
         Map<Long, UnitDO> unitMap = units.stream().collect(Collectors.toMap(UnitDO::getId, u -> u));
 
-        // 4. 批量查询楼栋信息
-        List<Long> buildingIds = units.stream().map(UnitDO::getBuildingId).distinct().collect(Collectors.toList());
-        List<BuildingDO> buildings = buildingIds.isEmpty() ? Collections.emptyList() : buildingMapper.selectBatchIds(buildingIds);
+        // 4. 批量查询楼栋信息（用于BUILDING和UNIT类型床位）
+        List<Long> buildingIds = vacantBeds.stream()
+                .filter(b -> BedParentTypeEnum.isBuilding(b.getParentType()))
+                .map(BedDO::getParentId)
+                .filter(id -> id != null && id > 0)
+                .distinct()
+                .collect(Collectors.toList());
+        // 也包含UNIT类型床位的楼栋
+        unitIds.forEach(uid -> {
+            UnitDO unit = unitMap.get(uid);
+            if (unit != null && unit.getBuildingId() != null) {
+                buildingIds.add(unit.getBuildingId());
+            }
+        });
+        List<BuildingDO> buildings = buildingIds.isEmpty() ? Collections.emptyList() : buildingMapper.selectBatchIds(buildingIds.stream().distinct().collect(Collectors.toList()));
         Map<Long, BuildingDO> buildingMap = buildings.stream().collect(Collectors.toMap(BuildingDO::getId, b -> b));
 
         // 5. 批量查询房型信息
-        List<Long> roomTypeIds = buildings.stream().map(BuildingDO::getRoomTypeId).distinct().collect(Collectors.toList());
+        List<Long> roomTypeIds = buildings.stream().map(BuildingDO::getRoomTypeId).filter(id -> id != null).distinct().collect(Collectors.toList());
         List<RoomTypeDO> roomTypes = roomTypeIds.isEmpty() ? Collections.emptyList() : roomTypeMapper.selectBatchIds(roomTypeIds);
         Map<Long, RoomTypeDO> roomTypeMap = roomTypes.stream().collect(Collectors.toMap(RoomTypeDO::getId, rt -> rt));
 
         // 6. 遍历空闲床位，拼接完整路径并过滤性别
         List<AccommodationAuditRespVO.RoomInfoVO> result = new ArrayList<>();
         for (BedDO bed : vacantBeds) {
-            RoomDO room = roomMap.get(bed.getRoomId());
-            if (room == null) continue;
-
-            // 性别过滤：如果房间指定了性别限制，必须匹配（忽略大小写）
-            String roomGender = room.getGender();
-            if (roomGender != null && !"NOLIMIT".equalsIgnoreCase(roomGender) && !roomGender.equalsIgnoreCase(gender)) {
+            // 根据parentType获取挂载节点及其性别
+            String bedGender = null;
+            List<String> pathParts = new ArrayList<>();
+            
+            if (BedParentTypeEnum.isRoom(bed.getParentType())) {
+                // 房间层级
+                RoomDO room = roomMap.get(bed.getParentId());
+                if (room == null) continue;
+                bedGender = room.getGender();
+                
+                // 向上查找上级信息
+                UnitDO unit = unitMap.get(room.getUnitId());
+                BuildingDO building = unit != null ? buildingMap.get(unit.getBuildingId()) : null;
+                RoomTypeDO roomType = building != null ? roomTypeMap.get(building.getRoomTypeId()) : null;
+                
+                if (roomType != null) pathParts.add(roomType.getName());
+                if (building != null) pathParts.add(building.getName());
+                if (unit != null) pathParts.add(unit.getName());
+                pathParts.add(room.getRoomNo());
+                
+            } else if (BedParentTypeEnum.isUnit(bed.getParentType())) {
+                // 单元层级
+                UnitDO unit = unitMap.get(bed.getParentId());
+                if (unit == null) continue;
+                // 性别继承自楼栋
+                BuildingDO building = buildingMap.get(unit.getBuildingId());
+                if (building != null) {
+                    RoomTypeDO roomType = roomTypeMap.get(building.getRoomTypeId());
+                    if (roomType != null) pathParts.add(roomType.getName());
+                    pathParts.add(building.getName());
+                }
+                pathParts.add(unit.getName());
+                
+            } else if (BedParentTypeEnum.isBuilding(bed.getParentType())) {
+                // 楼栋层级
+                BuildingDO building = buildingMap.get(bed.getParentId());
+                if (building == null) continue;
+                RoomTypeDO roomType = roomTypeMap.get(building.getRoomTypeId());
+                if (roomType != null) pathParts.add(roomType.getName());
+                pathParts.add(building.getName());
+            }
+            
+            // 添加床位号
+            pathParts.add(bed.getBedNo());
+            
+            // 性别过滤（忽略大小写）
+            if (bedGender != null && !"NOLIMIT".equalsIgnoreCase(bedGender) && !bedGender.equalsIgnoreCase(gender)) {
                 continue; // 性别不匹配，跳过
             }
 
-            // 向上查找上级信息
-            UnitDO unit = unitMap.get(room.getUnitId());
-            BuildingDO building = unit != null ? buildingMap.get(unit.getBuildingId()) : null;
-            RoomTypeDO roomType = building != null ? roomTypeMap.get(building.getRoomTypeId()) : null;
-
-            // 拼接完整路径：房型/楼栋/单元/房间/床位
-            List<String> pathParts = new ArrayList<>();
-            if (roomType != null) pathParts.add(roomType.getName());
-            if (building != null) pathParts.add(building.getName());
-            if (unit != null) pathParts.add(unit.getName());
-            pathParts.add(room.getRoomNo());
-            pathParts.add(bed.getBedNo());
-
             AccommodationAuditRespVO.RoomInfoVO vo = new AccommodationAuditRespVO.RoomInfoVO();
-            vo.setId(bed.getId());  // 返回床位ID而非房间ID
+            vo.setId(bed.getId());
             vo.setRoomNo(bed.getBedNo());
-            vo.setGender(room.getGender() != null ? room.getGender().toUpperCase() : null);
+            vo.setGender(bedGender != null ? bedGender.toUpperCase() : null);
             vo.setFullPath(String.join("/", pathParts));
-            vo.setRoomId(room.getId());  // 附加房间ID
+            vo.setParentType(bed.getParentType());
+            vo.setParentId(bed.getParentId());
 
             result.add(vo);
         }
@@ -338,7 +424,7 @@ public class AccommodationAuditServiceImpl implements AccommodationAuditService 
         int failCount = 0;
         for (Long id : ids) {
             try {
-                auditAccommodation(id, status, reason, addToBlacklist, null);
+                auditAccommodation(id, status, reason, addToBlacklist, null, null, null);
                 successCount++;
                 log.info("批量审核住宿申请成功, ID: {}, 状态: {}", id, status);
             } catch (Exception e) {
@@ -525,9 +611,66 @@ public class AccommodationAuditServiceImpl implements AccommodationAuditService 
     }
 
     /**
+     * 计算床位完整路径描述
+     */
+    private String calculateBedFullPath(BedDO bed) {
+        List<String> pathParts = new ArrayList<>();
+        
+        if (BedParentTypeEnum.isRoom(bed.getParentType())) {
+            // 房间层级：房型/楼栋/单元/房间/床位
+            RoomDO room = roomMapper.selectById(bed.getParentId());
+            if (room != null) {
+                UnitDO unit = unitMapper.selectById(room.getUnitId());
+                if (unit != null) {
+                    BuildingDO building = buildingMapper.selectById(unit.getBuildingId());
+                    if (building != null) {
+                        RoomTypeDO roomType = roomTypeMapper.selectById(building.getRoomTypeId());
+                        if (roomType != null) {
+                            pathParts.add(roomType.getName());
+                        }
+                        pathParts.add(building.getName());
+                    }
+                    pathParts.add(unit.getName());
+                }
+                pathParts.add(room.getRoomNo());
+            }
+        } else if (BedParentTypeEnum.isUnit(bed.getParentType())) {
+            // 单元层级
+            UnitDO unit = unitMapper.selectById(bed.getParentId());
+            if (unit != null) {
+                BuildingDO building = buildingMapper.selectById(unit.getBuildingId());
+                if (building != null) {
+                    RoomTypeDO roomType = roomTypeMapper.selectById(building.getRoomTypeId());
+                    if (roomType != null) {
+                        pathParts.add(roomType.getName());
+                    }
+                    pathParts.add(building.getName());
+                }
+                pathParts.add(unit.getName());
+            }
+        } else if (BedParentTypeEnum.isBuilding(bed.getParentType())) {
+            // 楼栋层级
+            BuildingDO building = buildingMapper.selectById(bed.getParentId());
+            if (building != null) {
+                RoomTypeDO roomType = roomTypeMapper.selectById(building.getRoomTypeId());
+                if (roomType != null) {
+                    pathParts.add(roomType.getName());
+                }
+                pathParts.add(building.getName());
+            }
+        }
+        
+        // 添加床位号
+        pathParts.add(bed.getBedNo());
+        
+        return String.join("/", pathParts);
+    }
+
+    /**
      * 创建或查找住宿人员
      */
-    private Long createOrFindResident(AccommodationAuditRespVO detail) {
+    private Long createOrFindResident(AccommodationAuditRespVO detail, Long liveRoomId, String liveRoomDesc,
+                                     LocalDate liveBeginDate, LocalDate liveEndDate) {
         // 先根据姓名和手机号查找是否已存在
         if (detail.getName() != null && detail.getPhone() != null) {
             List<ResidentDO> existing = residentMapper.selectList(
@@ -536,21 +679,160 @@ public class AccommodationAuditServiceImpl implements AccommodationAuditService 
                             .eq(ResidentDO::getPhone, detail.getPhone())
             );
             if (!existing.isEmpty()) {
-                return existing.get(0).getId();
+                // 如果已存在，更新房间信息和状态
+                ResidentDO existingResident = existing.get(0);
+                ResidentDO updateResident = new ResidentDO();
+                updateResident.setId(existingResident.getId());
+                updateResident.setLiveRoomId(liveRoomId);
+                updateResident.setLiveRoomDesc(liveRoomDesc);
+                updateResident.setStatus(ResidentStatusEnum.CHECKED_IN);
+                // 使用审核时传入的时间（优先于表单中的时间）
+                if (liveBeginDate != null) {
+                    updateResident.setLiveBeginDate(liveBeginDate);
+                }
+                if (liveEndDate != null) {
+                    updateResident.setLiveEndDate(liveEndDate);
+                }
+                // 如果表单中有更新时间字段，也更新基本信息
+                fillResidentFromForm(updateResident, detail);
+                residentMapper.updateById(updateResident);
+                return existingResident.getId();
             }
         }
         
         // 创建新的住宿人员
-        ResidentDO resident = ResidentDO.builder()
-                .name(detail.getName())
-                .phone(detail.getPhone())
-                .gender("MAN".equalsIgnoreCase(detail.getGender()) ? 0 : ("WOMAN".equalsIgnoreCase(detail.getGender()) ? 1 : null))
-                .sourceType(1)  // 1-活动报名
-                .sourceSubmissionId(detail.getId())
-                .build();
+        ResidentDO resident = new ResidentDO();
+        resident.setName(detail.getName());
+        resident.setPhone(detail.getPhone());
+        resident.setGender(detail.getGender());
+        resident.setSourceType("ACTIVITY");  // ACTIVITY-活动报名
+        resident.setSourceSubmissionId(detail.getId());
+        resident.setStatus(ResidentStatusEnum.CHECKED_IN);  // 审核通过并分配床位后状态为已入住
+        resident.setLiveRoomId(liveRoomId);
+        resident.setLiveRoomDesc(liveRoomDesc);
+        
+        // 使用审核时传入的时间（优先于表单中的时间）
+        if (liveBeginDate != null) {
+            resident.setLiveBeginDate(liveBeginDate);
+        }
+        if (liveEndDate != null) {
+            resident.setLiveEndDate(liveEndDate);
+        }
+        
+        // 从表单字段中提取并填充其他信息
+        fillResidentFromForm(resident, detail);
+        
+        // 设置登记日期为当前日期（如果未从表单中提取到）
+        if (resident.getRegisterDate() == null) {
+            resident.setRegisterDate(LocalDate.now());
+        }
+        
         residentMapper.insert(resident);
         
         return resident.getId();
+    }
+    
+    /**
+     * 从表单字段值中提取信息填充到住宿人员档案
+     */
+    private void fillResidentFromForm(ResidentDO resident, AccommodationAuditRespVO detail) {
+        if (detail.getValueMap() == null) {
+            return;
+        }
+        
+        Map<String, Object> valueMap = detail.getValueMap();
+        
+        // 提取身份证号（idcard、id_card、shenfenzheng、身份证等）
+        String idCard = extractStringField(valueMap, "idcard", "id_card", "shenfenzheng", "身份证");
+        if (idCard != null) {
+            resident.setIdCard(idCard);
+            // 从身份证号中提取出生日期
+            if (resident.getBirthDate() == null && idCard.length() == 18) {
+                try {
+                    String birthStr = idCard.substring(6, 14); // YYYYMMDD
+                    resident.setBirthDate(LocalDate.parse(birthStr, 
+                            java.time.format.DateTimeFormatter.ofPattern("yyyyMMdd")));
+                } catch (Exception e) {
+                    log.warn("从身份证号提取出生日期失败: {}", idCard);
+                }
+            }
+        }
+        
+        // 提取地址（address、dizhi、地址等）
+        String address = extractStringField(valueMap, "address", "dizhi", "地址");
+        if (address != null) {
+            resident.setAddress(address);
+        }
+        
+        // 提取民族（nation、minzu、民族等）
+        String nation = extractStringField(valueMap, "nation", "minzu", "民族");
+        if (nation != null) {
+            resident.setNation(nation);
+        }
+        
+        // 提取出生日期（birthday、birthdate、chushengriqi、出生日期等）
+        String birthDateStr = extractStringField(valueMap, "birthday", "birthdate", "chushengriqi", "出生日期");
+        if (birthDateStr != null && resident.getBirthDate() == null) {
+            try {
+                resident.setBirthDate(LocalDate.parse(birthDateStr, 
+                        java.time.format.DateTimeFormatter.ofPattern("yyyy-MM-dd")));
+            } catch (Exception e) {
+                log.warn("解析出生日期失败: {}", birthDateStr);
+            }
+        }
+        
+        // 提取身份证有效期限（idcardvalidity、id_card_validity、shenfenzhengyouxiaoqi、身份证有效期限等）
+        String idCardValidity = extractStringField(valueMap, "idcardvalidity", "id_card_validity", 
+                "shenfenzhengyouxiaoqi", "身份证有效期限");
+        if (idCardValidity != null) {
+            resident.setIdCardValidity(idCardValidity);
+        }
+        
+        // 提取收缴火种（fireseed、fire_seed、shoujiaohuozhong、收缴火种等）
+        String fireSeed = extractStringField(valueMap, "fireseed", "fire_seed", "shoujiaohuozhong", "收缴火种");
+        if (fireSeed != null) {
+            resident.setFireSeedCollection(fireSeed);
+        }
+        
+        // 提取入驻开始时间（如果VO中有）
+        if (detail.getLiveBeginDate() != null) {
+            try {
+                resident.setLiveBeginDate(LocalDate.parse(detail.getLiveBeginDate(),
+                        java.time.format.DateTimeFormatter.ofPattern("yyyy-MM-dd")));
+            } catch (Exception e) {
+                log.warn("解析入驻开始时间失败: {}", detail.getLiveBeginDate());
+            }
+        }
+        
+        // 提取入驻离开时间（如果VO中有）
+        if (detail.getLiveEndDate() != null) {
+            try {
+                resident.setLiveEndDate(LocalDate.parse(detail.getLiveEndDate(),
+                        java.time.format.DateTimeFormatter.ofPattern("yyyy-MM-dd")));
+            } catch (Exception e) {
+                log.warn("解析入驻离开时间失败: {}", detail.getLiveEndDate());
+            }
+        }
+    }
+    
+    /**
+     * 从valueMap中提取字符串字段值（支持多个可能的fieldCode）
+     */
+    private String extractStringField(Map<String, Object> valueMap, String... possibleCodes) {
+        for (String code : possibleCodes) {
+            // 尝试精确匹配
+            Object value = valueMap.get(code);
+            if (value != null) {
+                return value.toString();
+            }
+            // 尝试忽略大小写匹配
+            for (Map.Entry<String, Object> entry : valueMap.entrySet()) {
+                if (entry.getKey().equalsIgnoreCase(code)) {
+                    return entry.getValue() != null ? entry.getValue().toString() : null;
+                }
+            }
+        }
+        return null;
     }
 
     /**
@@ -564,6 +846,54 @@ public class AccommodationAuditServiceImpl implements AccommodationAuditService 
                 .status(0)  // 0-在住
                 .build();
         bedOccupancyMapper.insert(occupancy);
+    }
+
+    @Override
+    public List<AccommodationAuditRespVO> getPendingAuditListForCheckIn(String gender) {
+        log.info("获取待审核的住宿申请列表: gender={}", gender);
+
+        // 查询所有有住宿表单的活动
+        List<ActivityDO> activitiesWithAccommodation = activityMapper.selectList(
+                Wrappers.<ActivityDO>lambdaQuery()
+                        .isNotNull(ActivityDO::getAccommodationFormId)
+                        .ne(ActivityDO::getAccommodationFormId, 0)
+        );
+        
+        // 收集所有住宿表单ID
+        Set<Long> accommodationFormIds = activitiesWithAccommodation.stream()
+                .map(ActivityDO::getAccommodationFormId)
+                .collect(Collectors.toSet());
+        
+        // 构建查询条件：bizType='accommodation' OR (bizType='activity' AND formId IN 住宿表单IDs)
+        LambdaQueryWrapper<FormSubmissionDO> queryWrapper = Wrappers.<FormSubmissionDO>lambdaQuery()
+                .and(wrapper -> {
+                    wrapper.eq(FormSubmissionDO::getBizType, "accommodation");
+                    if (!accommodationFormIds.isEmpty()) {
+                        wrapper.or().in(FormSubmissionDO::getFormId, accommodationFormIds);
+                    }
+                })
+                .eq(FormSubmissionDO::getStatus, 0); // 只查询待审核的
+
+        // 排序：按提交时间倒序
+        queryWrapper.orderByDesc(FormSubmissionDO::getSubmitTime);
+
+        // 查询所有待审核数据
+        List<FormSubmissionDO> list = submissionMapper.selectList(queryWrapper);
+
+        // 转换为RespVO
+        List<AccommodationAuditRespVO> respList = list.stream()
+                .map(this::convertToRespVO)
+                .collect(Collectors.toList());
+
+        // 根据性别过滤
+        if (gender != null && !gender.isEmpty()) {
+            respList = respList.stream()
+                    .filter(vo -> vo.getGender() != null && vo.getGender().equalsIgnoreCase(gender))
+                    .collect(Collectors.toList());
+        }
+
+        log.info("查询到待审核住宿申请 {} 条，过滤后 {} 条", list.size(), respList.size());
+        return respList;
     }
 
 }

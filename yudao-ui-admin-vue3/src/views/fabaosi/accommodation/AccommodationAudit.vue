@@ -172,7 +172,7 @@
             通过
           </el-button>
           <el-button
-            v-if="scope.row.status !== 2"
+            v-if="scope.row.status === 0"
             link
             type="danger"
             @click="handleReject(scope.row)"
@@ -211,16 +211,33 @@
       </el-descriptions-item>
     </el-descriptions>
 
-    <el-divider content-position="left">表单内容</el-divider>
-    <el-form label-width="120px">
-      <el-form-item
-        v-for="field in formFields"
-        :key="field.fieldCode"
-        :label="field.label"
-      >
-        {{ formatFieldValue(field, detailData.valueMap?.[field.fieldCode]) }}
-      </el-form-item>
-    </el-form>
+    <el-divider content-position="left">入驻房间</el-divider>
+    <el-descriptions :column="1" border>
+      <el-descriptions-item label="房间路径">
+        <span v-if="detailData.liveRoomDesc">
+          {{ detailData.liveRoomDesc }}
+        </span>
+        <span v-else class="text-gray-400">暂未分配房间</span>
+      </el-descriptions-item>
+      <el-descriptions-item label="入驻开始时间">
+        <span v-if="detailData.liveBeginDate">
+          {{ detailData.liveBeginDate }}
+        </span>
+        <span v-else class="text-gray-400">-</span>
+      </el-descriptions-item>
+      <el-descriptions-item label="预计离开时间">
+        <span v-if="detailData.liveEndDate">
+          {{ detailData.liveEndDate }}
+        </span>
+        <span v-else class="text-gray-400">-</span>
+      </el-descriptions-item>
+      <el-descriptions-item label="备注">
+        <span v-if="detailData.remark">
+          {{ detailData.remark }}
+        </span>
+        <span v-else class="text-gray-400">-</span>
+      </el-descriptions-item>
+    </el-descriptions>
 
     <el-divider v-if="detailData.status === 2" content-position="left">拒绝信息</el-divider>
     <el-alert
@@ -348,6 +365,26 @@
           没有可用的空闲床位
         </div>
       </el-form-item>
+      
+      <el-form-item label="入驻时间">
+        <el-date-picker
+          v-model="liveBeginDate"
+          type="date"
+          placeholder="选择入驻开始时间"
+          value-format="YYYY-MM-DD"
+          class="w-100%"
+        />
+      </el-form-item>
+      
+      <el-form-item label="离开时间">
+        <el-date-picker
+          v-model="liveEndDate"
+          type="date"
+          placeholder="选择预计离开时间"
+          value-format="YYYY-MM-DD"
+          class="w-100%"
+        />
+      </el-form-item>
     </el-form>
 
     <template #footer>
@@ -404,6 +441,8 @@ const roomSelectVisible = ref(false)
 const currentApplicant = ref<{ name: string; gender: string; id: number }>({ name: '', gender: '', id: 0 })
 const selectedBedId = ref<number | undefined>(undefined)
 const availableBeds = ref<any[]>([])
+const liveBeginDate = ref<string | undefined>(undefined)
+const liveEndDate = ref<string | undefined>(undefined)
 
 const handleSelectionChange = (selection: any[]) => {
   selectedIds.value = selection.map(item => item.id)
@@ -490,6 +529,10 @@ const handleApprove = async (row: AccommodationAuditVO) => {
     gender: row.gender
   }
   
+  // 从表单中读取入驻开始时间和预计离开时间作为默认值
+  liveBeginDate.value = row.valueMap?.livebegindate || row.valueMap?.liveBeginDate || undefined
+  liveEndDate.value = row.valueMap?.ruzhuenddate || row.valueMap?.liveEndDate || undefined
+  
   // 加载空闲床位列表
   try {
     auditLoading.value = true
@@ -531,7 +574,9 @@ const confirmApproveWithRoom = async () => {
       status: 1,
       reason: undefined,
       addToBlacklist: false,
-      roomId: selectedBedId.value
+      roomId: selectedBedId.value,
+      liveBeginDate: liveBeginDate.value,
+      liveEndDate: liveEndDate.value
     })
     
     ElMessage.success('审核通过并分配床位成功')

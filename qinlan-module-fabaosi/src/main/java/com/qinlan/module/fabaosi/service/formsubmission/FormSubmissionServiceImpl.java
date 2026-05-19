@@ -12,10 +12,12 @@ import com.baomidou.mybatisplus.core.toolkit.Wrappers;
 import com.qinlan.module.fabaosi.controller.admin.formsubmission.vo.FormSubmissionPageReqVO;
 import com.qinlan.module.fabaosi.controller.admin.formsubmission.vo.FormSubmissionRespVO;
 import com.qinlan.module.fabaosi.controller.admin.formsubmission.vo.FormSubmissionSubmitReqVO;
+import com.qinlan.module.fabaosi.controller.app.formsubmission.vo.AppMyAccommodationDetailRespVO;
+import com.qinlan.module.fabaosi.controller.app.formsubmission.vo.AppMyAccommodationRespVO;
 import com.qinlan.module.fabaosi.controller.app.formsubmission.vo.AppMySubmissionDetailRespVO;
 import com.qinlan.module.fabaosi.controller.app.formsubmission.vo.AppMySubmissionRespVO;
-import com.qinlan.module.fabaosi.controller.app.formsubmission.vo.AppMyAccommodationRespVO;
 import com.qinlan.module.fabaosi.dal.dataobject.activity.ActivityDO;
+import com.qinlan.module.fabaosi.dal.dataobject.appuser.AppUserDO;
 import com.qinlan.module.fabaosi.dal.dataobject.form.FormDO;
 import com.qinlan.module.fabaosi.dal.dataobject.form.FormFieldDO;
 import com.qinlan.module.fabaosi.dal.dataobject.formfield.FormFieldDefDO;
@@ -1432,8 +1434,28 @@ public class FormSubmissionServiceImpl implements FormSubmissionService {
             
             vo.setGuestName(guestName);
             vo.setGender(gender);
-            vo.setCheckInDate(checkInDate);
-            vo.setCheckOutDate(checkOutDate);
+            
+            // 获取入住记录（用于获取审核后的时间和床位信息）
+            ResidentDO resident = residentBySubmissionId.get(sub.getId());
+            
+            // 优先使用审核后的时间（Resident表中的liveBeginDate和liveEndDate）
+            if (resident != null) {
+                if (resident.getLiveBeginDate() != null) {
+                    vo.setCheckInDate(resident.getLiveBeginDate().atStartOfDay());
+                } else {
+                    vo.setCheckInDate(checkInDate);
+                }
+                
+                if (resident.getLiveEndDate() != null) {
+                    vo.setCheckOutDate(resident.getLiveEndDate().atStartOfDay());
+                } else {
+                    vo.setCheckOutDate(checkOutDate);
+                }
+            } else {
+                // 没有入住记录，使用申请表单中填写的时间
+                vo.setCheckInDate(checkInDate);
+                vo.setCheckOutDate(checkOutDate);
+            }
             
             // 活动名称
             if (sub.getBizId() != null) {
@@ -1452,8 +1474,7 @@ public class FormSubmissionServiceImpl implements FormSubmissionService {
                 vo.setActivityName("自我申请");
             }
             
-            // 如果有入住记录，拼接床位路径
-            ResidentDO resident = residentBySubmissionId.get(sub.getId());
+            // 拼接床位路径（如果已安排床位）
             if (resident != null) {
                 BedOccupancyDO occupancy = occupancyByResidentId.get(resident.getId());
                 if (occupancy != null) {
@@ -1498,5 +1519,212 @@ public class FormSubmissionServiceImpl implements FormSubmissionService {
         
         log.info("返回用户住宿申请列表, userId={}, count={}", userId, result.size());
         return result;
+    }
+
+    @Override
+    public AppMyAccommodationDetailRespVO getMyAccommodationDetail(Long id, Long userId) {
+        if (userId == null) {
+            throw new RuntimeException("用户未登录");
+        }
+        
+        // 1. 查询住宿申请主表记录
+        FormSubmissionDO submission = submissionMapper.selectById(id);
+        if (submission == null) {
+            throw new RuntimeException("住宿申请不存在");
+        }
+        
+        // 2. 验证是否属于当前用户（通过手机号匹配）
+        AppUserDO user = appUserMapper.selectById(userId);
+        if (user == null || user.getMobile() == null) {
+            throw new RuntimeException("用户信息不完整");
+        }
+        
+        // 检查手机号是否匹配（与列表查询保持一致）
+        List<FormSubmissionValueDO> mobileStringValues = valueMapper.selectList(
+                Wrappers.<FormSubmissionValueDO>lambdaQuery()
+                        .eq(FormSubmissionValueDO::getSubmissionId, id)
+                        .eq(FormSubmissionValueDO::getFieldCode, "mobile")
+                        .eq(FormSubmissionValueDO::getValueString, user.getMobile())
+        );
+        
+        List<FormSubmissionValueDO> mobileNumberValues = valueMapper.selectList(
+                Wrappers.<FormSubmissionValueDO>lambdaQuery()
+                        .eq(FormSubmissionValueDO::getSubmissionId, id)
+                        .eq(FormSubmissionValueDO::getFieldCode, "mobile")
+                        .eq(FormSubmissionValueDO::getValueNumber, new BigDecimal(user.getMobile()))
+        );
+        
+        boolean mobileMatched = !mobileStringValues.isEmpty() || !mobileNumberValues.isEmpty();
+        
+        if (!mobileMatched) {
+            log.warn("手机号匹配失败, submissionId={}, userId={}, 用户手机号={}", id, userId, user.getMobile());
+            throw new RuntimeException("无权查看此住宿申请");
+        }
+        
+        // 3. 构建详情VO
+        AppMyAccommodationDetailRespVO vo = new AppMyAccommodationDetailRespVO();
+        vo.setId(submission.getId());
+        
+        // 转换状态：0-待审核，1-已通过，2-已拒绝
+        if (submission.getStatus() != null) {
+            if (submission.getStatus() == 0) {
+                vo.setStatus("PENDING");
+            } else if (submission.getStatus() == 1) {
+                vo.setStatus("APPROVED");
+            } else if (submission.getStatus() == 2) {
+                vo.setStatus("REJECTED");
+            } else {
+                vo.setStatus("PENDING");
+            }
+        } else {
+            vo.setStatus("PENDING");
+        }
+        vo.setStatusText(getAccommodationStatusText(vo.getStatus()));
+        
+        // 4. 查询活动信息
+        if (submission.getBizId() != null) {
+            ActivityDO activity = activityMapper.selectById(submission.getBizId());
+            if (activity != null) {
+                vo.setActivityId(activity.getId());
+                vo.setActivityName(activity.getTitle());
+            } else {
+                vo.setActivityName("自主申请");
+            }
+        } else {
+            vo.setActivityName("自主申请");
+        }
+        
+        // 5. 查询表单字段值
+        List<FormSubmissionValueDO> values = valueMapper.selectList(
+                Wrappers.<FormSubmissionValueDO>lambdaQuery()
+                        .eq(FormSubmissionValueDO::getSubmissionId, id)
+        );
+        
+        // 5.1 批量查询字段定义，获取字段的显示名称（label）
+        Set<String> fieldCodes = values.stream()
+                .map(FormSubmissionValueDO::getFieldCode)
+                .collect(Collectors.toSet());
+        
+        Map<String, String> fieldNameMap = new HashMap<>();
+        if (!fieldCodes.isEmpty()) {
+            List<FormFieldDefDO> fieldDefs = fieldDefMapper.selectList(
+                    Wrappers.<FormFieldDefDO>lambdaQuery()
+                            .in(FormFieldDefDO::getFieldCode, fieldCodes)
+            );
+            for (FormFieldDefDO def : fieldDefs) {
+                fieldNameMap.put(def.getFieldCode(), def.getLabel());
+            }
+        }
+        
+        // 5.2 构建字段值列表，使用数据库中的label作为字段名称
+        List<AppMyAccommodationDetailRespVO.FieldValueVO> fieldValues = new ArrayList<>();
+        for (FormSubmissionValueDO v : values) {
+            AppMyAccommodationDetailRespVO.FieldValueVO fieldValueVO = new AppMyAccommodationDetailRespVO.FieldValueVO();
+            fieldValueVO.setFieldCode(v.getFieldCode());
+            // 使用数据库中的label，如果没有则使用fieldCode
+            fieldValueVO.setFieldName(fieldNameMap.getOrDefault(v.getFieldCode(), v.getFieldCode()));
+            
+            // 获取字段值
+            String fieldValue = v.getValueString() != null ? v.getValueString() : 
+                (v.getValueNumber() != null ? v.getValueNumber().toPlainString() : "");
+            
+            // 特殊字段格式化
+            // 1. 性别字段：转换为中文
+            if ("gender".equals(v.getFieldCode())) {
+                fieldValue = com.qinlan.module.fabaosi.enums.GenderEnum.getGenderName(fieldValue);
+            }
+            // 2. 日期字段：如果是时间戳，转换为日期格式
+            else if (fieldValue.matches("\\d{13}")) { // 13位时间戳
+                try {
+                    long timestamp = Long.parseLong(fieldValue);
+                    java.time.LocalDateTime dateTime = java.time.LocalDateTime.ofInstant(
+                        java.time.Instant.ofEpochMilli(timestamp), 
+                        java.time.ZoneId.systemDefault()
+                    );
+                    fieldValue = dateTime.format(java.time.format.DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss"));
+                } catch (Exception e) {
+                    // 如果解析失败，保持原值
+                }
+            }
+            
+            fieldValueVO.setFieldValue(fieldValue);
+            fieldValues.add(fieldValueVO);
+        }
+        
+        vo.setFieldValues(fieldValues);
+        
+        // 6. 从字段值中提取基本信息
+        for (FormSubmissionValueDO value : values) {
+            if ("name".equals(value.getFieldCode())) {
+                vo.setGuestName(value.getValueString());
+            } else if ("gender".equals(value.getFieldCode())) {
+                vo.setGender(value.getValueString());
+            } else if ("liveBeginDate".equals(value.getFieldCode())) {
+                // 尝试解析日期字符串
+                try {
+                    vo.setCheckInDate(java.time.LocalDateTime.parse(value.getValueString() + "T00:00:00"));
+                } catch (Exception e) {
+                    // 忽略解析错误
+                }
+            } else if ("liveEndDate".equals(value.getFieldCode())) {
+                try {
+                    vo.setCheckOutDate(java.time.LocalDateTime.parse(value.getValueString() + "T00:00:00"));
+                } catch (Exception e) {
+                    // 忽略解析错误
+                }
+            }
+        }
+        
+        // 7. 查询住宿人员信息（获取床位和备注）
+        ResidentDO resident = residentMapper.selectOne(
+                Wrappers.<ResidentDO>lambdaQuery()
+                        .eq(ResidentDO::getSourceSubmissionId, id)
+                        .last("LIMIT 1")
+        );
+        
+        if (resident != null) {
+            // 更新入住和离开时间（如果resident表中有）
+            if (resident.getLiveBeginDate() != null) {
+                vo.setCheckInDate(resident.getLiveBeginDate().atStartOfDay());
+            }
+            if (resident.getLiveEndDate() != null) {
+                vo.setCheckOutDate(resident.getLiveEndDate().atStartOfDay());
+            }
+            
+            // 获取备注
+            if (resident.getRemark() != null) {
+                vo.setRemark(resident.getRemark());
+            }
+            
+            // 直接使用resident表中存储的完整路径
+            if (resident.getLiveRoomDesc() != null) {
+                vo.setBedPath(resident.getLiveRoomDesc());
+                vo.setStatus("ARRANGED");
+                vo.setStatusText(getAccommodationStatusText("ARRANGED"));
+            }
+        }
+        
+        return vo;
+    }
+    
+    /**
+     * 转换住宿申请状态文本
+     */
+    private String getAccommodationStatusText(String status) {
+        if (status == null) {
+            return "待审核";
+        }
+        switch (status) {
+            case "PENDING":
+                return "待审核";
+            case "APPROVED":
+                return "已审核";
+            case "REJECTED":
+                return "已拒绝";
+            case "ARRANGED":
+                return "已安排";
+            default:
+                return "待审核";
+        }
     }
 }

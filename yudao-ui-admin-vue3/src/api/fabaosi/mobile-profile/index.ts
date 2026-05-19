@@ -91,6 +91,49 @@ export interface MyAccommodationVO {
   bedPath: string       // 床位完整路径（例如：女众居士寮房/女众居士楼一楼/西一3/1号房间/A床）
 }
 
+// 我的住宿申请详情
+export interface MyAccommodationDetailVO {
+  id: number
+  activityId: number | null
+  activityName: string
+  guestName: string
+  gender: string
+  checkInDate: string
+  checkOutDate: string
+  status: string
+  statusText: string
+  bedPath: string
+  remark?: string
+  rejectReason?: string
+  fieldValues: Array<{
+    fieldCode: string
+    fieldName: string
+    fieldValue: string
+  }>
+}
+
+// 表单字段定义
+export interface FormDetailFieldVO {
+  fieldCode: string
+  label: string
+  widgetType: string
+  dataType: string
+  required: boolean
+  optionSource: string
+  optionDictType: string
+  optionItems: string
+  defaultValue: string
+  placeholder: string
+  sort: number
+}
+
+// 表单详情
+export interface FormDetailVO {
+  id: number
+  name: string
+  fields: FormDetailFieldVO[]
+}
+
 // 更新用户信息请求
 export interface UpdateProfileReqVO {
   name?: string
@@ -124,6 +167,28 @@ export const MobileProfileApi = {
   getMyAccommodations: async (pageSize: number = 20): Promise<MyAccommodationVO[]> => {
     return await appRequest.get('/fabaosi/mobile-form-submission/my-accommodations', {
       params: { pageSize }
+    })
+  },
+
+  // 获取住宿申请详情
+  getAccommodationDetail: async (id: number): Promise<MyAccommodationDetailVO> => {
+    return await appRequest.get(`/fabaosi/mobile-form-submission/accommodation-detail/${id}`)
+  },
+
+  // 获取住宿申请表单（根据formType动态查询）
+  getAccommodationForm: async (): Promise<FormDetailVO> => {
+    return await appRequest.get('/fabaosi/mobile-form-submission/accommodation-form')
+  },
+
+  // 提交住宿申请
+  submitAccommodation: async (data: { formId: number; bizType: string; bizId?: number | null; values: Array<{ fieldCode: string; value: string }> }): Promise<number> => {
+    return await appRequest.post('/fabaosi/mobile-form-submission/submit', data)
+  },
+
+  // 检查重复
+  checkAccommodationDuplicate: async (formId: number, bizType: string, name: string): Promise<boolean> => {
+    return await appRequest.get('/fabaosi/mobile-form-submission/check-duplicate', {
+      params: { formId, bizType, bizId: 0, name }
     })
   },
 

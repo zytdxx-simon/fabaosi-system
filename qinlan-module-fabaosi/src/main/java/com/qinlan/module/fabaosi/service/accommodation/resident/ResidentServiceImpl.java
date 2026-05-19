@@ -10,6 +10,7 @@ import com.qinlan.module.fabaosi.dal.mysql.accommodation.BedMapper;
 import com.qinlan.module.fabaosi.dal.mysql.accommodation.BedOccupancyMapper;
 import com.qinlan.module.fabaosi.dal.mysql.accommodation.ResidentMapper;
 import com.qinlan.module.fabaosi.enums.BedStatusEnum;
+import com.qinlan.module.fabaosi.enums.ResidentStatusEnum;
 import org.springframework.stereotype.Service;
 import org.springframework.validation.annotation.Validated;
 
@@ -41,6 +42,22 @@ public class ResidentServiceImpl implements ResidentService {
     @Override
     public Long createResident(ResidentSaveReqVO reqVO) {
         ResidentDO resident = BeanUtils.toBean(reqVO, ResidentDO.class);
+        
+        // 设置默认状态
+        if (resident.getStatus() == null) {
+            resident.setStatus(ResidentStatusEnum.PENDING);
+        }
+        
+        // 设置默认来源：如果没有指定来源，默认为手动建档
+        if (resident.getSourceType() == null) {
+            resident.setSourceType("MANUAL");
+        }
+        
+        // 手动建档时，sourceSubmissionId应为null
+        if ("MANUAL".equals(resident.getSourceType())) {
+            resident.setSourceSubmissionId(null);
+        }
+        
         residentMapper.insert(resident);
         return resident.getId();
     }

@@ -1,18 +1,43 @@
 import request from '@/config/axios'
 
+export const RESIDENT_GENDER = {
+  MAN: 'MAN',
+  WOMAN: 'WOMAN',
+  NOLIMIT: 'NOLIMIT'
+} as const
+
+export const RESIDENT_STATUS = {
+  PENDING: 'PENDING',
+  APPROVED: 'APPROVED',
+  REJECTED: 'REJECTED',
+  CHECKED_IN: 'CHECKED_IN',
+  CHECKED_OUT: 'CHECKED_OUT'
+} as const
+
 export interface ResidentVO {
   id?: number
   name: string
-  gender?: number
+  gender?: string
   age?: number
   idCard?: string
-  category?: number
+  category?: string
   phone?: string
   sourceType?: number
   sourceSubmissionId?: number
+  remark?: string
+  registerDate?: string
+  nation?: string
+  birthDate?: string
+  address?: string
+  idCardValidity?: string
+  fireSeedCollection?: string
+  liveBeginDate?: string
+  liveEndDate?: string
+  liveRoomId?: number
+  liveRoomDesc?: string
+  status?: string
   currentBedId?: number
   currentBedDesc?: string
-  remark?: string
   createTime?: Date
 }
 
@@ -40,5 +65,12 @@ export const ResidentApi = {
   },
   export: async (params: any) => {
     return await request.download({ url: '/fabaosi/accommodation/resident/export-excel', params })
+  },
+  // 获取待审核的住宿申请列表（用于床位管理入驻）
+  getPendingAuditList: async (gender?: string) => {
+    return await request.get({ 
+      url: '/fabaosi/accommodation/resident/pending-audit-list', 
+      params: gender ? { gender } : {} 
+    })
   }
 }

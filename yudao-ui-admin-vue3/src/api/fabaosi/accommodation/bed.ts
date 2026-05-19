@@ -3,6 +3,8 @@ import request from '@/config/axios'
 export interface BedVO {
   id?: number
   roomId: number
+  parentType?: string  // BUILDING-楼栋 UNIT-单元 ROOM-房间
+  parentId?: number
   bedNo: string
   position?: string  // LOWER-下铺 MIDDLE-中铺 UPPER-上铺 DEFAULT-默认
   status?: string    // VACANT-空闲 OCCUPIED-已入住 DISABLED-停用
@@ -10,6 +12,7 @@ export interface BedVO {
   currentResidentName?: string
   currentCheckInTime?: Date
   expectedCheckOutTime?: Date
+  gender?: string    // 性别限制（来自房间/层级）
   createTime?: Date
 }
 

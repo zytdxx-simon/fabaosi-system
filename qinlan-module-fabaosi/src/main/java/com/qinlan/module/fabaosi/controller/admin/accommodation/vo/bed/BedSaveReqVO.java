@@ -13,9 +13,16 @@ public class BedSaveReqVO {
     @Schema(description = "编号")
     private Long id;
 
-    @Schema(description = "房间ID", requiredMode = Schema.RequiredMode.REQUIRED, example = "1")
-    @NotNull(message = "房间不能为空")
+    @Schema(description = "房间ID（仅当parentType=ROOM时使用）", example = "1")
     private Long roomId;
+
+    @Schema(description = "挂载层级：BUILDING-楼栋 UNIT-单元 ROOM-房间", requiredMode = Schema.RequiredMode.REQUIRED, example = "ROOM")
+    @NotNull(message = "挂载层级不能为空")
+    private String parentType;
+
+    @Schema(description = "挂载层级对应的ID，根据parentType关联不同表", requiredMode = Schema.RequiredMode.REQUIRED, example = "1")
+    @NotNull(message = "挂载节点ID不能为空")
+    private Long parentId;
 
     @Schema(description = "床号", requiredMode = Schema.RequiredMode.REQUIRED, example = "1号床")
     @NotEmpty(message = "床号不能为空")

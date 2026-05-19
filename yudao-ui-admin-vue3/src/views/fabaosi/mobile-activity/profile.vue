@@ -73,25 +73,25 @@
       <section class="content-card">
         <div class="section-header">
           <h2 class="section-title">住宿申请</h2>
-          <button class="section-action" type="button" @click="applyAccommodation">申请住宿</button>
+          <button class="section-action" type="button" @click="applyAccommodation()">申请住宿</button>
         </div>
         <div class="record-list compact">
           <button
-            v-for="item in accommodationRecords"
+            v-for="item in myAccommodations.slice(0, 3)"
             :key="item.id"
             class="record-item"
             type="button"
-            @click="applyAccommodation"
+            @click="applyAccommodation(item)"
           >
             <span class="record-main">
-              <strong class="record-title">{{ item.title }}</strong>
+              <strong class="record-title">{{ item.activityName }} - {{ item.guestName }}</strong>
               <span class="record-desc">
-                入住：{{ item.checkIn }}
-                <span class="inline-gap">离寺：{{ item.checkOut }}</span>
+                入住：{{ formatDate(item.checkInDate) }}
+                <span class="inline-gap">离寺：{{ formatDate(item.checkOutDate) }}</span>
               </span>
               <span v-if="item.bedPath" class="record-desc bed-path">床位：{{ item.bedPath }}</span>
             </span>
-            <span class="status-pill" :class="getAccommodationStatusType(item.status)">{{ item.status }}</span>
+            <span class="status-pill" :class="getAccommodationStatusType(item.status)">{{ getAccommodationStatusLabel(item.status) }}</span>
           </button>
         </div>
       </section>
@@ -197,6 +197,140 @@
       </div>
     </transition>
 
+    <!-- 住宿申请弹层 -->
+    <van-popup v-model:show="accommodationVisible" position="bottom" round :close-on-click-overlay="false" @click-overlay="onAccommodationCancel">
+      <div class="accommodation-popup">
+        <div class="popup-header">
+          <h2 class="popup-title">申请住宿</h2>
+          <button class="popup-close" type="button" @click="onAccommodationCancel" :disabled="accommodationSubmitLoading">
+            <van-icon name="cross" size="20" />
+          </button>
+        </div>
+        
+        <div class="popup-body" v-if="!accommodationSubmitted">
+          <div v-if="formLoading" class="form-loading">
+            <van-loading size="24" color="#a64d08" />
+            <span>加载住宿表单...</span>
+          </div>
+          
+          <!-- 表单字段 -->
+          <div v-else-if="accommodationForm && accommodationForm.fields" class="form-body">
+            <div v-for="field in accommodationForm.fields" :key="field.fieldCode" class="form-field">
+              <div class="form-field-header">
+                <label class="form-field-label">
+                  {{ field.label }}
+                  <span v-if="field.required" class="form-field-required">*</span>
+                </label>
+              </div>
+              
+              <!-- 文本输入 -->
+              <van-field
+                v-if="field.widgetType === 'TEXT' || field.widgetType === 'TEXTAREA'"
+                v-model="accommodationFormData['field_' + field.fieldCode]"
+                :placeholder="field.placeholder || '请输入' + field.label"
+                :type="field.widgetType === 'TEXTAREA' ? 'textarea' : 'text'"
+                :rows="field.widgetType === 'TEXTAREA' ? 3 : 1"
+                :required="field.required"
+              />
+              
+              <!-- 数字输入 -->
+              <van-field
+                v-else-if="field.widgetType === 'NUMBER'"
+                v-model="accommodationFormData['field_' + field.fieldCode]"
+                :placeholder="field.placeholder || '请输入' + field.label"
+                type="number"
+                :required="field.required"
+              />
+              
+              <!-- 日期选择 -->
+              <van-field
+                v-else-if="field.widgetType === 'DATE' || field.widgetType === 'DATETIME'"
+                v-model="accommodationFormData['field_' + field.fieldCode]"
+                :placeholder="field.placeholder || '请选择' + field.label"
+                readonly
+                clickable
+                is-link
+                :required="field.required"
+                @click="openAccommodationDatePicker(field)"
+              />
+              
+              <!-- 选择器 -->
+              <van-field
+                v-else-if="field.widgetType === 'SELECT'"
+                :model-value="getAccommodationDisplayLabel(field, accommodationFormData['field_' + field.fieldCode])"
+                :placeholder="field.placeholder || '请选择' + field.label"
+                readonly
+                clickable
+                is-link
+                :required="field.required"
+                @click="openAccommodationPicker(field)"
+              />
+              
+              <!-- 单选框 -->
+              <div v-else-if="field.widgetType === 'RADIO'" class="radio-group">
+                <van-radio-group v-model="accommodationFormData['field_' + field.fieldCode]" direction="horizontal">
+                  <van-radio v-for="opt in parseAccommodationOptions(field)" :key="opt.value" :name="opt.value">
+                    {{ opt.text }}
+                  </van-radio>
+                </van-radio-group>
+              </div>
+              
+              <!-- 复选框 -->
+              <div v-else-if="field.widgetType === 'CHECKBOX'" class="checkbox-group">
+                <van-checkbox-group v-model="accommodationFormData['field_' + field.fieldCode]" direction="horizontal">
+                  <van-checkbox v-for="opt in parseAccommodationOptions(field)" :key="opt.value" :name="opt.value">
+                    {{ opt.text }}
+                  </van-checkbox>
+                </van-checkbox-group>
+              </div>
+              
+              <!-- 其他类型：默认文本输入 -->
+              <van-field
+                v-else
+                v-model="accommodationFormData['field_' + field.fieldCode]"
+                :placeholder="field.placeholder || '请输入' + field.label"
+                type="text"
+                :required="field.required"
+              />
+            </div>
+          </div>
+        </div>
+        
+        <!-- 提交成功 -->
+        <div v-else class="form-success">
+          <van-icon name="checked" size="48" color="#07c160" />
+          <p>住宿申请已提交!</p>
+        </div>
+        
+        <div class="popup-footer" v-if="accommodationForm && !accommodationSubmitted">
+          <button class="submit-btn" type="button" :disabled="accommodationSubmitLoading || formLoading" @click="onAccommodationSubmit">
+            {{ accommodationSubmitLoading ? '提交中...' : '提交申请' }}
+          </button>
+        </div>
+        <div class="popup-footer" v-else-if="accommodationSubmitted">
+          <button class="submit-btn" type="button" @click="onAccommodationClose">关闭</button>
+        </div>
+      </div>
+    </van-popup>
+
+    <!-- 住宿申请选择器 -->
+    <van-popup v-model:show="accommodationPickerVisible" position="bottom" round>
+      <van-picker
+        :columns="accommodationPickerOptions"
+        @confirm="onAccommodationPickerConfirm"
+        @cancel="accommodationPickerVisible = false"
+      />
+    </van-popup>
+
+    <!-- 住宿申请日期选择器 -->
+    <van-popup v-model:show="accommodationDatePickerVisible" position="bottom" round>
+      <van-date-picker
+        v-model="accommodationSelectedDate"
+        @confirm="onAccommodationDateConfirm"
+        @cancel="accommodationDatePickerVisible = false"
+      />
+    </van-popup>
+
     <van-tabbar
       v-model="activeTab"
       active-color="#a64d08"
@@ -216,7 +350,7 @@
 import { computed, onMounted, onActivated, reactive, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import { showToast, showLoadingToast, closeToast } from 'vant'
-import { MobileProfileApi, type MySubmissionVO, type UserProfileVO, type MySubmissionDetailVO, type MyAccommodationVO } from '@/api/fabaosi/mobile-profile'
+import { MobileProfileApi, type MySubmissionVO, type UserProfileVO, type MySubmissionDetailVO, type MyAccommodationVO, type FormDetailVO, type FormDetailFieldVO } from '@/api/fabaosi/mobile-profile'
 import { MobileAuthApi } from '@/api/fabaosi/mobile-auth'
 import { getCurrentUser, isMobileTokenValid, removeMobileToken } from '@/utils/mobile-auth'
 
@@ -266,6 +400,24 @@ const userInfo = ref<UserProfileVO>({
 })
 const mySubmissions = ref<MySubmissionVO[]>([])
 const myAccommodations = ref<MyAccommodationVO[]>([])
+
+// 住宿申请弹层相关
+const accommodationVisible = ref(false)
+const accommodationSubmitted = ref(false)
+const accommodationSubmitLoading = ref(false)
+const formLoading = ref(false)
+const accommodationForm = ref<FormDetailVO | null>(null)
+const accommodationFormData = reactive<Record<string, any>>({})
+// 住宿申请选择器
+const accommodationPickerVisible = ref(false)
+const accommodationCurrentPickerField = ref('')
+const accommodationPickerOptions = ref<{ text: string; value: string }[]>([])
+// 住宿申请日期选择器
+const accommodationDatePickerVisible = ref(false)
+const accommodationCurrentDateField = ref('')
+const accommodationSelectedDate = ref<string[]>([])
+// 字典缓存
+const dictOptionsCache = reactive<Record<string, { label: string; value: string }[]>>({})
 
 const stats = reactive({
   activityCount: 0,
@@ -385,15 +537,29 @@ const formatDate = (dateStr?: string): string => {
   const date = new Date(dateStr)
   if (Number.isNaN(date.getTime())) return dateStr
   const year = date.getFullYear()
-  const month = date.getMonth() + 1
-  const day = date.getDate()
-  return `${year}年${month}月${day}日`
+  const month = String(date.getMonth() + 1).padStart(2, '0')
+  const day = String(date.getDate()).padStart(2, '0')
+  return `${year}-${month}-${day}`
+}
+
+// 格式化时间为 YYYY-MM-DD HH:mm:ss 格式
+const formatDateTime = (dateStr?: string): string => {
+  if (!dateStr) return ''
+  const date = new Date(dateStr)
+  if (Number.isNaN(date.getTime())) return dateStr
+  const year = date.getFullYear()
+  const month = String(date.getMonth() + 1).padStart(2, '0')
+  const day = String(date.getDate()).padStart(2, '0')
+  const hours = String(date.getHours()).padStart(2, '0')
+  const minutes = String(date.getMinutes()).padStart(2, '0')
+  const seconds = String(date.getSeconds()).padStart(2, '0')
+  return `${year}-${month}-${day} ${hours}:${minutes}:${seconds}`
 }
 
 const getAccommodationStatusLabel = (status: string): string => {
   const map: Record<string, string> = {
     PENDING: '待审核',
-    APPROVED: '已审核通过',
+    APPROVED: '已审核',
     REJECTED: '已拒绝',
     ARRANGED: '已安排'
   }
@@ -556,8 +722,323 @@ const closeDetailDialog = () => {
   showDetailDialog.value = false
 }
 
-const applyAccommodation = () => {
-  showToast('住宿申请功能开发中')
+const applyAccommodation = (item?: MyAccommodationVO) => {
+  if (item) {
+    // 如果传入了item，显示详情
+    viewAccommodationDetail(item)
+  } else {
+    // 否则打开住宿申请弹层
+    openAccommodationForm()
+  }
+}
+
+// 加载住宿申请表单
+const openAccommodationForm = async () => {
+  accommodationSubmitted.value = false
+  accommodationVisible.value = true
+  formLoading.value = true
+  
+  try {
+    // 根据form_type='accommodation'动态获取表单
+    accommodationForm.value = await MobileProfileApi.getAccommodationForm()
+    
+    // 清空表单数据
+    Object.keys(accommodationFormData).forEach(key => delete accommodationFormData[key])
+    
+    // 自动填充当前用户信息
+    const currentUser = getCurrentUser()
+    if (currentUser && accommodationForm.value?.fields) {
+      for (const field of accommodationForm.value.fields) {
+        const fieldKey = 'field_' + field.fieldCode
+        if (field.fieldCode === 'mobile' && currentUser.mobile) {
+          accommodationFormData[fieldKey] = currentUser.mobile
+        }
+        if (field.fieldCode === 'name' && currentUser.name) {
+          accommodationFormData[fieldKey] = currentUser.name
+        }
+      }
+    }
+  } catch (error) {
+    console.error('加载住宿表单失败:', error)
+    showToast('加载住宿表单失败')
+    accommodationVisible.value = false
+  } finally {
+    formLoading.value = false
+  }
+}
+
+// 关闭住宿申请弹层
+const onAccommodationCancel = () => {
+  if (accommodationSubmitLoading.value) return
+  accommodationVisible.value = false
+}
+
+// 提交后关闭
+const onAccommodationClose = () => {
+  accommodationVisible.value = false
+  accommodationSubmitted.value = false
+}
+
+// 解析选择项（手动或字典）
+const parseAccommodationOptions = (field: FormDetailFieldVO): { text: string; value: string }[] => {
+  if (field.optionSource === 'DICT' && field.optionDictType) {
+    const cacheKey = field.optionDictType
+    return (dictOptionsCache[cacheKey] || []).map(item => ({ text: item.label, value: item.value }))
+  }
+  if (field.optionSource === 'MANUAL' && field.optionItems) {
+    try {
+      return JSON.parse(field.optionItems).map((item: any) => ({ text: item.label, value: item.value }))
+    } catch {
+      return []
+    }
+  }
+  return []
+}
+
+// 获取选项显示标签
+const getAccommodationDisplayLabel = (field: FormDetailFieldVO, value: any): string => {
+  if (!value && value !== 0) return ''
+  const options = parseAccommodationOptions(field)
+  const option = options.find(item => item.value === value || item.value === String(value))
+  return option ? option.text : String(value)
+}
+
+// 打开选择器
+const openAccommodationPicker = (field: FormDetailFieldVO) => {
+  accommodationCurrentPickerField.value = 'field_' + field.fieldCode
+  accommodationPickerOptions.value = parseAccommodationOptions(field)
+  accommodationPickerVisible.value = true
+}
+
+// 确认选择
+const onAccommodationPickerConfirm = ({ selectedOptions }: any) => {
+  if (selectedOptions && selectedOptions[0]) {
+    accommodationFormData[accommodationCurrentPickerField.value] = selectedOptions[0].value
+  }
+  accommodationPickerVisible.value = false
+}
+
+// 打开日期选择器
+const openAccommodationDatePicker = (field: FormDetailFieldVO) => {
+  accommodationCurrentDateField.value = 'field_' + field.fieldCode
+  const existingValue = accommodationFormData[accommodationCurrentDateField.value] || ''
+  if (existingValue && typeof existingValue === 'string' && existingValue.includes('-')) {
+    const parts = existingValue.split('-')
+    accommodationSelectedDate.value = parts
+  } else {
+    const now = new Date()
+    accommodationSelectedDate.value = [
+      String(now.getFullYear()),
+      String(now.getMonth() + 1).padStart(2, '0'),
+      String(now.getDate()).padStart(2, '0')
+    ]
+  }
+  accommodationDatePickerVisible.value = true
+}
+
+// 确认日期选择
+const onAccommodationDateConfirm = ({ selectedValues }: any) => {
+  const [year, month, day] = selectedValues
+  const dateStr = `${year}-${String(month).padStart(2, '0')}-${String(day).padStart(2, '0')}`
+  accommodationFormData[accommodationCurrentDateField.value] = dateStr
+  accommodationDatePickerVisible.value = false
+}
+
+// 提交住宿申请
+const onAccommodationSubmit = async () => {
+  if (!accommodationForm.value) return
+
+  // 验证必填字段
+  for (const field of accommodationForm.value.fields) {
+    if (field.required) {
+      const value = accommodationFormData['field_' + field.fieldCode]
+      if (!value || (typeof value === 'string' && value.trim() === '')) {
+        showToast(`请填写${field.label}`)
+        return
+      }
+    }
+  }
+
+  // 验证手机号
+  const phoneRegex = /^1[3-9]\d{9}$/
+  for (const field of accommodationForm.value.fields) {
+    const fieldCode = field.fieldCode.toLowerCase()
+    if (fieldCode.includes('phone') || fieldCode.includes('mobile')) {
+      const fieldKey = 'field_' + field.fieldCode
+      const value = accommodationFormData[fieldKey]
+      if (value && !phoneRegex.test(value)) {
+        showToast('请输入正确的11位手机号')
+        return
+      }
+    }
+  }
+
+  accommodationSubmitLoading.value = true
+
+  try {
+    const values = accommodationForm.value.fields.map(field => ({
+      fieldCode: field.fieldCode,
+      value: String(accommodationFormData['field_' + field.fieldCode] || '')
+    }))
+
+    await MobileProfileApi.submitAccommodation({
+      formId: accommodationForm.value.id,
+      bizType: 'accommodation',
+      bizId: null,
+      values
+    })
+
+    accommodationSubmitted.value = true
+    // 刷新住宿申请列表
+    await loadMyAccommodations()
+  } catch (error: any) {
+    console.error('住宿申请失败:', error)
+    const errorStr = error?.errorCode || error?.response?.data?.errorCode || ''
+    const errorMsg = error?.message || error?.response?.data?.msg || ''
+    
+    if (errorStr === 'FORM_SUBMISSION_DUPLICATE' || errorCodeStr(error, '1200004003')) {
+      showToast('您已经申请过住宿，请勿重复申请')
+    } else if (errorMsg.includes('重复')) {
+      showToast(errorMsg)
+    } else {
+      showToast(errorMsg || '申请失败，请重试')
+    }
+  } finally {
+    accommodationSubmitLoading.value = false
+  }
+}
+
+// 检查错误码
+const errorCodeStr = (error: any, expected: string): boolean => {
+  try {
+    const data = error?.response?.data || error
+    return String(data.code) === expected || data.errorCode === expected
+  } catch {
+    return false
+  }
+}
+
+// 查看住宿申请详情
+const viewAccommodationDetail = async (item: MyAccommodationVO) => {
+  showLoadingToast({ message: '加载中...', forbidClick: true, duration: 0 })
+  
+  try {
+    const detail = await MobileProfileApi.getAccommodationDetail(item.id)
+    
+    // 复用报名详情弹层的数据结构
+    detailData.id = detail.id
+    detailData.activityTitle = detail.activityName || '自主申请'
+    detailData.rejectReason = detail.rejectReason || ''
+    
+    // 处理表单字段值
+    // 如果审核通过且有审核后的时间，过滤掉表单中的入驻/离开时间字段避免重复显示
+    const hasAuditTimes = (detail.status === 'APPROVED' || detail.status === 'ARRANGED') && (detail.checkInDate || detail.checkOutDate)
+    const excludeFieldCodes = hasAuditTimes 
+      ? ['zhurtime', 'zhustime', 'checkInDate', 'livebegindate', 'ruzhuenddate', 'livebegindate', 'liveenddate', 
+         'churtime', 'checkOutDate', 'livebegindate', 'liveenddate',
+         'zhuriqi', 'likaishijian', 'ruzhuenddate', 'checkInDate', 'checkOutDate']
+      : []
+    
+    const processedFieldValues = (detail.fieldValues || [])
+      .filter(field => !excludeFieldCodes.includes(field.fieldCode.toLowerCase()))
+      .map(field => {
+      let value = field.fieldValue || ''
+      
+      // 手机号格式化：去掉小数点后面的0
+      if (field.fieldCode === 'mobile' && value.includes('.')) {
+        value = value.split('.')[0]
+      }
+      
+      // 性别格式化
+      if (field.fieldCode === 'gender') {
+        if (value === 'MAN' || value === 'man') value = '男'
+        else if (value === 'WOMAN' || value === 'woman') value = '女'
+      }
+      
+      return {
+        fieldCode: field.fieldCode,
+        fieldName: field.fieldName, // 直接使用后端返回的fieldName（来自数据库label）
+        fieldValue: value
+      }
+    })
+    
+    // 添加基本信息到fieldValues
+    const basicFields: Array<{ fieldCode: string; fieldName: string; fieldValue: string }> = []
+    
+    // 添加性别（如果表单字段中没有）
+    const hasGenderInForm = processedFieldValues.some(f => f.fieldCode === 'gender')
+    if (!hasGenderInForm && detail.gender) {
+      let genderText = detail.gender
+      if (detail.gender === 'MAN' || detail.gender === 'man') genderText = '男'
+      else if (detail.gender === 'WOMAN' || detail.gender === 'woman') genderText = '女'
+      
+      basicFields.push({
+        fieldCode: 'gender',
+        fieldName: '性别',
+        fieldValue: genderText
+      })
+    }
+    
+    // 已审核或已安排状态：添加入住时间、离开时间、床位、备注
+    if (detail.status === 'APPROVED' || detail.status === 'ARRANGED') {
+      // 添加入住时间
+      if (detail.checkInDate) {
+        basicFields.push({
+          fieldCode: 'checkInDate',
+          fieldName: '入驻开始时间',
+          fieldValue: formatDateTime(detail.checkInDate)
+        })
+      }
+      
+      // 添加离开时间
+      if (detail.checkOutDate) {
+        basicFields.push({
+          fieldCode: 'checkOutDate',
+          fieldName: '预计离开时间',
+          fieldValue: formatDateTime(detail.checkOutDate)
+        })
+      }
+      
+      // 添加床位信息（完整地址）
+      if (detail.bedPath) {
+        basicFields.push({
+          fieldCode: 'bedPath',
+          fieldName: '分配床位',
+          fieldValue: detail.bedPath
+        })
+      }
+      
+      // 添加备注
+      if (detail.remark) {
+        basicFields.push({
+          fieldCode: 'remark',
+          fieldName: '备注',
+          fieldValue: detail.remark
+        })
+      }
+    }
+    
+    // 合并基本信息和表单字段
+    detailData.fieldValues = [...basicFields, ...processedFieldValues]
+    
+    // 转换状态显示
+    const statusMap: Record<string, { label: string; type: string }> = {
+      'PENDING': { label: '待审核', type: 'pending' },
+      'APPROVED': { label: '已审核', type: 'confirmed' },
+      'REJECTED': { label: '已拒绝', type: 'rejected' },
+      'ARRANGED': { label: '已安排', type: 'confirmed' }
+    }
+    const statusInfo = statusMap[detail.status] || { label: detail.statusText || '待审核', type: 'pending' }
+    detailData.statusLabel = statusInfo.label
+    detailData.statusType = statusInfo.type
+    
+    showDetailDialog.value = true
+  } catch (error) {
+    console.error('获取住宿申请详情失败:', error)
+    showToast('加载失败，请重试')
+  } finally {
+    closeToast()
+  }
 }
 
 const goToActivityDetail = (activityId: number) => {
@@ -904,7 +1385,7 @@ const confirmLogout = async () => {
 }
 
 .inline-gap {
-  margin-left: 14px;
+  margin-left: 4px;
 }
 
 .status-pill {
