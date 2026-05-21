@@ -71,7 +71,7 @@
       <el-form-item label="报名表单" prop="registrationFormId">
         <el-select
           v-model="formData.registrationFormId"
-          placeholder="请选择关联报名表单（可选）"
+          placeholder="请选择关联报名表单(可选)"
           clearable
           filterable
           class="!w-100%"
@@ -83,6 +83,10 @@
             :value="form.id"
           />
         </el-select>
+      </el-form-item>
+      
+      <el-form-item label="显示财务信息" prop="showFinance">
+        <el-switch v-model="formData.showFinance" :active-value="true" :inactive-value="false" />
       </el-form-item>
     </el-form>
     <template #footer>
@@ -116,7 +120,8 @@ const formData = ref<BuddhismActivityVO>({
   endTime: '',
   coverImage: '',
   content: '',
-  registrationFormId: undefined
+  registrationFormId: undefined,
+  showFinance: true
 })
 
 const typeOptions = [
@@ -157,7 +162,15 @@ const open = async (type: string, id?: number) => {
   if (id) {
     formLoading.value = true
     try {
-      formData.value = await BuddhismActivityApi.get(id)
+      const data = await BuddhismActivityApi.get(id)
+      // 防御性处理：过滤掉空值或1970年的异常时间
+      if (data.startTime && (data.startTime.startsWith('1970-01-01') || !data.startTime)) {
+        data.startTime = undefined as any
+      }
+      if (data.endTime && (data.endTime.startsWith('1970-01-01') || !data.endTime)) {
+        data.endTime = undefined as any
+      }
+      formData.value = data
     } finally {
       formLoading.value = false
     }
@@ -203,7 +216,8 @@ const resetForm = () => {
     endTime: '',
     coverImage: '',
     content: '',
-    registrationFormId: undefined
+    registrationFormId: undefined,
+    showFinance: true
   }
   formRef.value?.resetFields()
 }

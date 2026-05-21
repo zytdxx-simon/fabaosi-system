@@ -78,6 +78,76 @@ const routes: RouteRecordRaw[] = [
           requiresAuth: false,  // 改为false，页面内部会检查移动端token
           keepAlive: false
         }
+      },
+      {
+        path: 'buddhism',
+        name: 'MobileBuddhism',
+        component: () => import('@/views/fabaosi/mobile-activity/buddhism.vue'),
+        meta: {
+          title: '佛事',
+          requiresAuth: false,  // 页面内部会检查移动端token
+          keepAlive: false
+        }
+      },
+      {
+        path: 'buddhism/detail/:id',
+        name: 'MobileBuddhismDetail',
+        component: () => import('@/views/fabaosi/mobile-activity/buddhism-detail.vue'),
+        meta: {
+          title: '佛事详情',
+          requiresAuth: false,
+          keepAlive: false
+        }
+      },
+      {
+        path: 'buddhism/activity-detail/:id',
+        name: 'MobileBuddhismActivityDetail',
+        component: () => import('@/views/fabaosi/mobile-activity/buddhism-activity-detail.vue'),
+        meta: {
+          title: '佛事活动详情',
+          requiresAuth: false,
+          keepAlive: false
+        }
+      },
+      {
+        path: 'training',
+        name: 'MobileTraining',
+        component: () => import('@/views/fabaosi/mobile-activity/training.vue'),
+        meta: {
+          title: '培训',
+          requiresAuth: false,  // 页面内部会检查移动端token
+          keepAlive: false
+        }
+      },
+      {
+        path: 'recruit',
+        name: 'MobileRecruit',
+        component: () => import('@/views/fabaosi/mobile-activity/recruit.vue'),
+        meta: {
+          title: '招聘',
+          requiresAuth: false,  // 页面内部会检查移动端token
+          keepAlive: false
+        }
+      },
+      {
+        path: 'recruit/detail/:id',
+        name: 'MobileRecruitDetail',
+        component: () => import('@/views/fabaosi/mobile-activity/recruit-detail.vue'),
+        meta: {
+          title: '招聘详情',
+          requiresAuth: false,
+          keepAlive: false
+        }
+      },
+      {
+        path: 'recruit/volunteer-detail/:id',
+        name: 'MobileVolunteerDetail',
+        component: () => import('@/views/fabaosi/mobile-activity/volunteer-detail.vue'),
+        meta: {
+          title: '志工招募详情',
+          requiresAuth: false,
+          keepAlive: false
+        }
       }
     ]
   }

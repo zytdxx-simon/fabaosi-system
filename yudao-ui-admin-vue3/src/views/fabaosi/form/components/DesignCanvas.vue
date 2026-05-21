@@ -56,6 +56,7 @@ const localItems = computed({
 const widgetLabel = (w: string) => {
   switch (w) {
     case 'INPUT': return '〔文本框〕'
+    case 'TEXTAREA': return '〔多文本〕'
     case 'NUMBER': return '〔数字框〕'
     case 'DATE': return '〔日期〕'
     case 'DATETIME': return '〔日期时间〕'

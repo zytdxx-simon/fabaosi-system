@@ -62,7 +62,7 @@ public class ActivitySaveReqVO {
     @DateTimeFormat(pattern = "yyyy-MM-dd HH:mm:ss")
     private String endTime;
 
-    @Schema(description = "活动地点", example = "清净禅寺禅堂")
+    @Schema(description = "活动地点", example = "法宝寺禅堂")
     private String location;
 
     @Schema(description = "活动状态", example = "REGISTRATION_OPEN")

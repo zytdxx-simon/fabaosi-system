@@ -94,6 +94,7 @@ const visible = ref(false)
 
 const WIDGETS = [
   { value: 'INPUT', label: '文本框' },
+  { value: 'TEXTAREA', label: '多文本' },
   { value: 'NUMBER', label: '数字框' },
   { value: 'DATE', label: '日期' },
   { value: 'DATETIME', label: '日期时间' },

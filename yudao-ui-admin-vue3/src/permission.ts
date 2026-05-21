@@ -62,7 +62,12 @@ const mobilePublicRoutes = [
   '/mobile/activity/detail',         // 活动详情
   '/mobile/activity/public',         // 公开活动相关
   '/mobile/user/login',              // 移动端登录
-  '/mobile/user/register'            // 移动端注册
+  '/mobile/user/register',           // 移动端注册
+  '/mobile/buddhism',                // 佛事
+  '/mobile/buddhism/detail',         // 佛事详情
+  '/mobile/buddhism/activity-detail', // 佛事活动详情
+  '/mobile/training',                // 培训
+  '/mobile/recruit'                  // 招聘
 ]
 
 // 路由加载前

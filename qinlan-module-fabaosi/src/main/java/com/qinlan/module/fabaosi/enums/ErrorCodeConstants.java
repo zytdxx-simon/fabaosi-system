@@ -74,4 +74,20 @@ public interface ErrorCodeConstants {
     ErrorCode UPLOAD_FILE_SIZE_EXCEED = new ErrorCode(1_200_008_001, "文件大小不能超过5MB");
     ErrorCode UPLOAD_FILE_FAILED = new ErrorCode(1_200_008_002, "文件上传失败");
 
+    // ========== Buddhism 1-200-009-000 ==========
+    ErrorCode BUDDHISM_NOT_EXISTS = new ErrorCode(1_200_009_000, "佛事不存在");
+
+    // ========== Finance Info 1-200-010-000 ==========
+    ErrorCode FINANCE_INFO_NOT_EXISTS = new ErrorCode(1_200_010_000, "财务信息不存在");
+
+    // ========== Buddhism Activity 1-200-011-000 ==========
+    ErrorCode BUDDHISM_ACTIVITY_NOT_EXISTS = new ErrorCode(1_200_011_000, "佛事活动不存在");
+    ErrorCode BUDDHISM_ACTIVITY_END_TIME_BEFORE_START_TIME = new ErrorCode(1_200_011_001, "结束时间不能早于开始时间");
+
+    // ========== Recruitment 1-200-012-000 ==========
+    ErrorCode RECRUITMENT_NOT_EXISTS = new ErrorCode(1_200_012_000, "招聘信息不存在");
+
+    // ========== Volunteer Recruit 1-200-013-000 ==========
+    ErrorCode VOLUNTEER_RECRUIT_NOT_EXISTS = new ErrorCode(1_200_013_000, "志工招募信息不存在");
+
 }

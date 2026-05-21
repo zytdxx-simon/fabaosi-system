@@ -56,6 +56,8 @@ const onFieldFormSuccess = () => {
 
 const iconOf = (w: string) => {
   switch (w) {
+    case 'INPUT': return 'ep:edit'
+    case 'TEXTAREA': return 'ep:document'
     case 'NUMBER': return 'ep:scale-to-original'
     case 'DATE':
     case 'DATETIME': return 'ep:calendar'

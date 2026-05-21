@@ -30,7 +30,7 @@ public class FormFieldDefDO extends BaseDO {
     /** 字段显示名称. */
     private String label;
 
-    /** 控件类型：INPUT/NUMBER/DATE/DATETIME/SELECT/RADIO/CHECKBOX/EDITOR. */
+    /** 控件类型：INPUT/NUMBER/DATE/DATETIME/SELECT/RADIO/CHECKBOX/TEXTAREA/EDITOR. */
     private String widgetType;
 
     /** 数据类型：STRING/NUMBER/DATE/TEXT. */

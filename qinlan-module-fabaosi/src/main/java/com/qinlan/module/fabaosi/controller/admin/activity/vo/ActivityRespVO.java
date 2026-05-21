@@ -89,7 +89,7 @@ public class ActivityRespVO {
     @DateTimeFormat(pattern = "yyyy-MM-dd HH:mm:ss")
     private LocalDateTime endTime;
 
-    @Schema(description = "活动地点", example = "清净禅寺禅堂")
+    @Schema(description = "活动地点", example = "法宝寺禅堂")
     @ExcelProperty("活动地点")
     private String location;
 

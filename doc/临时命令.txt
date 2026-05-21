@@ -109,3 +109,25 @@ ps aux | grep java
 移动端“我的”页面，我的活动，应该列出这个手机号报名的所有活动列表，以及确认状态，点击某个后，弹层可以查看这个报名活动中自己填写的报名信息，可以参考弹层（点击退出的那个弹层样式）只是里面只有一个按钮，关闭
 
 住宿审核的页面，列表中需要显示性别，选择通过的时候，需要弹层显示选择房间，上面显示姓名，性别，下面选择该性别下面的房间，需要通过性别来过滤房间列表。并且是空闲状态的房间。
+
+-- 修复 BUILDING 层级床位的 parent_id
+UPDATE fabaosi_bed SET parent_id = room_id 
+WHERE parent_type = 'BUILDING' AND parent_id = 0 AND room_id = 4;
+
+-- 恢复被误删的单元和房间
+UPDATE fabaosi_unit SET deleted = 0 WHERE building_id = 4 AND deleted = 1;
+UPDATE fabaosi_room SET deleted = 0 WHERE unit_id IN (SELECT id FROM fabaosi_unit WHERE building_id = 4);
+
+public\imgs\logo-white.png
+
+
+
+小金黄金价格
+
+首页：显示黄金的实时价格，美元/盎司 ，
+价格工具：输入当___美元一盎司时候，对应____元/克
+      计算回收多少克，现在对应____元
+投资记录： 记录：买入或者卖出。
+      分类：积存金：  买入xx克，这条对应的卖出计算
+	               买入xx克，对应卖出。计算每条的收益。
+				   

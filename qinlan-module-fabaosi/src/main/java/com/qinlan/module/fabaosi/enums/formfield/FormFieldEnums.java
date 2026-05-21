@@ -14,6 +14,7 @@ public interface FormFieldEnums {
     String WIDGET_RADIO = "RADIO";
     String WIDGET_CHECKBOX = "CHECKBOX";
     String WIDGET_EDITOR = "EDITOR";
+    String WIDGET_TEXTAREA = "TEXTAREA";
 
     // ===== data_type =====
     String DATA_STRING = "STRING";
@@ -38,6 +39,7 @@ public interface FormFieldEnums {
                 return DATA_DATE;
             case WIDGET_EDITOR:
             case WIDGET_CHECKBOX:
+            case WIDGET_TEXTAREA:
                 return DATA_TEXT;
             default:
                 return DATA_STRING;

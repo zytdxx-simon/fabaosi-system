@@ -97,14 +97,7 @@
       </van-pull-refresh>
     </div>
 
-    <!-- 底部导航栏 -->
-    <van-tabbar v-model="activeTab" :placeholder="false" active-color="#a64d08" inactive-color="#6f5f52" @change="onTabChange">
-      <van-tabbar-item icon="fire-o" name="/mobile/buddhism">佛事</van-tabbar-item>
-      <van-tabbar-item icon="calendar-o" name="/mobile/activity/list">活动</van-tabbar-item>
-      <van-tabbar-item icon="notes-o" name="/mobile/training">培训</van-tabbar-item>
-      <van-tabbar-item icon="friends-o" name="/mobile/recruit">招聘</van-tabbar-item>
-      <van-tabbar-item icon="contact" name="/mobile/profile">我的</van-tabbar-item>
-    </van-tabbar>
+    <MobileTabbar active="/mobile/activity/list" />
   </div>
 </template>
 
@@ -112,7 +105,7 @@
 import { computed, ref, onActivated, onMounted } from 'vue'
 import { useRouter, useRoute } from 'vue-router'
 import { MobileActivityApi, MobileActivityVO } from '@/api/fabaosi/mobile-activity'
-import { isMobileTokenValid } from '@/utils/mobile-auth'
+import MobileTabbar from './components/MobileTabbar.vue'
 
 defineOptions({ name: 'MobileActivityList' })
 
@@ -126,7 +119,6 @@ const pageNo = ref(1)
 const pageSize = 10
 const total = ref(0)
 const activeCategory = ref('all')
-const activeTab = ref('/mobile/activity/list')
 let hasLoaded = false
 
 // 活动分类字典数据（通过 app-api 免登录获取）
@@ -280,25 +272,6 @@ const goBack = () => {
 
 const goToDetail = (id: number) => {
   router.push(`/mobile/activity/detail/${id}`)
-}
-
-const onTabChange = (name: string) => {
-  // 点击"我的"需要检查登录状态
-  if (name === '/mobile/profile') {
-    if (!isMobileTokenValid()) {
-      // 未登录，跳转到登录页
-      router.push('/mobile/user/login?redirect=' + encodeURIComponent('/mobile/profile'))
-      return
-    }
-  }
-  
-  // 如果点击的是当前页，刷新数据
-  if (name === '/mobile/activity/list') {
-    onRefresh()
-  } else {
-    // 否则跳转到其他页面
-    router.push(name)
-  }
 }
 </script>
 

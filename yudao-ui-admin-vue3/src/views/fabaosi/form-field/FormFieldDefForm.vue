@@ -60,7 +60,7 @@
       </template>
 
       <!-- 文本场景：最大长度 -->
-      <el-row v-if="formData.widgetType === 'INPUT'" :gutter="16">
+      <el-row v-if="formData.widgetType === 'INPUT' || formData.widgetType === 'TEXTAREA'" :gutter="16">
         <el-col :span="12">
           <el-form-item label="最大长度" prop="maxLength">
             <el-input-number v-model="formData.maxLength" :min="1" :precision="0" class="!w-100%" />
@@ -133,6 +133,7 @@ const message = useMessage()
 
 const WIDGETS = [
   { value: 'INPUT', label: '文本框', dataType: 'STRING' },
+  { value: 'TEXTAREA', label: '多文本', dataType: 'TEXT' },
   { value: 'NUMBER', label: '数字框', dataType: 'NUMBER' },
   { value: 'DATE', label: '日期', dataType: 'DATE' },
   { value: 'DATETIME', label: '日期时间', dataType: 'DATE' },

@@ -11,6 +11,16 @@
             :maxlength="f.maxLength ?? undefined"
             :disabled="readonly"
           />
+          <!-- TEXTAREA 多文本 -->
+          <el-input
+            v-else-if="f.widgetType === 'TEXTAREA'"
+            v-model="model[f.fieldCode]"
+            type="textarea"
+            :placeholder="f.placeholder"
+            :maxlength="f.maxLength ?? undefined"
+            :rows="4"
+            :disabled="readonly"
+          />
           <!-- NUMBER -->
           <el-input-number
             v-else-if="f.widgetType === 'NUMBER'"

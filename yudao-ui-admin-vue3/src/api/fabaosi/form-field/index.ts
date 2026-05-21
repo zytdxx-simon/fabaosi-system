@@ -5,7 +5,7 @@ export interface FormFieldDefVO {
   id?: number
   fieldCode: string
   label: string
-  widgetType: string // INPUT/NUMBER/DATE/DATETIME/SELECT/RADIO/CHECKBOX/EDITOR
+  widgetType: string // INPUT/NUMBER/DATE/DATETIME/SELECT/RADIO/CHECKBOX/TEXTAREA/EDITOR
   dataType?: string  // STRING/NUMBER/DATE/TEXT
   optionSource?: string // MANUAL / DICT
   optionDictType?: string

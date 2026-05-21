@@ -198,7 +198,14 @@
     </transition>
 
     <!-- 住宿申请弹层 -->
-    <van-popup v-model:show="accommodationVisible" position="bottom" round :close-on-click-overlay="false" @click-overlay="onAccommodationCancel">
+    <van-popup
+      v-model:show="accommodationVisible"
+      class="accommodation-popup-shell"
+      position="bottom"
+      round
+      :close-on-click-overlay="false"
+      @click-overlay="onAccommodationCancel"
+    >
       <div class="accommodation-popup">
         <div class="popup-header">
           <h2 class="popup-title">申请住宿</h2>
@@ -331,18 +338,7 @@
       />
     </van-popup>
 
-    <van-tabbar
-      v-model="activeTab"
-      active-color="#a64d08"
-      inactive-color="#6f5f52"
-      @change="onTabChange"
-    >
-      <van-tabbar-item icon="fire-o" name="/mobile/buddhism">佛事</van-tabbar-item>
-      <van-tabbar-item icon="calendar-o" name="/mobile/activity/list">活动</van-tabbar-item>
-      <van-tabbar-item icon="notes-o" name="/mobile/training">培训</van-tabbar-item>
-      <van-tabbar-item icon="friends-o" name="/mobile/recruit">招聘</van-tabbar-item>
-      <van-tabbar-item icon="contact" name="/mobile/profile">我的</van-tabbar-item>
-    </van-tabbar>
+    <MobileTabbar active="/mobile/profile" />
   </div>
 </template>
 
@@ -351,6 +347,7 @@ import { computed, onMounted, onActivated, reactive, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import { showToast, showLoadingToast, closeToast } from 'vant'
 import { MobileProfileApi, type MySubmissionVO, type UserProfileVO, type MySubmissionDetailVO, type MyAccommodationVO, type FormDetailVO, type FormDetailFieldVO } from '@/api/fabaosi/mobile-profile'
+import MobileTabbar from './components/MobileTabbar.vue'
 import { MobileAuthApi } from '@/api/fabaosi/mobile-auth'
 import { getCurrentUser, isMobileTokenValid, removeMobileToken } from '@/utils/mobile-auth'
 
@@ -376,7 +373,6 @@ const router = useRouter()
 const loading = ref(false)
 const logoutLoading = ref(false)
 const showLogoutConfirm = ref(false)
-const activeTab = ref('/mobile/profile')
 
 // 报名详情弹层
 const showDetailDialog = ref(false)
@@ -648,11 +644,6 @@ const formatTimeRange = (startTime?: string, endTime?: string): string => {
     return `${startStr} - ${endStr}`
   }
   return startStr || endStr || ''
-}
-
-const onTabChange = (name: string) => {
-  if (name === '/mobile/profile') return
-  router.push(name)
 }
 
 const onFeatureClick = (item: FeatureItem) => {
@@ -1661,6 +1652,226 @@ const confirmLogout = async () => {
 
 .detail-dialog-actions .logout-dialog-btn {
   width: 100%;
+}
+
+.accommodation-popup-shell {
+  overflow: hidden;
+  background: #fffdf9;
+  border-radius: 20px 20px 0 0;
+}
+
+.accommodation-popup {
+  display: flex;
+  flex-direction: column;
+  max-height: min(78vh, 620px);
+  padding: 24px 22px 0;
+  color: #17120c;
+  background: #fffdf9;
+}
+
+.popup-header {
+  display: flex;
+  flex: 0 0 auto;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  margin-bottom: 22px;
+}
+
+.popup-title {
+  margin: 0;
+  font-size: 18px;
+  font-weight: 800;
+  line-height: 1.25;
+  color: #17120c;
+}
+
+.popup-close {
+  display: inline-flex;
+  flex: 0 0 auto;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  color: #4f463e;
+  background: #f4eee5;
+  border: 0;
+  border-radius: 50%;
+
+  &:disabled {
+    opacity: 0.56;
+  }
+}
+
+.popup-body {
+  flex: 1 1 auto;
+  min-height: 0;
+  padding-right: 1px;
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
+
+  &::-webkit-scrollbar {
+    display: none;
+  }
+}
+
+.form-body {
+  display: grid;
+  gap: 15px;
+}
+
+.form-field {
+  min-width: 0;
+}
+
+.form-field-header {
+  margin-bottom: 7px;
+}
+
+.form-field-label {
+  display: inline-flex;
+  align-items: center;
+  font-size: 14px;
+  font-weight: 700;
+  line-height: 1.2;
+  color: #17120c;
+}
+
+.form-field-required {
+  margin-left: 4px;
+}
+
+.radio-group,
+.checkbox-group {
+  min-height: 24px;
+  padding: 1px 0 0;
+}
+
+.popup-footer {
+  flex: 0 0 auto;
+  padding: 20px 0 calc(18px + env(safe-area-inset-bottom));
+  background: #fffdf9;
+}
+
+.submit-btn {
+  width: 100%;
+  height: 42px;
+  padding: 0 12px;
+  font-size: 15px;
+  font-weight: 700;
+  line-height: 1;
+  color: #fffdf9;
+  background: linear-gradient(135deg, #f2992d 0%, #c96510 100%);
+  border: 0;
+  border-radius: 999px;
+  box-shadow: 0 8px 18px rgb(201 101 16 / 22%);
+
+  &:disabled {
+    opacity: 0.72;
+  }
+}
+
+.form-loading,
+.form-success {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 180px;
+  font-size: 14px;
+  color: #806c5b;
+  text-align: center;
+}
+
+.form-loading {
+  gap: 10px;
+}
+
+.form-success {
+  flex-direction: column;
+  gap: 12px;
+  padding: 24px 0;
+
+  p {
+    margin: 0;
+    font-size: 15px;
+    font-weight: 700;
+    color: #17120c;
+  }
+}
+
+:deep(.accommodation-popup-shell.van-popup--bottom) {
+  left: 50%;
+  width: min(420px, 100vw);
+  transform: translateX(-50%);
+}
+
+:deep(.accommodation-popup .van-cell) {
+  align-items: center;
+  min-height: 34px;
+  padding: 0 12px;
+  overflow: hidden;
+  background: #fffdf9;
+  border: 1px solid #eee4d7;
+  border-radius: 8px;
+  box-shadow: 0 2px 7px rgb(73 50 22 / 5%);
+}
+
+:deep(.accommodation-popup .van-cell::after) {
+  display: none;
+}
+
+:deep(.accommodation-popup .van-field__control) {
+  min-height: 32px;
+  font-size: 14px;
+  line-height: 1.45;
+  color: #17120c;
+}
+
+:deep(.accommodation-popup .van-field__control::placeholder) {
+  color: #9d9389;
+}
+
+:deep(.accommodation-popup textarea.van-field__control) {
+  min-height: 58px;
+  padding: 9px 0;
+  resize: none;
+}
+
+:deep(.accommodation-popup .van-field__right-icon) {
+  color: #a9a19a;
+}
+
+:deep(.accommodation-popup .van-radio-group--horizontal),
+:deep(.accommodation-popup .van-checkbox-group--horizontal) {
+  flex-wrap: wrap;
+  gap: 12px 18px;
+}
+
+:deep(.accommodation-popup .van-radio),
+:deep(.accommodation-popup .van-checkbox) {
+  margin: 0;
+  overflow: visible;
+}
+
+:deep(.accommodation-popup .van-radio__label),
+:deep(.accommodation-popup .van-checkbox__label) {
+  margin-left: 7px;
+  font-size: 14px;
+  line-height: 1.3;
+  color: #2a231d;
+}
+
+:deep(.accommodation-popup .van-radio__icon),
+:deep(.accommodation-popup .van-checkbox__icon) {
+  font-size: 16px;
+}
+
+:deep(.accommodation-popup .van-radio__icon--checked .van-icon),
+:deep(.accommodation-popup .van-checkbox__icon--checked .van-icon) {
+  color: #fff;
+  background-color: #a64d08;
+  border-color: #a64d08;
 }
 
 .bottom-spacer {
