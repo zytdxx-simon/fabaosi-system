@@ -1,23 +1,20 @@
 <template>
   <div class="mobile-training">
-    <van-nav-bar title="培训" left-arrow @click-left="goBack" />
     <div class="page-content">
       <van-empty description="培训功能开发中" />
     </div>
+    <MobileTabbar active="/mobile/training" />
   </div>
 </template>
 
 <script setup lang="ts">
 import { useRouter } from 'vue-router'
 import { isMobileTokenValid } from '@/utils/mobile-auth'
+import MobileTabbar from './components/MobileTabbar.vue'
 
 defineOptions({ name: 'MobileTraining' })
 
 const router = useRouter()
-
-const goBack = () => {
-  router.back()
-}
 
 // 检查移动端token
 if (!isMobileTokenValid()) {

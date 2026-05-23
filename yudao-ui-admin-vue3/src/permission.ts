@@ -56,18 +56,16 @@ const whiteList = [
   '/oauthLogin/gitee'
 ]
 
-// 移动端公开路由白名单（无需登录即可访问）
+// 移动端公开路由白名单（无需管理后台登录即可访问，页面内部自行处理移动端Token验证）
+// 注意：此处使用前缀匹配，所有子路由（如 /mobile/recruit/detail/123）也会被匹配
 const mobilePublicRoutes = [
-  '/mobile/activity/list',           // 活动列表
-  '/mobile/activity/detail',         // 活动详情
-  '/mobile/activity/public',         // 公开活动相关
+  '/mobile/activity',                // 活动列表、详情、报名、公开活动
   '/mobile/user/login',              // 移动端登录
   '/mobile/user/register',           // 移动端注册
-  '/mobile/buddhism',                // 佛事
-  '/mobile/buddhism/detail',         // 佛事详情
-  '/mobile/buddhism/activity-detail', // 佛事活动详情
+  '/mobile/profile',                 // 我的、编辑资料
+  '/mobile/buddhism',                // 佛事、佛事详情、佛事活动详情
   '/mobile/training',                // 培训
-  '/mobile/recruit'                  // 招聘
+  '/mobile/recruit'                  // 招聘、招聘详情、志工详情
 ]
 
 // 路由加载前
@@ -77,6 +75,9 @@ router.beforeEach(async (to, from, next) => {
   if (getAccessToken()) {
     if (to.path === '/login') {
       next({ path: '/' })
+    } else if (mobilePublicRoutes.some(path => to.path.startsWith(path))) {
+      // 移动端公开路由：即使有管理后台Token，也不执行管理后台初始化逻辑
+      next()
     } else {
       const dictStore = useDictStoreWithOut()
       const userStore = useUserStoreWithOut()

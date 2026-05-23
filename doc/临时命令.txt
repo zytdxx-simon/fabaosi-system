@@ -121,13 +121,48 @@ UPDATE fabaosi_room SET deleted = 0 WHERE unit_id IN (SELECT id FROM fabaosi_uni
 public\imgs\logo-white.png
 
 
+主要是用于黄金价格的查询和美元/盎司转为人民币元每克，以及记录每次投资买入，卖出价格，就算盈利。
 
-小金黄金价格
+黄金估值宝
+--名字要改，
 
-首页：显示黄金的实时价格，美元/盎司 ，
-价格工具：输入当___美元一盎司时候，对应____元/克
-      计算回收多少克，现在对应____元
+https://metals-api.com/api/latest?access_key=YOUR_ACCESS_KEY
+https://metals-api.com/api/latest?access_key=YOUR_ACCESS_KEY&base=USD&symbols=XAU
+
+做黄金价格查询和投资的小程序，整个风格，适配黄金投资的。
+首页：显示黄金的实时价格，美元/盎司 ，元/克。 国际暗盘：美元/盎司 ，元/克。 国内回收价格：元/克。在一页显示。
+价格工具：输入当___美元一盎司时候，对应____元/克，中间一个按钮，切换为，输入当____元/克对应___美元一盎司，
+      计算回收____多少克，现在对应____元.
 投资记录： 记录：买入或者卖出。
-      分类：积存金：  买入xx克，这条对应的卖出计算
-	               买入xx克，对应卖出。计算每条的收益。
+      分类：积存金/纸黄金：  
+	               记录买入xx克，再这条上点击卖出，输入卖出价格，计算对应收益。（一个卡片块）
+	               同理：先记录卖出xx克，再这条上点击买入，输入买入价格，计算对应收益。
+	
+
+做黄金价格查询和投资的小程序，整个风格，适配黄金投资的。
+实时金价：显示黄金的实时价格，美元/盎司 ，元/克。 国际暗盘：美元/盎司 ，元/克。 国内回收价格：元/克。在一页显示。
+价格转换：输入当___美元一盎司时候，对应____元/克，中间一个按钮，切换为，输入当____元/克对应___美元一盎司，
+      计算回收____多少克，现在对应____元.
+投资记录： 记录：买入或者卖出。     
+	               记录买入xx克，再这条上点击卖出，输入卖出价格，计算对应收益。（一个卡片块）
+	               同理：先记录卖出xx克，再这条上点击买入，输入买入价格，计算对应收益。	
 				   
+				   992 10克
+				   curl -X GET 'https://www.goldapi.io/api/XAU/USD' -H 'x-access-token: goldapi-0240d2e9bc07e2b117041502b8e9785a-io'
+				   
+				   curl -X GET https://www.goldapi.io/api/XAU/USD -H "x-access-token: goldapi-0240d2e9bc07e2b117041502b8e9785a-io"
+				   
+				   选择第二个weixiao51.com,这个包含全路径
+				   然后点击request
+				   
+				   E:\20160523zhengshu\cert.pem
+				   E:\20160523zhengshu\privkey.pem 
+				   E:\20160523zhengshu\fullchain.pem
+				   E:\20160523zhengshu\chain.pem
+				   
+chmod -R 755 /opt/admsys/frontend
+chmod -R 755 /opt/admsys/frontend
+
+find /opt/admsys/frontend -type f -exec chmod 644 {} \;
+
+https://adm.fabaosi.cn/mobile/activity/list
