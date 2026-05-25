@@ -69,7 +69,6 @@
 <script setup lang="ts">
 import { ref, onMounted, computed, watch } from 'vue'
 import { useRouter } from 'vue-router'
-import { isMobileTokenValid } from '@/utils/mobile-auth'
 import { MobileRecruitmentApi, MobileRecruitmentVO, MobileVolunteerRecruitVO } from '@/api/fabaosi/mobile-recruitment'
 import MobileTabbar from './components/MobileTabbar.vue'
 
@@ -179,10 +178,6 @@ const goToVolunteerDetail = (item: { id: number }) => {
 }
 
 onMounted(() => {
-  if (!isMobileTokenValid()) {
-    router.push('/mobile/user/login?redirect=' + encodeURIComponent('/mobile/recruit'))
-    return
-  }
   loadRecruitData()
 })
 </script>

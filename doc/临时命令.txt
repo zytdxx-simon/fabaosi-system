@@ -18,9 +18,13 @@ systemctl restart apache2
 
 chown -R www-data:www-data /opt/admsys/frontend/dist-prod
 chmod -R 755 /opt/admsys/frontend/dist-prod
+find /opt/admsys/frontend -type f -exec chmod 644 {} \;
+
 systemctl reload apache2
 chmod 755 /opt/admsys
 chmod 755 /opt/admsys/frontend
+
+https://adm.fabaosi.cn/mobile/activity/list
 
 RewriteEngine on
 RewriteCond %{SERVER_NAME} =adm.fabaosi.cn
@@ -166,3 +170,56 @@ chmod -R 755 /opt/admsys/frontend
 find /opt/admsys/frontend -type f -exec chmod 644 {} \;
 
 https://adm.fabaosi.cn/mobile/activity/list
+ls -la  /opt/admsys/frontend/dist-prod/config.js
+
+# 正确的配置（应该是这样的）
+SetEnvIf Authorization "(.+)" HTTP_AUTHORIZATION=$1
+RequestHeader set Authorization "%{HTTP_AUTHORIZATION}e" env=HTTP_AUTHORIZATION
+
+# 你注释掉之前的配置（有问题）
+SetEnvIf Authorization "(.+)" HTTP_AUTHORIZATION=$1
+RequestHeader set Authorization "%{HTTP:Authorization}e" env=HTTP_AUTHORIZATION
+关键区别：
+错误："%{HTTP:Authorization}e" - 使用了 HTTP: 前缀
+✅ 正确："%{HTTP_AUTHORIZATION}e" - 使用环境变量名，不带 HTTP: 前缀
+
+
+
+问题根因
+访问 https://adm.fabaosi.cn/mobile/buddhism 时，浏览器中存在管理后台的旧 Token（可能是从之前的管理后台登录 session 遗留在 localStorage/cookie 中的），导致路由守卫进入了管理后台初始化逻辑，触发：
+get-permission-info → 获取管理后台权限
+simple-list → 获取字典/菜单数据
+refresh-token → 管理后台 token 刷新
+这些管理后台 API 调用与移动端页面无关，并且可能因为 token 过期等原因引发循环刷新。
+修复内容
+修改了 src/permission.ts（两处）：1. 添加了移动端路由的优先判断（第78-80行）
+} else if (mobilePublicRoutes.some(path => to.path.startsWith(path))) {
+  // 移动端公开路由：即使有管理后台Token，也不执行管理后台初始化逻辑
+  next()
+}
+2. 优化了白名单为前缀匹配，简化维护：
+const mobilePublicRoutes = [
+  '/mobile/activity',      // 活动（列表、详情、报名）
+  '/mobile/user/login',    // 移动端登录
+  '/mobile/user/register', // 移动端注册
+  '/mobile/profile',       // 我的、编辑资料
+  '/mobile/buddhism',      // 佛事（列表、详情、活动详情）
+  '/mobile/training',      // 培训
+  '/mobile/recruit'        // 招聘（列表、详情、志工详情）
+]
+部署步骤
+# 1. 上传 dist-prod 到服务器
+scp -r dist-prod/* root@your-server:/opt/admsys/frontend/dist-prod/
+
+# 2. 在手机上清除浏览器缓存，或用无痕模式测试
+验证
+访问 https://adm.fabaosi.cn/mobile/buddhism，打开浏览器 DevTools → Network，确认：
+✅ 只有 /app-api/fabaosi/mobile-buddhism/... 等移动端 API 调用
+✅ 不再出现 /admin-api/system/auth/get-permission-info、/admin-api/system/menu/simple-list、/admin-api/system/auth/refresh-token 等管理后台请求
+
+
+http://39.107.99.235:1008/getQuote.php?code=PAXG,PAXS
+
+
+
+就是这个https://adm.fabaosi.cn/mobile/buddhism 不显示导航栏的问题，应该先排查是缓存问题，还是js或者样式问题，不要到处乱撞！在页面明显位置写一个22，33，看看是否出来，如果没有出来就是缓存问题，出来了，但是导航栏没有出来，那就是js或者样式问题，不要到处误导我像无头苍蝇一样乱撞，要想办法缩小排查范围！！！！

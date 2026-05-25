@@ -31,11 +31,11 @@ const onChange = (name: string) => {
 
 <style scoped lang="scss">
 :deep(.van-tabbar) {
-  position: fixed;
-  right: 0;
-  bottom: 0;
-  left: 0;
-  z-index: 100;
+  position: fixed !important;
+  right: 0 !important;
+  bottom: 0 !important;
+  left: 0 !important;
+  z-index: 100 !important;
   height: 56px;
   background: #fffdfa;
   border-top: 1px solid #eee5d8;

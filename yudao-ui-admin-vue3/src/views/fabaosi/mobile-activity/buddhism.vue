@@ -107,13 +107,15 @@ onMounted(loadList)
 
 <style scoped lang="scss">
 .mobile-buddhism {
-  min-height: 100vh;
+  height: 100vh;
+  display: flex;
+  flex-direction: column;
   background: #f8f2e8;
   color: #2f2118;
 }
 
 .page-content {
-  height: calc(100vh - 46px);
+  flex: 1;
   padding-top: 12px;
   padding-bottom: 72px;
   overflow-y: auto;
