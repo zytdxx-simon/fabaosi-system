@@ -72,9 +72,8 @@ public class BedDO extends BaseDO {
     private String currentResidentName;
     
     /**
-     * 性别限制（非数据库字段，查询时从房间/层级填充）
+     * 性别限制：MAN-男 WOMAN-女 NOLIMIT-不限（冗余字段，从挂载节点继承）
      */
-    @TableField(exist = false)
     private String gender;
     
     private Integer sort;

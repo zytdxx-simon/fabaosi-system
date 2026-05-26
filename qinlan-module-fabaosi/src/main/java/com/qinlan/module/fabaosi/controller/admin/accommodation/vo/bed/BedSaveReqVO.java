@@ -34,6 +34,9 @@ public class BedSaveReqVO {
     @Schema(description = "状态：VACANT-空闲 OCCUPIED-已入住 DISABLED-停用", example = "VACANT")
     private String status;
 
+    @Schema(description = "性别限制：MAN-男 WOMAN-女 NOLIMIT-不限（冗余字段，系统自动从挂载节点继承）", example = "NOLIMIT")
+    private String gender;
+
     @Schema(description = "排序")
     private Integer sort;
 

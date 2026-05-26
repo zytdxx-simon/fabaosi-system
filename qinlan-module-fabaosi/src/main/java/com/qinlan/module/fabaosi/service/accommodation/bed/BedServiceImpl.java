@@ -69,6 +69,10 @@ public class BedServiceImpl implements BedService {
         BedDO bed = BeanUtils.toBean(reqVO, BedDO.class);
         // 新建床位默认为空闲
         bed.setStatus(BedStatusEnum.VACANT);
+        
+        // 自动填充gender冗余字段（从挂载节点继承）
+        bed.setGender(inheritGenderFromParent(reqVO.getParentType(), reqVO.getParentId()));
+        
         bedMapper.insert(bed);
         return bed.getId();
     }
@@ -77,7 +81,71 @@ public class BedServiceImpl implements BedService {
     public void updateBed(BedSaveReqVO reqVO) {
         validateBedExists(reqVO.getId());
         BedDO updateObj = BeanUtils.toBean(reqVO, BedDO.class);
+        
+        // 如果修改了挂载层级，重新计算gender
+        if (reqVO.getParentType() != null && reqVO.getParentId() != null) {
+            updateObj.setGender(inheritGenderFromParent(reqVO.getParentType(), reqVO.getParentId()));
+        }
+        
         bedMapper.updateById(updateObj);
+    }
+
+    /**
+     * 从父级节点继承性别
+     * 优先级：当前节点 > 上级节点（单元→楼栋，房间→单元→楼栋）
+     */
+    private String inheritGenderFromParent(String parentType, Long parentId) {
+        if (parentType == null || parentId == null) {
+            return null;
+        }
+        
+        String gender = null;
+        
+        switch (parentType) {
+            case BedParentTypeEnum.ROOM:
+                RoomDO room = roomMapper.selectById(parentId);
+                if (room != null) {
+                    gender = room.getGender();
+                    // 房间没有性别，继承单元
+                    if (gender == null && room.getUnitId() != null) {
+                        UnitDO unit = unitMapper.selectById(room.getUnitId());
+                        if (unit != null) {
+                            gender = unit.getGender();
+                            // 单元没有性别，继承楼栋
+                            if (gender == null && unit.getBuildingId() != null) {
+                                BuildingDO building = buildingMapper.selectById(unit.getBuildingId());
+                                if (building != null) {
+                                    gender = building.getGender();
+                                }
+                            }
+                        }
+                    }
+                }
+                break;
+                
+            case BedParentTypeEnum.UNIT:
+                UnitDO unit = unitMapper.selectById(parentId);
+                if (unit != null) {
+                    gender = unit.getGender();
+                    // 单元没有性别，继承楼栋
+                    if (gender == null && unit.getBuildingId() != null) {
+                        BuildingDO building = buildingMapper.selectById(unit.getBuildingId());
+                        if (building != null) {
+                            gender = building.getGender();
+                        }
+                    }
+                }
+                break;
+                
+            case BedParentTypeEnum.BUILDING:
+                BuildingDO building = buildingMapper.selectById(parentId);
+                if (building != null) {
+                    gender = building.getGender();
+                }
+                break;
+        }
+        
+        return gender;
     }
 
     @Override
@@ -114,8 +182,7 @@ public class BedServiceImpl implements BedService {
         PageResult<BedDO> pageResult = bedMapper.selectPage(reqVO);
         // 填充入住人姓名
         populateResidentNames(pageResult.getList());
-        // 填充性别限制
-        populateGender(pageResult.getList());
+        // gender字段已经是数据库字段，无需再填充
         return pageResult;
     }
 
@@ -137,46 +204,6 @@ public class BedServiceImpl implements BedService {
             if (bed.getCurrentResidentId() != null) {
                 bed.setCurrentResidentName(nameMap.get(bed.getCurrentResidentId()));
             }
-        }
-    }
-    
-    /**
-     * 批量填充性别限制到 BedDO
-     * 从床位挂载的层级实体直接获取gender字段
-     */
-    private void populateGender(List<BedDO> beds) {
-        if (beds == null || beds.isEmpty()) {
-            return;
-        }
-        
-        for (BedDO bed : beds) {
-            if (bed.getParentType() == null || bed.getParentId() == null) {
-                continue;
-            }
-            
-            String gender = null;
-            switch (bed.getParentType()) {
-                case BedParentTypeEnum.ROOM:
-                    RoomDO room = roomMapper.selectById(bed.getParentId());
-                    if (room != null) {
-                        gender = room.getGender();
-                    }
-                    break;
-                case BedParentTypeEnum.UNIT:
-                    UnitDO unit = unitMapper.selectById(bed.getParentId());
-                    if (unit != null) {
-                        gender = unit.getGender();
-                    }
-                    break;
-                case BedParentTypeEnum.BUILDING:
-                    BuildingDO building = buildingMapper.selectById(bed.getParentId());
-                    if (building != null) {
-                        gender = building.getGender();
-                    }
-                    break;
-            }
-            
-            bed.setGender(gender);
         }
     }
 

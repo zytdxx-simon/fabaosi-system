@@ -33,7 +33,7 @@ public class BuildingDO extends BaseDO {
      */
     private String name;
     /**
-     * 性别限制：MAN-男 WOMEN-女 NOLIMIT-不限
+     * 性别限制：MAN-男 WOMAN-女 NOLIMIT-不限
      */
     private String gender;
     private Integer sort;

@@ -235,13 +235,16 @@ public class AccommodationAuditServiceImpl implements AccommodationAuditService 
                 // 3. 计算床位完整路径描述
                 String bedFullPath = calculateBedFullPath(bed);
                 
-                // 4. 创建或查找住宿人员（同时写入房间ID、路径描述和入住时间）
-                Long residentId = createOrFindResident(detail, roomId, bedFullPath, liveBeginDate, liveEndDate);
+                // 4. 如果未传入驻时间，默认使用当前日期
+                LocalDate actualBeginDate = liveBeginDate != null ? liveBeginDate : LocalDate.now();
                 
-                // 5. 创建床位占用记录
+                // 5. 创建或查找住宿人员（同时写入房间ID、路径描述和入住时间）
+                Long residentId = createOrFindResident(detail, roomId, bedFullPath, actualBeginDate, liveEndDate);
+                
+                // 6. 创建床位占用记录
                 createBedOccupancy(roomId, residentId, detail);
                 
-                // 6. 更新床位状态为已占用
+                // 7. 更新床位状态为已占用
                 BedDO updateBed = new BedDO();
                 updateBed.setId(roomId);
                 updateBed.setStatus("OCCUPIED");
@@ -280,20 +283,35 @@ public class AccommodationAuditServiceImpl implements AccommodationAuditService 
 
     @Override
     public List<AccommodationAuditRespVO.RoomInfoVO> getAvailableRooms(String gender) {
-        log.info("获取空闲床位列表: gender={}", gender);
-
-        // 1. 查询所有空闲床位
+        log.debug("[床位筛选] 申请人性别={}", gender);
+        
+        // 标准化申请人性别（兼容中文"男"/"女"和英文"MAN"/"WOMAN"）
+        String normalizedGender = normalizeGender(gender);
+        
+        // 直接在SQL层面过滤：空闲床位 + 性别匹配（使用冗余字段gender）
+        // 执行的SQL: SELECT * FROM fabaosi_bed 
+        //            WHERE status = 'VACANT' 
+        //              AND (gender IS NULL OR gender = 'NOLIMIT' OR gender = ?)
+        //            ORDER BY sort ASC, id DESC
+        log.debug("[床位筛选] 执行SQL: SELECT * FROM fabaosi_bed WHERE status = 'VACANT' AND (gender IS NULL OR gender = 'NOLIMIT' OR gender = '{}')", normalizedGender);
+        
         List<BedDO> vacantBeds = bedMapper.selectList(
                 Wrappers.<BedDO>lambdaQuery()
                         .eq(BedDO::getStatus, "VACANT")  // 只查询空闲床位
+                        .and(wrapper -> wrapper
+                                .isNull(BedDO::getGender)  // gender为null（不限）
+                                .or().eq(BedDO::getGender, "NOLIMIT")  // 或明确标记为不限
+                                .or().eq(BedDO::getGender, normalizedGender)  // 或匹配申请人性别
+                        )
         );
+        log.debug("[床位筛选] SQL执行完毕，查询到 {} 个匹配床位（已过滤性别）", vacantBeds.size());
 
         if (vacantBeds.isEmpty()) {
-            log.info("没有空闲床位");
+            log.debug("[床位筛选] 没有匹配的空闲床位");
             return Collections.emptyList();
         }
 
-        // 2. 批量查询房间信息（用于ROOM类型的床位）
+        // 2. 批量查询房间信息（用于路径拼接）
         List<Long> roomIds = vacantBeds.stream()
                 .filter(b -> BedParentTypeEnum.isRoom(b.getParentType()))
                 .map(BedDO::getRoomId)
@@ -303,14 +321,13 @@ public class AccommodationAuditServiceImpl implements AccommodationAuditService 
         List<RoomDO> rooms = roomIds.isEmpty() ? Collections.emptyList() : roomMapper.selectBatchIds(roomIds);
         Map<Long, RoomDO> roomMap = rooms.stream().collect(Collectors.toMap(RoomDO::getId, r -> r));
 
-        // 3. 批量查询单元信息（用于UNIT类型床位及其上级）
+        // 3. 批量查询单元信息
         List<Long> unitIds = vacantBeds.stream()
                 .filter(b -> BedParentTypeEnum.isUnit(b.getParentType()))
                 .map(BedDO::getParentId)
                 .filter(id -> id != null && id > 0)
                 .distinct()
                 .collect(Collectors.toList());
-        // 也包含ROOM类型床位的单元
         roomIds.forEach(rid -> {
             RoomDO room = roomMap.get(rid);
             if (room != null && room.getUnitId() != null) {
@@ -320,14 +337,13 @@ public class AccommodationAuditServiceImpl implements AccommodationAuditService 
         List<UnitDO> units = unitIds.isEmpty() ? Collections.emptyList() : unitMapper.selectBatchIds(unitIds.stream().distinct().collect(Collectors.toList()));
         Map<Long, UnitDO> unitMap = units.stream().collect(Collectors.toMap(UnitDO::getId, u -> u));
 
-        // 4. 批量查询楼栋信息（用于BUILDING和UNIT类型床位）
+        // 4. 批量查询楼栋信息
         List<Long> buildingIds = vacantBeds.stream()
                 .filter(b -> BedParentTypeEnum.isBuilding(b.getParentType()))
                 .map(BedDO::getParentId)
                 .filter(id -> id != null && id > 0)
                 .distinct()
                 .collect(Collectors.toList());
-        // 也包含UNIT类型床位的楼栋
         unitIds.forEach(uid -> {
             UnitDO unit = unitMap.get(uid);
             if (unit != null && unit.getBuildingId() != null) {
@@ -342,20 +358,17 @@ public class AccommodationAuditServiceImpl implements AccommodationAuditService 
         List<RoomTypeDO> roomTypes = roomTypeIds.isEmpty() ? Collections.emptyList() : roomTypeMapper.selectBatchIds(roomTypeIds);
         Map<Long, RoomTypeDO> roomTypeMap = roomTypes.stream().collect(Collectors.toMap(RoomTypeDO::getId, rt -> rt));
 
-        // 6. 遍历空闲床位，拼接完整路径并过滤性别
+        // 6. 遍历空闲床位，拼接完整路径（SQL已过滤性别，此处只需拼接显示路径）
         List<AccommodationAuditRespVO.RoomInfoVO> result = new ArrayList<>();
+        
         for (BedDO bed : vacantBeds) {
-            // 根据parentType获取挂载节点及其性别
-            String bedGender = null;
             List<String> pathParts = new ArrayList<>();
             
+            // 拼接路径信息（仅用于显示）
             if (BedParentTypeEnum.isRoom(bed.getParentType())) {
-                // 房间层级
                 RoomDO room = roomMap.get(bed.getParentId());
                 if (room == null) continue;
-                bedGender = room.getGender();
                 
-                // 向上查找上级信息
                 UnitDO unit = unitMap.get(room.getUnitId());
                 BuildingDO building = unit != null ? buildingMap.get(unit.getBuildingId()) : null;
                 RoomTypeDO roomType = building != null ? roomTypeMap.get(building.getRoomTypeId()) : null;
@@ -366,10 +379,9 @@ public class AccommodationAuditServiceImpl implements AccommodationAuditService 
                 pathParts.add(room.getRoomNo());
                 
             } else if (BedParentTypeEnum.isUnit(bed.getParentType())) {
-                // 单元层级
                 UnitDO unit = unitMap.get(bed.getParentId());
                 if (unit == null) continue;
-                // 性别继承自楼栋
+                
                 BuildingDO building = buildingMap.get(unit.getBuildingId());
                 if (building != null) {
                     RoomTypeDO roomType = roomTypeMap.get(building.getRoomTypeId());
@@ -379,7 +391,6 @@ public class AccommodationAuditServiceImpl implements AccommodationAuditService 
                 pathParts.add(unit.getName());
                 
             } else if (BedParentTypeEnum.isBuilding(bed.getParentType())) {
-                // 楼栋层级
                 BuildingDO building = buildingMap.get(bed.getParentId());
                 if (building == null) continue;
                 RoomTypeDO roomType = roomTypeMap.get(building.getRoomTypeId());
@@ -390,15 +401,10 @@ public class AccommodationAuditServiceImpl implements AccommodationAuditService 
             // 添加床位号
             pathParts.add(bed.getBedNo());
             
-            // 性别过滤（忽略大小写）
-            if (bedGender != null && !"NOLIMIT".equalsIgnoreCase(bedGender) && !bedGender.equalsIgnoreCase(gender)) {
-                continue; // 性别不匹配，跳过
-            }
-
             AccommodationAuditRespVO.RoomInfoVO vo = new AccommodationAuditRespVO.RoomInfoVO();
             vo.setId(bed.getId());
             vo.setRoomNo(bed.getBedNo());
-            vo.setGender(bedGender != null ? bedGender.toUpperCase() : null);
+            vo.setGender(bed.getGender() != null ? bed.getGender().toUpperCase() : null);
             vo.setFullPath(String.join("/", pathParts));
             vo.setParentType(bed.getParentType());
             vo.setParentId(bed.getParentId());
@@ -406,7 +412,7 @@ public class AccommodationAuditServiceImpl implements AccommodationAuditService 
             result.add(vo);
         }
 
-        log.info("找到 {} 个空闲床位", result.size());
+        log.debug("[床位筛选] 完成，返回 {} 个匹配床位", result.size());
         return result;
     }
 
@@ -438,6 +444,18 @@ public class AccommodationAuditServiceImpl implements AccommodationAuditService 
         if (failCount > 0) {
             throw new RuntimeException("批量审核部分失败，成功" + successCount + "条，失败" + failCount + "条");
         }
+    }
+
+    /**
+     * 标准化性别值（兼容中文和英文）
+     * 男/MAN → MAN, 女/WOMAN → WOMAN, NOLIMIT → NOLIMIT
+     */
+    private String normalizeGender(String gender) {
+        if (gender == null) return null;
+        if ("男".equals(gender) || "MAN".equalsIgnoreCase(gender)) return "MAN";
+        if ("女".equals(gender) || "WOMAN".equalsIgnoreCase(gender)) return "WOMAN";
+        if ("NOLIMIT".equalsIgnoreCase(gender) || "不限".equals(gender)) return "NOLIMIT";
+        return gender.toUpperCase();
     }
 
     /**

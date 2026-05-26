@@ -28,7 +28,7 @@ public class UnitRespVO {
     @ExcelProperty("单元名称")
     private String name;
 
-    @Schema(description = "性别限制：MAN-男 WOMEN-女 NOLIMIT-不限")
+    @Schema(description = "性别限制：MAN-男 WOMAN-女 NOLIMIT-不限")
     @ExcelProperty("性别限制")
     private String gender;
 

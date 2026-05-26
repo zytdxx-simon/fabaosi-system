@@ -28,7 +28,7 @@ public class RoomRespVO {
     @ExcelProperty("房号")
     private String roomNo;
 
-    @Schema(description = "性别限制：MAN-男 WOMEN-女 NOLIMIT-不限")
+    @Schema(description = "性别限制：MAN-男 WOMAN-女 NOLIMIT-不限")
     @ExcelProperty("性别限制")
     private String gender;
 

@@ -3,7 +3,7 @@ import request from '@/config/axios'
 export interface RoomTypeVO {
   id?: number
   name: string
-  gender?: string  // 性别限制：MAN-男 WOMEN-女 NOLIMIT-不限
+  gender?: string  // 性别限制：MAN-男 WOMAN-女 NOLIMIT-不限
   sort?: number
   status?: number
   remark?: string

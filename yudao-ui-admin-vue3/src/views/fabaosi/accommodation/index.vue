@@ -315,11 +315,9 @@
       <el-form-item label="床位" prop="bedDesc">
         <el-input v-model="checkInForm.bedDesc" disabled />
       </el-form-item>
-      <el-form-item label="住宿申请" prop="residentId">
+      <el-form-item label="住宿人员" prop="residentId">
         <div style="display: flex; gap: 8px; width: 100%">
-          <el-select v-model="checkInForm.residentId" filterable placeholder="请选择住宿申请" style="flex: 1">
-            <el-option v-for="resident in residentList" :key="resident.id" :label="resident.name" :value="Number(resident.id)" />
-          </el-select>
+          <el-input v-model="checkInForm.residentName" placeholder="请点击直接登记添加住宿人员" disabled style="flex: 1" />
           <el-button type="primary" @click="openAddResident">
             <Icon icon="ep:plus" /> 直接登记
           </el-button>
@@ -656,7 +654,7 @@ import { BuildingApi, BuildingVO } from '@/api/fabaosi/accommodation/building'
 import { UnitApi, UnitVO } from '@/api/fabaosi/accommodation/unit'
 import { RoomApi, RoomVO } from '@/api/fabaosi/accommodation/room'
 import { BedApi, BedVO } from '@/api/fabaosi/accommodation/bed'
-import { ResidentApi, ResidentVO } from '@/api/fabaosi/accommodation/resident'
+import { ResidentApi } from '@/api/fabaosi/accommodation/resident'
 import { BedOccupancyApi, BedOccupancyVO } from '@/api/fabaosi/accommodation/occupancy'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import RoomTypeForm from './RoomTypeForm.vue'
@@ -1101,20 +1099,28 @@ const handleAddResident = async () => {
   
   try {
     // 调用API创建人员
-    await ResidentApi.create(addResidentForm)
+    const result = await ResidentApi.create(addResidentForm)
     ElMessage.success('添加成功')
     
     // 关闭弹窗
     addResidentVisible.value = false
     
-    // 重新加载人员列表
-    const residents = await ResidentApi.getPage({ pageNo: 1, pageSize: 200 })
-    residentList.value = residents.list.filter(r => !r.currentBedId)
+    // 回显到入住弹窗的住宿人员字段
+    const residentName = addResidentForm.name
+    // ResidentApi.create 可能返回 id 或整个对象，兼容处理
+    const residentId = typeof result === 'number' ? result : (result as any)?.id
     
-    // 自动选中新添加的人员（通过姓名匹配）
-    const newResident = residents.list.find(r => r.name === addResidentForm.name)
-    if (newResident) {
-      checkInForm.residentId = Number(newResident.id)
+    if (residentId) {
+      checkInForm.residentId = Number(residentId)
+      checkInForm.residentName = residentName
+    } else {
+      // 如果返回格式不同，通过查询列表来获取新建的ID
+      const residents = await ResidentApi.getPage({ pageNo: 1, pageSize: 200 })
+      const newResident = residents.list.find(r => r.name === addResidentForm.name)
+      if (newResident) {
+        checkInForm.residentId = Number(newResident.id)
+        checkInForm.residentName = residentName
+      }
     }
   } catch (e) {
     // 错误已由拦截器处理
@@ -1283,6 +1289,9 @@ const refreshBedListAfterOperation = async () => {
         currentBedGroup.value.beds = [...updatedBedGroup]
       }
     }
+  } else if (currentNode.value && (currentNode.value.type === 'building' || currentNode.value.type === 'unit' || currentNode.value.type === 'roomType')) {
+    // 楼栋/单元/房型视图：刷新所有房间的床位数据
+    await loadAllRoomsBedData(currentNode.value)
   }
 }
 
@@ -1820,20 +1829,21 @@ const checkInForm = reactive({
   bedId: 0,
   bedDesc: '',
   residentId: undefined as number | undefined,
+  residentName: '',  // 显示用的住宿人员姓名
   checkInTime: '',
   expectedCheckOutTime: '',
   remark: ''
 })
 const checkInRules = {
-  residentId: [{ required: true, message: '请输入住宿人员', trigger: 'change' }],
+  residentId: [{ required: true, message: '请点击直接登记添加住宿人员', trigger: 'blur' }],
   checkInTime: [{ required: true, message: '请选择入住时间', trigger: 'change' }]
 }
-const residentList = ref<ResidentVO[]>([])
 
-const openCheckIn = async () => {
+const openCheckIn = () => {
   checkInForm.bedId = currentBed.value!.id!
   checkInForm.bedDesc = `${currentBed.value!.bedNo} - ${getDictLabel(DICT_TYPE.FABAOSI_BED_POSITION, currentBed.value!.position)}`
   checkInForm.residentId = undefined
+  checkInForm.residentName = ''  // 清空住宿人员姓名
   
   // 设置默认入住时间为当前时间
   const now = new Date()
@@ -1846,20 +1856,6 @@ const openCheckIn = async () => {
   checkInForm.checkInTime = `${year}-${month}-${day} ${hours}:${minutes}:${seconds}`
   checkInForm.expectedCheckOutTime = ''
   checkInForm.remark = ''
-
-  // 加载待审核的住宿申请列表（根据床位性别过滤）
-  const gender = currentBed.value?.gender || undefined
-  const pendingList = await ResidentApi.getPendingAuditList(gender)
-  
-  // 转换为ResidentVO格式供下拉框使用
-  residentList.value = (pendingList || []).map((item: any) => ({
-    id: item.id,
-    name: item.name,
-    phone: item.phone,
-    gender: item.gender === 'MAN' ? 0 : item.gender === 'WOMAN' ? 1 : 2,
-    liveBeginDate: item.liveBeginDate,
-    liveEndDate: item.liveEndDate
-  }))
 
   checkInVisible.value = true
 }
@@ -1949,7 +1945,9 @@ const handleCheckOut = async () => {
     await BedApi.checkOut(checkOutForm.bedId, checkOutForm.checkOutTime || undefined, checkOutForm.remark)
     ElMessage.success('退房成功')
     checkOutVisible.value = false
-    await handleRefreshTree()
+    
+    // 刷新床位列表
+    await refreshBedListAfterOperation()
   } catch (e) {
     // 错误已由拦截器处理
   }

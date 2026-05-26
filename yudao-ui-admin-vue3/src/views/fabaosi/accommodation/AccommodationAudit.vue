@@ -325,7 +325,7 @@
   <el-dialog
     v-model="roomSelectVisible"
     title="选择床位"
-    width="700px"
+    width="600px"
     :close-on-click-modal="false"
     class="bed-select-dialog"
   >
@@ -333,7 +333,7 @@
       <el-alert type="info" :closable="false" show-icon>
         <template #default>
           为 <strong>{{ currentApplicant.name }}</strong> 
-          选择房间（性别：<el-tag :type="currentApplicant.gender?.toUpperCase() === 'MAN' ? 'primary' : 'danger'" size="small">
+          选择床位（性别：<el-tag :type="currentApplicant.gender?.toUpperCase() === 'MAN' ? 'primary' : 'danger'" size="small">
             {{ currentApplicant.gender?.toUpperCase() === 'MAN' ? '男' : '女' }}
           </el-tag>）
         </template>
@@ -345,7 +345,7 @@
         <el-select
           v-model="selectedBedId"
           placeholder="请选择空闲床位"
-          class="w-100%"
+          style="width: 100%"
           filterable
         >
           <el-option
@@ -355,7 +355,7 @@
             :value="bed.id"
           >
             <div class="flex items-center justify-between">
-              <span>{{ bed.fullPath }}</span>
+              <span class="truncate" style="max-width: 350px">{{ bed.fullPath }}</span>
               <el-tag type="success" size="small">空闲</el-tag>
             </div>
           </el-option>
@@ -372,7 +372,7 @@
           type="date"
           placeholder="选择入驻开始时间"
           value-format="YYYY-MM-DD"
-          class="w-100%"
+          style="width: 100%"
         />
       </el-form-item>
       
@@ -382,7 +382,7 @@
           type="date"
           placeholder="选择预计离开时间"
           value-format="YYYY-MM-DD"
-          class="w-100%"
+          style="width: 100%"
         />
       </el-form-item>
     </el-form>
@@ -530,8 +530,24 @@ const handleApprove = async (row: AccommodationAuditVO) => {
   }
   
   // 从表单中读取入驻开始时间和预计离开时间作为默认值
-  liveBeginDate.value = row.valueMap?.livebegindate || row.valueMap?.liveBeginDate || undefined
-  liveEndDate.value = row.valueMap?.ruzhuenddate || row.valueMap?.liveEndDate || undefined
+  // 注意：valueMap 中的日期可能是时间戳（毫秒），需要转换为 YYYY-MM-DD 格式
+  const parseDate = (dateValue: any): string | undefined => {
+    if (!dateValue) return undefined
+    // 如果是字符串且已经是 YYYY-MM-DD 格式，直接返回
+    if (typeof dateValue === 'string' && dateValue.includes('-')) return dateValue
+    // 如果是时间戳（数字或数字字符串），转换为日期
+    const timestamp = typeof dateValue === 'string' ? parseInt(dateValue) : dateValue
+    if (!isNaN(timestamp)) {
+      const date = new Date(timestamp)
+      if (!isNaN(date.getTime())) {
+        return date.toISOString().split('T')[0] // YYYY-MM-DD
+      }
+    }
+    return undefined
+  }
+  
+  liveBeginDate.value = parseDate(row.valueMap?.livebegindate || row.valueMap?.liveBeginDate)
+  liveEndDate.value = parseDate(row.valueMap?.ruzhuenddate || row.valueMap?.liveEndDate)
   
   // 加载空闲床位列表
   try {
@@ -575,8 +591,8 @@ const confirmApproveWithRoom = async () => {
       reason: undefined,
       addToBlacklist: false,
       roomId: selectedBedId.value,
-      liveBeginDate: liveBeginDate.value,
-      liveEndDate: liveEndDate.value
+      liveBeginDate: liveBeginDate.value || undefined,
+      liveEndDate: liveEndDate.value || undefined
     })
     
     ElMessage.success('审核通过并分配床位成功')
