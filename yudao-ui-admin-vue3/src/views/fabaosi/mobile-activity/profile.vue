@@ -679,33 +679,6 @@ const stats = reactive({
 
 // featureItems no longer used - buttons are hardcoded in template
 
-const fallbackRegistrations: RegistrationDisplay[] = [
-  {
-    id: 'sample-1',
-    activityId: 0,
-    title: '春季禅修营',
-    time: '2025年4月15日 - 4月21日',
-    statusLabel: '已确认',
-    statusType: 'confirmed'
-  },
-  {
-    id: 'sample-2',
-    activityId: 0,
-    title: '净信培训班',
-    time: '2025年3月 - 2025年9月',
-    statusLabel: '学习中',
-    statusType: 'learning'
-  },
-  {
-    id: 'sample-3',
-    activityId: 0,
-    title: '浴佛节法会',
-    time: '2025年5月12日',
-    statusLabel: '待确认',
-    statusType: 'pending'
-  }
-]
-
 const accommodationRecords = computed(() => {
   if (!myAccommodations.value.length) {
     return []
@@ -729,7 +702,7 @@ const displayStats = computed(() => ({
 
 const displayRegistrations = computed<RegistrationDisplay[]>(() => {
   if (!mySubmissions.value.length) {
-    return fallbackRegistrations
+    return []
   }
 
   return mySubmissions.value.slice(0, 5).map((item) => ({
