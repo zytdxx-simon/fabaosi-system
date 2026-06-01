@@ -9,11 +9,19 @@
       <section class="user-card">
         <div class="user-info">
           <div class="avatar-wrap">
-            <span class="avatar-symbol">🙏</span>
+            <van-image
+              v-if="userInfo.avatar"
+              :src="userInfo.avatar"
+              fit="cover"
+              round
+              width="56"
+              height="56"
+            />
+            <span v-else class="avatar-symbol">🙏</span>
           </div>
           <div class="user-detail">
             <div class="user-name">{{ userInfo.name || '张居士' }}</div>
-            <div class="user-dharma">法名：{{ userInfo.nickname || '净心' }}</div>
+            <div class="user-dharma">法名：{{ userInfo.nickname || '' }}</div>
             <div class="user-phone">{{ maskMobile(userInfo.mobile) || '138****8888' }}</div>
           </div>
           <button class="edit-btn" type="button" @click="goToEdit">编辑</button>
@@ -29,8 +37,8 @@
             <span class="stat-label">参与培训</span>
           </div>
           <div class="stat-item">
-            <span class="stat-num">{{ displayStats.volunteerCount }}</span>
-            <span class="stat-label">志工服务</span>
+            <span class="stat-num">{{ displayStats.accommodationCount }}</span>
+            <span class="stat-label">住宿申请</span>
           </div>
         </div>
       </section>
@@ -77,7 +85,7 @@
         </div>
         <div class="record-list compact">
           <button
-            v-for="item in myAccommodations.slice(0, 3)"
+            v-for="item in myAccommodations.slice(0, 5)"
             :key="item.id"
             class="record-item"
             type="button"
@@ -96,6 +104,8 @@
         </div>
       </section>
 
+      <!-- 培训反馈已隐藏 -->
+      <!--
       <section class="content-card feedback-card">
         <div class="section-header">
           <h2 class="section-title">培训反馈</h2>
@@ -112,6 +122,7 @@
           <p class="feedback-text">法师评语：学习认真，积极参与课堂讨论，修行态度端正。</p>
         </div>
       </section>
+      -->
 
       <div class="logout-section">
         <button class="logout-btn" type="button" @click="onLogout">退出登录</button>
@@ -221,7 +232,14 @@
           </div>
           
           <!-- 表单字段 -->
-          <div v-else-if="accommodationForm && accommodationForm.fields" class="form-body">
+          <div v-else-if="accommodationForm && accommodationForm.fields">
+            <!-- 错误提示 -->
+            <div v-if="accommodationError" class="form-error-message">
+              <van-icon name="warning-o" size="16" />
+              <span>{{ accommodationError }}</span>
+            </div>
+            
+            <div class="form-body">
             <div v-for="field in accommodationForm.fields" :key="field.fieldCode" class="form-field">
               <div class="form-field-header">
                 <label class="form-field-label">
@@ -300,6 +318,7 @@
                 :required="field.required"
               />
             </div>
+          </div>
           </div>
         </div>
         
@@ -402,6 +421,7 @@ const accommodationVisible = ref(false)
 const accommodationSubmitted = ref(false)
 const accommodationSubmitLoading = ref(false)
 const formLoading = ref(false)
+const accommodationError = ref('') // 错误提示信息
 const accommodationForm = ref<FormDetailVO | null>(null)
 const accommodationFormData = reactive<Record<string, any>>({})
 // 住宿申请选择器
@@ -418,7 +438,7 @@ const dictOptionsCache = reactive<Record<string, { label: string; value: string 
 const stats = reactive({
   activityCount: 0,
   trainingCount: 0,
-  volunteerCount: 0
+  accommodationCount: 0
 })
 
 const featureItems: FeatureItem[] = [
@@ -462,7 +482,7 @@ const accommodationRecords = computed(() => {
     return []
   }
   
-  return myAccommodations.value.slice(0, 3).map(item => ({
+  return myAccommodations.value.slice(0, 5).map(item => ({
     id: item.id,
     title: `${item.activityName} - ${item.guestName}`,
     checkIn: formatDate(item.checkInDate),
@@ -473,9 +493,9 @@ const accommodationRecords = computed(() => {
 })
 
 const displayStats = computed(() => ({
-  activityCount: stats.activityCount || 3,
-  trainingCount: stats.trainingCount || 1,
-  volunteerCount: stats.volunteerCount || 5
+  activityCount: stats.activityCount || 0,
+  trainingCount: stats.trainingCount || 0,
+  accommodationCount: stats.accommodationCount || 0
 }))
 
 const displayRegistrations = computed<RegistrationDisplay[]>(() => {
@@ -483,7 +503,7 @@ const displayRegistrations = computed<RegistrationDisplay[]>(() => {
     return fallbackRegistrations
   }
 
-  return mySubmissions.value.slice(0, 3).map((item) => ({
+  return mySubmissions.value.slice(0, 5).map((item) => ({
     id: item.id,
     activityId: item.activityId,
     title: item.activityTitle,
@@ -523,6 +543,7 @@ const loadMySubmissions = async () => {
 const loadMyAccommodations = async () => {
   try {
     myAccommodations.value = await MobileProfileApi.getMyAccommodations(20)
+    stats.accommodationCount = myAccommodations.value.length
   } catch (error) {
     console.error('加载住宿申请列表失败:', error)
   }
@@ -726,6 +747,7 @@ const applyAccommodation = (item?: MyAccommodationVO) => {
 // 加载住宿申请表单
 const openAccommodationForm = async () => {
   accommodationSubmitted.value = false
+  accommodationError.value = '' // 清空错误提示
   accommodationVisible.value = true
   formLoading.value = true
   
@@ -774,11 +796,33 @@ const onAccommodationClose = () => {
 const parseAccommodationOptions = (field: FormDetailFieldVO): { text: string; value: string }[] => {
   if (field.optionSource === 'DICT' && field.optionDictType) {
     const cacheKey = field.optionDictType
-    return (dictOptionsCache[cacheKey] || []).map(item => ({ text: item.label, value: item.value }))
+    const options = (dictOptionsCache[cacheKey] || []).map(item => ({ text: item.label, value: item.value }))
+    
+    // 性别字段特殊处理：将选项中的MAN/WOMAN转换为男/女
+    if (field.fieldCode === 'gender' || field.fieldCode === 'sex') {
+      return options.map(opt => {
+        if (opt.value === 'MAN' || opt.value === 'man') return { ...opt, text: '男' }
+        if (opt.value === 'WOMAN' || opt.value === 'woman') return { ...opt, text: '女' }
+        return opt
+      })
+    }
+    
+    return options
   }
   if (field.optionSource === 'MANUAL' && field.optionItems) {
     try {
-      return JSON.parse(field.optionItems).map((item: any) => ({ text: item.label, value: item.value }))
+      const options = JSON.parse(field.optionItems).map((item: any) => ({ text: item.label, value: item.value }))
+      
+      // 性别字段特殊处理：将选项中的MAN/WOMAN转换为男/女
+      if (field.fieldCode === 'gender' || field.fieldCode === 'sex') {
+        return options.map(opt => {
+          if (opt.value === 'MAN' || opt.value === 'man') return { ...opt, text: '男' }
+          if (opt.value === 'WOMAN' || opt.value === 'woman') return { ...opt, text: '女' }
+          return opt
+        })
+      }
+      
+      return options
     } catch {
       return []
     }
@@ -789,6 +833,13 @@ const parseAccommodationOptions = (field: FormDetailFieldVO): { text: string; va
 // 获取选项显示标签
 const getAccommodationDisplayLabel = (field: FormDetailFieldVO, value: any): string => {
   if (!value && value !== 0) return ''
+  
+  // 性别字段特殊处理：MAN/WOMAN 转换为 男/女（支持gender和sex两种字段名）
+  if (field.fieldCode === 'gender' || field.fieldCode === 'sex') {
+    if (value === 'MAN' || value === 'man') return '男'
+    if (value === 'WOMAN' || value === 'woman') return '女'
+  }
+  
   const options = parseAccommodationOptions(field)
   const option = options.find(item => item.value === value || item.value === String(value))
   return option ? option.text : String(value)
@@ -839,12 +890,15 @@ const onAccommodationDateConfirm = ({ selectedValues }: any) => {
 const onAccommodationSubmit = async () => {
   if (!accommodationForm.value) return
 
+  // 清空之前的错误提示
+  accommodationError.value = ''
+
   // 验证必填字段
   for (const field of accommodationForm.value.fields) {
     if (field.required) {
       const value = accommodationFormData['field_' + field.fieldCode]
       if (!value || (typeof value === 'string' && value.trim() === '')) {
-        showToast(`请填写${field.label}`)
+        accommodationError.value = `请填写${field.label}`
         return
       }
     }
@@ -858,7 +912,7 @@ const onAccommodationSubmit = async () => {
       const fieldKey = 'field_' + field.fieldCode
       const value = accommodationFormData[fieldKey]
       if (value && !phoneRegex.test(value)) {
-        showToast('请输入正确的11位手机号')
+        accommodationError.value = '请输入正确的11位手机号'
         return
       }
     }
@@ -887,12 +941,16 @@ const onAccommodationSubmit = async () => {
     const errorStr = error?.errorCode || error?.response?.data?.errorCode || ''
     const errorMsg = error?.message || error?.response?.data?.msg || ''
     
+    // 设置错误提示信息，不使用toast
     if (errorStr === 'FORM_SUBMISSION_DUPLICATE' || errorCodeStr(error, '1200004003')) {
-      showToast('您已经申请过住宿，请勿重复申请')
+      accommodationError.value = '您已经申请过住宿，请勿重复申请'
     } else if (errorMsg.includes('重复')) {
-      showToast(errorMsg)
+      accommodationError.value = errorMsg
+    } else if (errorStr === 'FORM_SUBMISSION_BLACKLIST' || errorCodeStr(error, '1200004004')) {
+      // 黑名单错误
+      accommodationError.value = errorMsg
     } else {
-      showToast(errorMsg || '申请失败，请重试')
+      accommodationError.value = errorMsg || '申请失败，请重试'
     }
   } finally {
     accommodationSubmitLoading.value = false
@@ -922,7 +980,7 @@ const viewAccommodationDetail = async (item: MyAccommodationVO) => {
     detailData.rejectReason = detail.rejectReason || ''
     
     // 处理表单字段值
-    // 如果审核通过且有审核后的时间，过滤掉表单中的入驻/离开时间字段避免重复显示
+    // 如果审核通过且有审核后的时间，过滤掉表单中的入住/离开时间字段避免重复显示
     const hasAuditTimes = (detail.status === 'APPROVED' || detail.status === 'ARRANGED') && (detail.checkInDate || detail.checkOutDate)
     const excludeFieldCodes = hasAuditTimes 
       ? ['zhurtime', 'zhustime', 'checkInDate', 'livebegindate', 'ruzhuenddate', 'livebegindate', 'liveenddate', 
@@ -940,8 +998,13 @@ const viewAccommodationDetail = async (item: MyAccommodationVO) => {
         value = value.split('.')[0]
       }
       
-      // 性别格式化
-      if (field.fieldCode === 'gender') {
+      // 年龄格式化：去掉小数点后面的0
+      if (field.fieldCode === 'age' && value.includes('.')) {
+        value = value.split('.')[0]
+      }
+      
+      // 性别格式化（支持gender和sex两种字段名）
+      if (field.fieldCode === 'gender' || field.fieldCode === 'sex') {
         if (value === 'MAN' || value === 'man') value = '男'
         else if (value === 'WOMAN' || value === 'woman') value = '女'
       }
@@ -957,11 +1020,12 @@ const viewAccommodationDetail = async (item: MyAccommodationVO) => {
     const basicFields: Array<{ fieldCode: string; fieldName: string; fieldValue: string }> = []
     
     // 添加性别（如果表单字段中没有）
-    const hasGenderInForm = processedFieldValues.some(f => f.fieldCode === 'gender')
-    if (!hasGenderInForm && detail.gender) {
-      let genderText = detail.gender
-      if (detail.gender === 'MAN' || detail.gender === 'man') genderText = '男'
-      else if (detail.gender === 'WOMAN' || detail.gender === 'woman') genderText = '女'
+    const hasGenderInForm = processedFieldValues.some(f => f.fieldCode === 'gender' || f.fieldCode === 'sex')
+    const detailGender = detail.gender || (detail as any).sex
+    if (!hasGenderInForm && detailGender) {
+      let genderText = detailGender
+      if (detailGender === 'MAN' || detailGender === 'man') genderText = '男'
+      else if (detailGender === 'WOMAN' || detailGender === 'woman') genderText = '女'
       
       basicFields.push({
         fieldCode: 'gender',
@@ -976,7 +1040,7 @@ const viewAccommodationDetail = async (item: MyAccommodationVO) => {
       if (detail.checkInDate) {
         basicFields.push({
           fieldCode: 'checkInDate',
-          fieldName: '入驻开始时间',
+          fieldName: '入住开始时间',
           fieldValue: formatDateTime(detail.checkInDate)
         })
       }
@@ -1713,6 +1777,25 @@ const confirmLogout = async () => {
 
   &::-webkit-scrollbar {
     display: none;
+  }
+}
+
+// 错误提示信息
+.form-error-message {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 10px 14px;
+  margin-bottom: 14px;
+  color: #ee0a24;
+  font-size: 14px;
+  line-height: 1.5;
+  background: #fff2f3;
+  border: 1px solid #ffcccc;
+  border-radius: 8px;
+  
+  .van-icon {
+    flex-shrink: 0;
   }
 }
 

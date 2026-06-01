@@ -18,10 +18,10 @@ ADD COLUMN `birth_date` date DEFAULT NULL COMMENT '出生日期' AFTER `nation`,
 ADD COLUMN `address` varchar(255) DEFAULT NULL COMMENT '地址' AFTER `birth_date`,
 ADD COLUMN `id_card_validity` varchar(100) DEFAULT NULL COMMENT '身份证有效期限' AFTER `address`,
 ADD COLUMN `fire_seed_collection` varchar(10) DEFAULT '无' COMMENT '收缴火种：有、无' AFTER `id_card_validity`,
-ADD COLUMN `live_begin_date` date DEFAULT NULL COMMENT '入驻开始时间' AFTER `fire_seed_collection`,
-ADD COLUMN `live_end_date` date DEFAULT NULL COMMENT '入驻离开时间' AFTER `live_begin_date`,
-ADD COLUMN `live_room_id` bigint DEFAULT NULL COMMENT '入驻房间ID（床位ID）' AFTER `live_end_date`,
-ADD COLUMN `live_room_desc` varchar(500) DEFAULT NULL COMMENT '入驻房间（完整路径描述）' AFTER `live_room_id`,
+ADD COLUMN `live_begin_date` date DEFAULT NULL COMMENT '入住开始时间' AFTER `fire_seed_collection`,
+ADD COLUMN `live_end_date` date DEFAULT NULL COMMENT '入住离开时间' AFTER `live_begin_date`,
+ADD COLUMN `live_room_id` bigint DEFAULT NULL COMMENT '入住房间ID（床位ID）' AFTER `live_end_date`,
+ADD COLUMN `live_room_desc` varchar(500) DEFAULT NULL COMMENT '入住房间（完整路径描述）' AFTER `live_room_id`,
 ADD COLUMN `status` varchar(20) DEFAULT 'PENDING' COMMENT '状态：PENDING-待审核 APPROVED-已通过 REJECTED-已拒绝 CHECKED_IN-已入住 CHECKED_OUT-已离开' AFTER `live_room_desc`;
 
 -- 4. 为现有数据设置默认状态

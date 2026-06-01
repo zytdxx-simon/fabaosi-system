@@ -991,7 +991,8 @@ const onSubmit = async () => {
 }
 
 const goBack = () => {
-  router.back()
+  // 返回活动列表页面
+  router.push('/mobile/activity/list')
 }
 
 /** 打开住宿申请表单 */
@@ -1209,17 +1210,24 @@ watch(
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 32px;
-  height: 32px;
+  width: 36px;
+  height: 36px;
   padding: 0;
   border: 0;
   border-radius: 50%;
-  background: transparent;
+  background: rgba(0, 0, 0, 0.05);
   color: #333;
   font-size: 20px;
+  cursor: pointer;
+  transition: all 0.2s;
+
+  &:hover {
+    background: rgba(0, 0, 0, 0.1);
+  }
 
   &:active {
-    background: rgba(0, 0, 0, 0.05);
+    background: rgba(0, 0, 0, 0.15);
+    transform: scale(0.95);
   }
 }
 

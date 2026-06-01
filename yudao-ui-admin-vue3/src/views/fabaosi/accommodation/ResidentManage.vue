@@ -180,16 +180,16 @@
           <el-radio label="无">无</el-radio>
         </el-radio-group>
       </el-form-item>
-      <el-form-item label="入驻开始时间" prop="liveBeginDate">
-        <el-date-picker v-model="formData.liveBeginDate" type="date" placeholder="请选择入驻开始时间" class="w-100%" />
+      <el-form-item label="入住开始时间" prop="liveBeginDate">
+        <el-date-picker v-model="formData.liveBeginDate" type="date" placeholder="请选择入住开始时间" class="w-100%" />
       </el-form-item>
-      <el-form-item label="入驻离开时间" prop="liveEndDate">
-        <el-date-picker v-model="formData.liveEndDate" type="date" placeholder="请选择入驻离开时间" class="w-100%" />
+      <el-form-item label="入住离开时间" prop="liveEndDate">
+        <el-date-picker v-model="formData.liveEndDate" type="date" placeholder="请选择入住离开时间" class="w-100%" />
       </el-form-item>
-      <el-form-item label="入驻房间ID" prop="liveRoomId">
+      <el-form-item label="入住房间ID" prop="liveRoomId">
         <el-input-number v-model="formData.liveRoomId" :min="0" placeholder="系统自动分配" disabled class="w-100%" />
       </el-form-item>
-      <el-form-item label="入驻房间" prop="liveRoomDesc">
+      <el-form-item label="入住房间" prop="liveRoomDesc">
         <el-input v-model="formData.liveRoomDesc" placeholder="系统自动生成" disabled />
       </el-form-item>
       <el-form-item label="备注" prop="remark">

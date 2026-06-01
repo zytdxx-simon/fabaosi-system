@@ -29,7 +29,7 @@ public class AppMyAccommodationRespVO {
     @Schema(description = "性别")
     private String gender;
 
-    @Schema(description = "入驻开始时间")
+    @Schema(description = "入住开始时间")
     private LocalDateTime checkInDate;
 
     @Schema(description = "预计离开时间")

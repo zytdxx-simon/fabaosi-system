@@ -30,12 +30,12 @@ public class AccommodationAuditRespVO {
     @ExcelProperty("性别")
     private String gender;
 
-    @Schema(description = "入驻开始时间")
-    @ExcelProperty("入驻开始时间")
+    @Schema(description = "入住开始时间")
+    @ExcelProperty("入住开始时间")
     private String liveBeginDate;
 
-    @Schema(description = "入驻离开时间")
-    @ExcelProperty("入驻离开时间")
+    @Schema(description = "入住离开时间")
+    @ExcelProperty("入住离开时间")
     private String liveEndDate;
 
     @Schema(description = "来源类型文本")
@@ -91,10 +91,10 @@ public class AccommodationAuditRespVO {
     @Schema(description = "创建时间")
     private LocalDateTime createTime;
 
-    @Schema(description = "入驻房间ID（床位ID）")
+    @Schema(description = "入住房间ID（床位ID）")
     private Long liveRoomId;
 
-    @Schema(description = "入驻房间完整路径")
+    @Schema(description = "入住房间完整路径")
     private String liveRoomDesc;
 
     @Schema(description = "备注")

@@ -36,7 +36,7 @@ public class BlacklistServiceImpl implements BlacklistService {
     private ActivityMapper activityMapper;
 
     @Override
-    public BlacklistDO checkBlacklist(String name, String phone, String activityId) {
+    public BlacklistDO checkBlacklist(String name, String phone, String activityId, String bizType) {
         if (name == null && phone == null) {
             return null;
         }
@@ -51,10 +51,15 @@ public class BlacklistServiceImpl implements BlacklistService {
             }
         });
         
-        // 检查全局黑名单（activityId="ALL"）或当前活动黑名单
+        // 根据业务类型过滤黑名单
+        if (StrUtil.isNotBlank(bizType)) {
+            query.eq(BlacklistDO::getBizType, bizType);
+        }
+        
+        // 检查全局黑名单（activityId="ALL"）或当前业务黑名单
         query.and(wrapper -> {
             wrapper.eq(BlacklistDO::getActivityId, GLOBAL_BLACKLIST_ACTIVITY_ID)  // 全局黑名单
-                   .or().eq(BlacklistDO::getActivityId, activityId);  // 当前活动黑名单
+                   .or().eq(BlacklistDO::getActivityId, activityId);  // 当前业务黑名单
         });
 
         List<BlacklistDO> list = blacklistMapper.selectList(query);
@@ -79,6 +84,7 @@ public class BlacklistServiceImpl implements BlacklistService {
              .likeIfPresent(BlacklistDO::getPhone, pageReqVO.getPhone())
              .eqIfPresent(BlacklistDO::getActivityId, pageReqVO.getActivityId())
              .eqIfPresent(BlacklistDO::getBlacklistType, pageReqVO.getBlacklistType())
+             .eqIfPresent(BlacklistDO::getBizType, pageReqVO.getBizType())
              .orderByDesc(BlacklistDO::getId);
 
         // 分页查询
@@ -115,17 +121,36 @@ public class BlacklistServiceImpl implements BlacklistService {
                 vo.setSubmissionId(blacklist.getSubmissionId());
                 vo.setActivityId(blacklist.getActivityId());
                 vo.setBlacklistType(blacklist.getBlacklistType());
+                vo.setBizType(blacklist.getBizType());
                 vo.setCreator(blacklist.getCreator());
                 vo.setCreateTime(blacklist.getCreateTime());
                 
-                // 设置活动名称
-                if (GLOBAL_BLACKLIST_ACTIVITY_ID.equals(blacklist.getActivityId())) {
-                    vo.setActivityName("所有活动");
-                    vo.setBlacklistTypeText("所有活动黑名单");
+                // 设置活动名称和黑名单类型文本
+                String blacklistType = blacklist.getBlacklistType();
+                String bizType = blacklist.getBizType();
+                
+                // 根据业务类型设置来源类型文本
+                if ("accommodation".equals(bizType)) {
+                    vo.setSourceTypeText("住宿");
+                    // 住宿黑名单的类型文本
+                    if ("all_accommodation".equals(blacklistType)) {
+                        vo.setBlacklistTypeText("所有住宿黑名单");
+                        vo.setActivityName("所有住宿");
+                    } else {
+                        vo.setBlacklistTypeText("当前住宿黑名单");
+                        vo.setActivityName("当前住宿");
+                    }
                 } else {
-                    ActivityDO activity = activityMap.get(blacklist.getActivityId());
-                    vo.setActivityName(activity != null ? activity.getTitle() : "未知活动");
-                    vo.setBlacklistTypeText("当前活动黑名单");
+                    // 活动黑名单的逻辑
+                    vo.setSourceTypeText("活动");
+                    if (GLOBAL_BLACKLIST_ACTIVITY_ID.equals(blacklist.getActivityId())) {
+                        vo.setActivityName("所有活动");
+                        vo.setBlacklistTypeText("所有活动黑名单");
+                    } else {
+                        ActivityDO activity = activityMap.get(blacklist.getActivityId());
+                        vo.setActivityName(activity != null ? activity.getTitle() : "未知活动");
+                        vo.setBlacklistTypeText("当前活动黑名单");
+                    }
                 }
                 
                 voList.add(vo);
@@ -144,10 +169,12 @@ public class BlacklistServiceImpl implements BlacklistService {
                 .reason(createReqVO.getReason())
                 .activityId(createReqVO.getActivityId())
                 .blacklistType(createReqVO.getBlacklistType())
+                .bizType(createReqVO.getBizType())
                 .build();
         blacklistMapper.insert(blacklist);
-        log.info("创建黑名单: name={}, phone={}, activityId={}, type={}", 
-                blacklist.getName(), blacklist.getPhone(), blacklist.getActivityId(), blacklist.getBlacklistType());
+        log.info("创建黑名单: name={}, phone={}, activityId={}, type={}, bizType={}", 
+                blacklist.getName(), blacklist.getPhone(), blacklist.getActivityId(), 
+                blacklist.getBlacklistType(), blacklist.getBizType());
         return blacklist.getId();
     }
 
@@ -175,11 +202,12 @@ public class BlacklistServiceImpl implements BlacklistService {
                 .reason(updateReqVO.getReason())
                 .activityId(updateReqVO.getActivityId())
                 .blacklistType(updateReqVO.getBlacklistType())
+                .bizType(updateReqVO.getBizType())
                 .build();
         blacklistMapper.updateById(updateObj);
-        log.info("更新黑名单: id={}, name={}, phone={}, activityId={}, type={}", 
+        log.info("更新黑名单: id={}, name={}, phone={}, activityId={}, type={}, bizType={}", 
                 updateReqVO.getId(), updateReqVO.getName(), updateReqVO.getPhone(), 
-                updateReqVO.getActivityId(), updateReqVO.getBlacklistType());
+                updateReqVO.getActivityId(), updateReqVO.getBlacklistType(), updateReqVO.getBizType());
     }
 
     @Override

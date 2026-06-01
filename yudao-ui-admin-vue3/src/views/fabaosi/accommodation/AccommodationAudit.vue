@@ -86,6 +86,13 @@
       >
         <Icon icon="ep:download" class="mr-5px" /> 导出
       </el-button>
+      <el-button
+        type="warning"
+        plain
+        @click="openBlacklistDialog"
+      >
+        <Icon icon="ep:warning" class="mr-5px" /> 查看黑名单
+      </el-button>
       <span v-if="selectedIds.length > 0" class="ml-10px text-gray-500">
         已选择 {{ selectedIds.length }} 条
       </span>
@@ -111,7 +118,7 @@
         </template>
       </el-table-column>
       <el-table-column label="手机号" align="center" prop="phone" width="120" />
-      <el-table-column label="入驻开始时间" align="center" width="130">
+      <el-table-column label="入住开始时间" align="center" width="130">
         <template #default="scope">
           <span v-if="scope.row.valueMap && scope.row.valueMap.livebegindate">
             {{ formatDate(scope.row.valueMap.livebegindate) }}
@@ -119,7 +126,7 @@
           <span v-else class="text-gray-400">-</span>
         </template>
       </el-table-column>
-      <el-table-column label="入驻离开时间" align="center" width="130">
+      <el-table-column label="入住离开时间" align="center" width="130">
         <template #default="scope">
           <span v-if="scope.row.valueMap && scope.row.valueMap.ruzhuenddate">
             {{ formatDate(scope.row.valueMap.ruzhuenddate) }}
@@ -211,7 +218,7 @@
       </el-descriptions-item>
     </el-descriptions>
 
-    <el-divider content-position="left">入驻房间</el-divider>
+    <el-divider content-position="left">入住房间</el-divider>
     <el-descriptions :column="1" border>
       <el-descriptions-item label="房间路径">
         <span v-if="detailData.liveRoomDesc">
@@ -219,7 +226,7 @@
         </span>
         <span v-else class="text-gray-400">暂未分配房间</span>
       </el-descriptions-item>
-      <el-descriptions-item label="入驻开始时间">
+      <el-descriptions-item label="入住开始时间">
         <span v-if="detailData.liveBeginDate">
           {{ detailData.liveBeginDate }}
         </span>
@@ -366,11 +373,11 @@
         </div>
       </el-form-item>
       
-      <el-form-item label="入驻时间">
+      <el-form-item label="入住时间">
         <el-date-picker
           v-model="liveBeginDate"
           type="date"
-          placeholder="选择入驻开始时间"
+          placeholder="选择入住开始时间"
           value-format="YYYY-MM-DD"
           style="width: 100%"
         />
@@ -399,6 +406,9 @@
       </el-button>
     </template>
   </el-dialog>
+
+  <!-- 住宿黑名单对话框 -->
+  <AccommodationBlacklistDialog ref="blacklistDialogRef" />
 </template>
 
 <script lang="ts" setup>
@@ -406,6 +416,7 @@ import { ref, reactive, onMounted } from 'vue'
 import { AccommodationAuditApi, AccommodationAuditVO } from '@/api/fabaosi/accommodation/audit'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import download from '@/utils/download'
+import AccommodationBlacklistDialog from './AccommodationBlacklistDialog.vue'
 
 defineOptions({ name: 'FabaosiAccommodationAudit' })
 
@@ -443,6 +454,9 @@ const selectedBedId = ref<number | undefined>(undefined)
 const availableBeds = ref<any[]>([])
 const liveBeginDate = ref<string | undefined>(undefined)
 const liveEndDate = ref<string | undefined>(undefined)
+
+// 黑名单对话框
+const blacklistDialogRef = ref()
 
 const handleSelectionChange = (selection: any[]) => {
   selectedIds.value = selection.map(item => item.id)
@@ -494,6 +508,11 @@ const handleExport = async () => {
   }
 }
 
+/** 打开黑名单对话框 */
+const openBlacklistDialog = () => {
+  blacklistDialogRef.value?.open()
+}
+
 const handleViewDetail = async (row: AccommodationAuditVO) => {
   try {
     const data = await AccommodationAuditApi.get(row.id)
@@ -529,7 +548,7 @@ const handleApprove = async (row: AccommodationAuditVO) => {
     gender: row.gender
   }
   
-  // 从表单中读取入驻开始时间和预计离开时间作为默认值
+  // 从表单中读取入住开始时间和预计离开时间作为默认值
   // 注意：valueMap 中的日期可能是时间戳（毫秒），需要转换为 YYYY-MM-DD 格式
   const parseDate = (dateValue: any): string | undefined => {
     if (!dateValue) return undefined

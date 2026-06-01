@@ -235,7 +235,7 @@ public class AccommodationAuditServiceImpl implements AccommodationAuditService 
                 // 3. 计算床位完整路径描述
                 String bedFullPath = calculateBedFullPath(bed);
                 
-                // 4. 如果未传入驻时间，默认使用当前日期
+                // 4. 如果未传入住时间，默认使用当前日期
                 LocalDate actualBeginDate = liveBeginDate != null ? liveBeginDate : LocalDate.now();
                 
                 // 5. 创建或查找住宿人员（同时写入房间ID、路径描述和入住时间）
@@ -271,11 +271,12 @@ public class AccommodationAuditServiceImpl implements AccommodationAuditService 
                                 .submissionId(id)
                                 .activityId(BlacklistService.GLOBAL_BLACKLIST_ACTIVITY_ID)
                                 .blacklistType(BlacklistService.BLACKLIST_TYPE_ALL_ACTIVITY)
+                                .bizType("accommodation")
                                 .build();
 
                 // 添加到黑名单
                 blacklistService.batchAddBlacklist(Collections.singletonList(blacklist));
-                log.info("住宿申请加入全局黑名单: name={}, phone={}, reason={}",
+                log.info("住宿申请加入全局住宿黑名单: name={}, phone={}, reason={}",
                         detail.getName(), detail.getPhone(), reason);
             }
         }
@@ -536,11 +537,11 @@ public class AccommodationAuditServiceImpl implements AccommodationAuditService 
                 }
                 log.info("✓ 找到性别: {} -> {}", genderValue, respVO.getGender());
             }
-            // 提取入驻开始时间
+            // 提取入住开始时间
             else if (fieldCode != null && fieldCode.equalsIgnoreCase("livebegindate")) {
                 respVO.setLiveBeginDate(value.getValueString());
             }
-            // 提取入驻离开时间
+            // 提取入住离开时间
             else if (fieldCode != null && fieldCode.equalsIgnoreCase("ruzhuenddate")) {
                 respVO.setLiveEndDate(value.getValueString());
             }
@@ -681,6 +682,13 @@ public class AccommodationAuditServiceImpl implements AccommodationAuditService 
         // 添加床位号
         pathParts.add(bed.getBedNo());
         
+        // 添加铺位位置（如果有上下铺等，不是单一床铺）
+        if (bed.getPosition() != null && 
+            !com.qinlan.module.fabaosi.enums.BedPositionEnum.DEFAULT.equals(bed.getPosition())) {
+            String positionName = com.qinlan.module.fabaosi.enums.BedPositionEnum.getPositionName(bed.getPosition());
+            pathParts.add(positionName);
+        }
+        
         return String.join("/", pathParts);
     }
 
@@ -812,23 +820,23 @@ public class AccommodationAuditServiceImpl implements AccommodationAuditService 
             resident.setFireSeedCollection(fireSeed);
         }
         
-        // 提取入驻开始时间（如果VO中有）
+        // 提取入住开始时间（如果VO中有）
         if (detail.getLiveBeginDate() != null) {
             try {
                 resident.setLiveBeginDate(LocalDate.parse(detail.getLiveBeginDate(),
                         java.time.format.DateTimeFormatter.ofPattern("yyyy-MM-dd")));
             } catch (Exception e) {
-                log.warn("解析入驻开始时间失败: {}", detail.getLiveBeginDate());
+                log.warn("解析入住开始时间失败: {}", detail.getLiveBeginDate());
             }
         }
         
-        // 提取入驻离开时间（如果VO中有）
+        // 提取入住离开时间（如果VO中有）
         if (detail.getLiveEndDate() != null) {
             try {
                 resident.setLiveEndDate(LocalDate.parse(detail.getLiveEndDate(),
                         java.time.format.DateTimeFormatter.ofPattern("yyyy-MM-dd")));
             } catch (Exception e) {
-                log.warn("解析入驻离开时间失败: {}", detail.getLiveEndDate());
+                log.warn("解析入住离开时间失败: {}", detail.getLiveEndDate());
             }
         }
     }

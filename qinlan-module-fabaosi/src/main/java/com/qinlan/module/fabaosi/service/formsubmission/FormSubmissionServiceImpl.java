@@ -150,7 +150,7 @@ public class FormSubmissionServiceImpl implements FormSubmissionService {
         checkDuplicateSubmission(reqVO, defMap, incoming);
 
         // 检查黑名单
-        checkBlacklist(incoming, reqVO.getBizId());
+        checkBlacklist(incoming, reqVO.getBizId(), reqVO.getBizType());
 
         // 检查活动人数限制
         checkActivityParticipantLimit(reqVO);
@@ -348,7 +348,7 @@ public class FormSubmissionServiceImpl implements FormSubmissionService {
     /**
      * 检查黑名单
      */
-    private void checkBlacklist(Map<String, String> incoming, Long activityId) {
+    private void checkBlacklist(Map<String, String> incoming, Long activityId, String bizType) {
         String name = null;
         String phone = null;
         
@@ -373,14 +373,16 @@ public class FormSubmissionServiceImpl implements FormSubmissionService {
         }
         
         com.qinlan.module.fabaosi.dal.dataobject.blacklist.BlacklistDO blacklist = 
-                blacklistService.checkBlacklist(name, phone, activityId != null ? activityId.toString() : null);
+                blacklistService.checkBlacklist(name, phone, activityId != null ? activityId.toString() : null, bizType);
         
         if (blacklist != null) {
-            String blacklistType = com.qinlan.module.fabaosi.service.blacklist.BlacklistService.BLACKLIST_TYPE_ALL_ACTIVITY.equals(blacklist.getBlacklistType())
-                    ? "所有活动" : "当前活动";
-            log.warn("检测到黑名单用户: name={}, phone={}, type={}, reason={}", 
-                    name, phone, blacklistType, blacklist.getReason());
-            throw exception(FORM_SUBMISSION_IN_BLACKLIST, name != null ? name : phone, blacklist.getReason());
+            String bizLabel = "accommodation".equals(bizType) ? "住宿" : "活动";
+            log.warn("检测到{}黑名单用户: name={}, phone={}, bizType={}, reason={}", 
+                    bizLabel, name, phone, blacklist.getBlacklistType(), blacklist.getReason());
+            ServiceException exception = (ServiceException) exception(FORM_SUBMISSION_IN_BLACKLIST, 
+                    name != null ? name : phone, blacklist.getReason());
+            exception.setErrorCode(FORM_SUBMISSION_BLACKLIST);
+            throw exception;
         }
     }
 
@@ -535,12 +537,13 @@ public class FormSubmissionServiceImpl implements FormSubmissionService {
                                 .submissionId(id)
                                 .activityId(blacklistActivityId)
                                 .blacklistType(blacklistType)
+                                .bizType(submission.getBizType())
                                 .build();
                 
                 // 添加到黑名单
                 blacklistService.batchAddBlacklist(java.util.Collections.singletonList(blacklist));
                 String typeDesc = activityId == null ? "所有活动" : "当前活动";
-                log.info("加入黑名单: name={}, phone={}, type={}, reason={}", name, phone, typeDesc, reason);
+                log.info("加入黑名单: name={}, phone={}, type={}, bizType={}, reason={}", name, phone, typeDesc, submission.getBizType(), reason);
             }
         }
     }
@@ -617,6 +620,7 @@ public class FormSubmissionServiceImpl implements FormSubmissionService {
                                     .submissionId(id)
                                     .activityId(blacklistActivityId)
                                     .blacklistType(blacklistType)
+                                    .bizType(submission.getBizType())
                                     .build();
                     blacklistList.add(blacklist);
                 }
@@ -717,7 +721,7 @@ public class FormSubmissionServiceImpl implements FormSubmissionService {
         
         if (name != null || phone != null) {
             com.qinlan.module.fabaosi.dal.dataobject.blacklist.BlacklistDO blacklist = 
-                    blacklistService.checkBlacklist(name, phone, activityId != null ? activityId.toString() : null);
+                    blacklistService.checkBlacklist(name, phone, activityId != null ? activityId.toString() : null, sub.getBizType());
             r.setIsBlacklisted(blacklist != null);
             if (blacklist != null) {
                 r.setRejectReason(blacklist.getReason());
@@ -914,7 +918,15 @@ public class FormSubmissionServiceImpl implements FormSubmissionService {
         PageResult<FormSubmissionRespVO> page = getSubmissionPage(reqVO);
         List<List<Object>> data = new ArrayList<>();
         DateTimeFormatter fmt = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss");
+        
         for (FormSubmissionRespVO r : page.getList()) {
+            // 过滤黑名单：检查是否在黑名单中
+            if (r.getIsBlacklisted() != null && r.getIsBlacklisted()) {
+                log.info("导出时跳过黑名单用户: submissionId={}, name={}", r.getId(), 
+                        r.getValueMap() != null ? r.getValueMap().get("name") : null);
+                continue;
+            }
+            
             List<Object> row = new ArrayList<>();
             row.add(r.getId());
             row.add(r.getSubmitTime() == null ? "" : r.getSubmitTime().format(fmt));
@@ -926,6 +938,22 @@ public class FormSubmissionServiceImpl implements FormSubmissionService {
                 if (field != null && "DICT".equals(field.getOptionSource()) && field.getOptionDictType() != null && v != null) {
                     v = convertDictValueToLabel(field.getOptionDictType(), v);
                 }
+                
+                // 格式化数字：手机号、年龄等不要小数点
+                if (v != null) {
+                    String lowerCode = code.toLowerCase();
+                    // 判断是否为手机号或年龄字段
+                    boolean isPhoneField = lowerCode.contains("phone") || lowerCode.contains("mobile") || 
+                                          lowerCode.contains("手机") || lowerCode.contains("shouji");
+                    boolean isAgeField = lowerCode.contains("age") || lowerCode.contains("年龄") || 
+                                        lowerCode.contains("nianling");
+                    
+                    if ((isPhoneField || isAgeField) && v instanceof Number) {
+                        // 转换为Long，去掉小数点
+                        v = ((Number) v).longValue();
+                    }
+                }
+                
                 row.add(v == null ? "" : (v instanceof LocalDateTime ? ((LocalDateTime) v).format(fmt) : v.toString()));
             }
             data.add(row);
@@ -1503,6 +1531,13 @@ public class FormSubmissionServiceImpl implements FormSubmissionService {
                             // 添加床位号
                             if (bed.getBedNo() != null) {
                                 pathParts.add(bed.getBedNo());
+                            }
+                            
+                            // 添加铺位位置（如果有上下铺等，不是单一床铺）
+                            if (bed.getPosition() != null && 
+                                !com.qinlan.module.fabaosi.enums.BedPositionEnum.DEFAULT.equals(bed.getPosition())) {
+                                String positionName = com.qinlan.module.fabaosi.enums.BedPositionEnum.getPositionName(bed.getPosition());
+                                pathParts.add(positionName);
                             }
                             
                             vo.setBedPath(String.join("/", pathParts));

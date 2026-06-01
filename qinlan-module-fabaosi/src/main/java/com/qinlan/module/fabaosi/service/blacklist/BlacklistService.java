@@ -26,10 +26,11 @@ public interface BlacklistService {
      * 
      * @param name 姓名
      * @param phone 手机号
-     * @param activityId 当前活动ID（用于检查全局黑名单和当前活动黑名单）
+     * @param activityId 关联ID（活动ID或住宿ID，用于检查全局黑名单和当前业务黑名单）
+     * @param bizType 业务类型：activity-活动，accommodation-住宿
      * @return 黑名单记录，如果不在黑名单则返回null
      */
-    BlacklistDO checkBlacklist(String name, String phone, String activityId);
+    BlacklistDO checkBlacklist(String name, String phone, String activityId, String bizType);
 
     /**
      * 批量添加到黑名单

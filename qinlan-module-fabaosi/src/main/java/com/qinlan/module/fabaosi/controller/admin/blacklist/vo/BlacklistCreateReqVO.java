@@ -23,8 +23,11 @@ public class BlacklistCreateReqVO {
     @NotBlank(message = "活动ID不能为空")
     private String activityId;
 
-    @Schema(description = "黑名单类型：this_activity-当前活动黑名单，all_activity-所有活动黑名单", required = true)
+    @Schema(description = "黑名单类型：this_activity-当前活动黑名单，all_activity-所有活动黑名单，this_accommodation-当前住宿黑名单，all_accommodation-所有住宿黑名单", required = true)
     @NotBlank(message = "黑名单类型不能为空")
     private String blacklistType;
+
+    @Schema(description = "业务类型：activity-活动，accommodation-住宿")
+    private String bizType;
 
 }

@@ -30,7 +30,7 @@ public class AccommodationAuditReqVO {
     @Schema(description = "分配的房间ID（status=1时可选）")
     private Long roomId;
 
-    @Schema(description = "入驻开始时间（status=1时可选）")
+    @Schema(description = "入住开始时间（status=1时可选）")
     @DateTimeFormat(pattern = FORMAT_YEAR_MONTH_DAY)
     private LocalDate liveBeginDate;
 

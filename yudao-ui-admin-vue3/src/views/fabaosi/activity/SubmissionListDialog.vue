@@ -95,8 +95,15 @@
           </template>
         </el-table-column>
 
-        <el-table-column label="操作" align="center" width="200" fixed="right">
+        <el-table-column label="操作" align="center" width="260" fixed="right">
           <template #default="scope">
+            <el-button
+              link
+              type="primary"
+              @click="handlePrint(scope.row)"
+            >
+              打印
+            </el-button>
             <el-button
               v-if="scope.row.status !== SUBMISSION_STATUS.APPROVED"
               link
@@ -190,6 +197,56 @@
       <el-button type="danger" @click="doBatchReject">确定拒绝</el-button>
     </template>
   </el-dialog>
+
+  <!-- 打印预览对话框 -->
+  <el-dialog
+    v-model="printDialogVisible"
+    title="打印预览"
+    width="860px"
+    top="3vh"
+    :close-on-click-modal="false"
+    class="print-preview-dialog"
+  >
+    <div class="print-preview-wrapper">
+      <!-- A4纸张模拟 -->
+      <div class="a4-page" ref="printContainerRef">
+        <div class="a4-header">
+          <h1 class="a4-title">{{ activityData?.title }}</h1>
+          <p class="a4-subtitle">报名信息登记表</p>
+        </div>
+        <div class="a4-meta">
+          <div class="a4-meta-item">
+            <span class="a4-meta-label">提交时间：</span>
+            <span class="a4-meta-value">{{ formatDate(printData.submitTime) }}</span>
+          </div>
+          <div class="a4-meta-item">
+            <span class="a4-meta-label">报名状态：</span>
+            <span class="a4-meta-value a4-status" :class="'a4-status-' + printData.status">{{ printData.statusText }}</span>
+          </div>
+        </div>
+        <div class="a4-divider"></div>
+        <table class="a4-table">
+          <colgroup>
+            <col class="a4-col-label" />
+            <col class="a4-col-value" />
+          </colgroup>
+          <tr v-for="(field, index) in printFields" :key="field.fieldCode" :class="{ 'a4-row-even': index % 2 === 0 }">
+            <td class="a4-cell-label">{{ field.label }}</td>
+            <td class="a4-cell-value">{{ formatPrintValue(field, printData.valueMap?.[field.fieldCode]) }}</td>
+          </tr>
+        </table>
+        <div class="a4-footer">
+          <p>打印时间：{{ formatDate(new Date()) }}</p>
+        </div>
+      </div>
+    </div>
+    <template #footer>
+      <el-button @click="printDialogVisible = false">关闭</el-button>
+      <el-button type="primary" @click="doPrint">
+        <Icon icon="ep:printer" class="mr-5px" /> 打印
+      </el-button>
+    </template>
+  </el-dialog>
 </template>
 
 <script lang="ts" setup>
@@ -221,6 +278,12 @@ const selectedIds = ref<number[]>([]) // 选中的报名ID列表
 const rejectDialogVisible = ref(false) // 拒绝对话框
 const rejectReason = ref('') // 拒绝原因
 const blacklistType = ref<string>('none') // 黑名单类型：none-不加入黑名单，this_activity-当前活动，all_activity-所有活动
+
+// 打印相关
+const printDialogVisible = ref(false)
+const printData = ref<any>({})
+const printFields = ref<any[]>([])
+const printContainerRef = ref<HTMLElement>()
 
 const queryParams = reactive({
   pageNo: 1,
@@ -333,6 +396,140 @@ const formatDate = (date: any) => {
     hour: '2-digit',
     minute: '2-digit'
   })
+}
+
+/** 打印报名信息 */
+const handlePrint = (row: any) => {
+  printData.value = {
+    ...row,
+    statusText: row.status === SUBMISSION_STATUS.APPROVED ? '已通过' : 
+                 row.status === SUBMISSION_STATUS.REJECTED ? '已拒绝' : '待审核'
+  }
+  printFields.value = dynamicColumns.value
+  printDialogVisible.value = true
+}
+
+/** 格式化打印字段值 */
+const formatPrintValue = (field: any, value: any) => {
+  if (!value && value !== 0) return '-'
+  
+  // 复选框：解析JSON
+  if (field.widgetType === 'CHECKBOX') {
+    try {
+      const arr = typeof value === 'string' ? JSON.parse(value) : value
+      if (Array.isArray(arr)) {
+        const options = parseOptions(field)
+        return arr.map((v: any) => {
+          const opt = options.find((o: any) => o.value === v)
+          return opt ? opt.label : v
+        }).join(', ')
+      }
+    } catch {
+      return value
+    }
+  }
+  
+  // 单选/下拉框：查找label
+  if (field.widgetType === 'RADIO' || field.widgetType === 'SELECT') {
+    const options = parseOptions(field)
+    const opt = options.find((o: any) => o.value === value || o.value === String(value))
+    return opt ? opt.label : value
+  }
+  
+  // 数字类型（手机号、年龄等）：去掉小数点
+  if (typeof value === 'number' || (typeof value === 'string' && /^\d+(\.\d+)?$/.test(value))) {
+    const numValue = typeof value === 'string' ? parseFloat(value) : value
+    if (!isNaN(numValue)) {
+      return String(Math.round(numValue as number))
+    }
+  }
+  
+  return value
+}
+
+/** 执行打印 */
+const doPrint = () => {
+  const printContent = printContainerRef.value
+  if (!printContent) {
+    ElMessage.error('打印内容加载失败')
+    return
+  }
+  
+  // 创建打印窗口
+  const printWindow = window.open('', '_blank')
+  if (!printWindow) {
+    ElMessage.error('无法打开打印窗口，请检查浏览器设置')
+    return
+  }
+  
+  // 构建打印HTML内容
+  const activityTitle = activityData.value?.title || ''
+  const submitTime = formatDate(printData.value.submitTime)
+  const statusText = printData.value.statusText || ''
+  const printTime = formatDate(new Date())
+  
+  // 生成表格行
+  const tableRows = printFields.value.map((field: any, index: number) => {
+    const fieldLabel = field.label || ''
+    const fieldValue = formatPrintValue(field, printData.value.valueMap?.[field.fieldCode]) || '-'
+    const rowClass = index % 2 === 0 ? ' class="a4-row-even"' : ''
+    return '<tr' + rowClass + '><td class="a4-cell-label">' + fieldLabel + '</td><td class="a4-cell-value">' + fieldValue + '</td></tr>'
+  }).join('')
+  
+  // 构建完整HTML
+  const htmlContent = '<!DOCTYPE html>' +
+    '<html>' +
+    '<head>' +
+    '<meta charset="UTF-8">' +
+    '<title>打印报名信息</title>' +
+    '<style>' +
+    '@page { size: A4 portrait; margin: 20mm 18mm; }' +
+    '* { box-sizing: border-box; margin: 0; padding: 0; }' +
+    'body { font-family: "SimSun", "Microsoft YaHei", sans-serif; font-size: 12pt; color: #222; background: #fff; }' +
+    '.a4-page { width: 100%; max-width: 174mm; margin: 0 auto; padding: 0; }' +
+    '.a4-header { text-align: center; margin-bottom: 18px; padding-bottom: 14px; border-bottom: 2px solid #333; }' +
+    '.a4-title { font-size: 22pt; font-weight: bold; color: #111; margin-bottom: 4px; letter-spacing: 2px; }' +
+    '.a4-subtitle { font-size: 14pt; color: #555; letter-spacing: 4px; }' +
+    '.a4-meta { display: flex; justify-content: space-between; margin: 12px 0; font-size: 10pt; color: #555; }' +
+    '.a4-meta-item { display: flex; }' +
+    '.a4-meta-label { color: #888; }' +
+    '.a4-meta-value { color: #333; font-weight: 500; }' +
+    '.a4-divider { border-top: 1px solid #ccc; margin: 10px 0 16px; }' +
+    '.a4-table { width: 100%; border-collapse: collapse; table-layout: fixed; }' +
+    '.a4-col-label { width: 30%; }' +
+    '.a4-col-value { width: 70%; }' +
+    '.a4-table tr { border-bottom: 1px solid #ddd; }' +
+    '.a4-table tr.a4-row-even { background-color: #fafafa; }' +
+    '.a4-cell-label { padding: 10px 12px; font-size: 11pt; color: #444; font-weight: 500; vertical-align: top; white-space: nowrap; }' +
+    '.a4-cell-value { padding: 10px 12px; font-size: 11pt; color: #222; word-break: break-all; }' +
+    '.a4-footer { margin-top: 30px; padding-top: 12px; border-top: 1px solid #ccc; font-size: 9pt; color: #999; text-align: right; }' +
+    '@media print { body { -webkit-print-color-adjust: exact; print-color-adjust: exact; } }' +
+    '</style>' +
+    '</head>' +
+    '<body>' +
+    '<div class="a4-page">' +
+    '<div class="a4-header">' +
+    '<h1 class="a4-title">' + activityTitle + '</h1>' +
+    '<p class="a4-subtitle">报名信息登记表</p>' +
+    '</div>' +
+    '<div class="a4-meta">' +
+    '<div class="a4-meta-item"><span class="a4-meta-label">提交时间：</span><span class="a4-meta-value">' + submitTime + '</span></div>' +
+    '<div class="a4-meta-item"><span class="a4-meta-label">报名状态：</span><span class="a4-meta-value">' + statusText + '</span></div>' +
+    '</div>' +
+    '<div class="a4-divider"></div>' +
+    '<table class="a4-table">' +
+    '<colgroup><col class="a4-col-label" /><col class="a4-col-value" /></colgroup>' +
+    tableRows +
+    '</table>' +
+    '<div class="a4-footer"><p>打印时间：' + printTime + '</p></div>' +
+    '</div>' +
+    '<script>window.onload = function() { window.print(); window.close(); }<\/script>' +
+    '</body>' +
+    '</html>'
+  
+  // 写入打印窗口
+  printWindow.document.write(htmlContent)
+  printWindow.document.close()
 }
 
 /** 拒绝报名 */
@@ -525,6 +722,140 @@ defineExpose({ open })
   border-top: 1px solid var(--el-border-color-lighter);
 }
 
+// 打印预览对话框样式
+.print-preview-wrapper {
+  display: flex;
+  justify-content: center;
+  background: #e8e8e8;
+  border-radius: 4px;
+  padding: 20px 16px;
+  max-height: calc(85vh - 120px);
+  overflow-y: auto;
+}
+
+// A4纸张模拟 (210mm x 297mm, 竖向)
+.a4-page {
+  width: 210mm;
+  min-height: 297mm;
+  background: #fff;
+  padding: 20mm 18mm;
+  margin: 0 auto;
+  box-shadow: 0 2px 12px rgb(0 0 0 / 15%);
+  font-family: "SimSun", "Microsoft YaHei", sans-serif;
+  color: #222;
+  position: relative;
+}
+
+.a4-header {
+  text-align: center;
+  margin-bottom: 18px;
+  padding-bottom: 14px;
+  border-bottom: 2px solid #333;
+}
+
+.a4-title {
+  font-size: 22pt;
+  font-weight: bold;
+  color: #111;
+  margin: 0 0 4px;
+  letter-spacing: 2px;
+}
+
+.a4-subtitle {
+  font-size: 14pt;
+  color: #555;
+  margin: 0;
+  letter-spacing: 4px;
+}
+
+.a4-meta {
+  display: flex;
+  justify-content: space-between;
+  margin: 12px 0;
+  font-size: 10pt;
+  color: #555;
+}
+
+.a4-meta-item {
+  display: flex;
+}
+
+.a4-meta-label {
+  color: #888;
+}
+
+.a4-meta-value {
+  color: #333;
+  font-weight: 500;
+}
+
+.a4-status-0 {
+  color: #e6a23c;
+}
+
+.a4-status-1 {
+  color: #67c23a;
+}
+
+.a4-status-2 {
+  color: #f56c6c;
+}
+
+.a4-divider {
+  border-top: 1px solid #ccc;
+  margin: 10px 0 16px;
+}
+
+.a4-table {
+  width: 100%;
+  border-collapse: collapse;
+  table-layout: fixed;
+}
+
+.a4-col-label {
+  width: 30%;
+}
+
+.a4-col-value {
+  width: 70%;
+}
+
+.a4-table tr {
+  border-bottom: 1px solid #ddd;
+}
+
+.a4-table tr.a4-row-even {
+  background-color: #fafafa;
+}
+
+.a4-cell-label {
+  padding: 10px 12px;
+  font-size: 11pt;
+  color: #444;
+  font-weight: 500;
+  vertical-align: top;
+  white-space: nowrap;
+}
+
+.a4-cell-value {
+  padding: 10px 12px;
+  font-size: 11pt;
+  color: #222;
+  word-break: break-all;
+}
+
+.a4-footer {
+  position: absolute;
+  bottom: 20mm;
+  left: 18mm;
+  right: 18mm;
+  padding-top: 12px;
+  border-top: 1px solid #ccc;
+  font-size: 9pt;
+  color: #999;
+  text-align: right;
+}
+
 </style>
 
 <style lang="scss">
@@ -547,5 +878,24 @@ defineExpose({ open })
 
 .submission-list-dialog .el-pagination {
   justify-content: flex-end;
+}
+
+// 打印预览对话框全局样式
+.print-preview-dialog .el-dialog__body {
+  padding: 12px !important;
+  overflow: hidden;
+}
+
+.print-preview-wrapper::-webkit-scrollbar {
+  width: 6px;
+}
+
+.print-preview-wrapper::-webkit-scrollbar-thumb {
+  background: #c0c0c0;
+  border-radius: 3px;
+}
+
+.print-preview-wrapper::-webkit-scrollbar-track {
+  background: transparent;
 }
 </style>

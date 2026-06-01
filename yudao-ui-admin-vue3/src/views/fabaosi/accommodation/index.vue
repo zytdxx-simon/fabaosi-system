@@ -87,7 +87,7 @@
                 <div class="stat-value">{{ statistics.totalBeds }}</div>
               </div>
               <div class="stat-item">
-                <div class="stat-label">已入驻</div>
+                <div class="stat-label">已入住</div>
                 <div class="stat-value stat-occupied">{{ statistics.occupiedBeds }}</div>
               </div>
               <div class="stat-item">
@@ -277,7 +277,7 @@
               </template>
             </el-table-column>
             <el-table-column label="入住人" prop="currentResidentName" min-width="100" show-overflow-tooltip />
-            <el-table-column label="入驻时间" width="160">
+            <el-table-column label="入住时间" width="160">
               <template #default="{ row }">
                 {{ formatDateTime(row.currentCheckInTime) }}
               </template>
@@ -293,7 +293,7 @@
             <el-table-column label="操作" width="180" fixed="right" align="center">
               <template #default="{ row }">
                 <el-button v-if="row.status === BED_STATUS.VACANT" type="success" link size="small" @click="handleBedPositionCheckIn(row)">
-                  <Icon icon="ep:plus" /> 入驻
+                  <Icon icon="ep:plus" /> 入住
                 </el-button>
                 <el-button v-if="row.status === BED_STATUS.OCCUPIED" type="warning" link size="small" @click="handleBedPositionCheckOut(row)">
                   <Icon icon="ep:switch-button" /> 离开
@@ -1953,7 +1953,7 @@ const handleCheckOut = async () => {
   }
 }
 
-// 铺位入驻（复用现有入住逻辑）
+// 铺位入住（复用现有入住逻辑）
 const handleBedPositionCheckIn = async (bed: BedVO) => {
   // 设置当前床位信息
   currentBed.value = bed

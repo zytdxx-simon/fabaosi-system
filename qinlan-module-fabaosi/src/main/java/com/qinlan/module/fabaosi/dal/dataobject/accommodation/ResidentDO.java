@@ -104,22 +104,22 @@ public class ResidentDO extends BaseDO {
     private String fireSeedCollection;
     
     /**
-     * 入驻开始时间
+     * 入住开始时间
      */
     private LocalDate liveBeginDate;
     
     /**
-     * 入驻离开时间
+     * 入住离开时间
      */
     private LocalDate liveEndDate;
     
     /**
-     * 入驻房间ID（床位ID）
+     * 入住房间ID（床位ID）
      */
     private Long liveRoomId;
     
     /**
-     * 入驻房间（完整路径描述）
+     * 入住房间（完整路径描述）
      */
     private String liveRoomDesc;
     

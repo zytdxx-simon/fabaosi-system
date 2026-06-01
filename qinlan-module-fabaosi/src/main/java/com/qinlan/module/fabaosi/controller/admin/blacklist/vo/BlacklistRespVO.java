@@ -30,11 +30,17 @@ public class BlacklistRespVO {
     @Schema(description = "活动名称")
     private String activityName;
 
-    @Schema(description = "黑名单类型：this_activity-当前活动黑名单，all_activity-所有活动黑名单")
+    @Schema(description = "黑名单类型：this_activity-当前活动黑名单，all_activity-所有活动黑名单，this_accommodation-当前住宿黑名单，all_accommodation-所有住宿黑名单")
     private String blacklistType;
 
     @Schema(description = "黑名单类型文本")
     private String blacklistTypeText;
+
+    @Schema(description = "业务类型：activity-活动，accommodation-住宿")
+    private String bizType;
+
+    @Schema(description = "来源类型文本")
+    private String sourceTypeText;
 
     @Schema(description = "操作人")
     private String creator;

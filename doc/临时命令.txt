@@ -225,3 +225,157 @@ http://39.107.99.235:1008/getQuote.php?code=PAXG,PAXS
 就是这个https://adm.fabaosi.cn/mobile/buddhism 不显示导航栏的问题，应该先排查是缓存问题，还是js或者样式问题，不要到处乱撞！在页面明显位置写一个22，33，看看是否出来，如果没有出来就是缓存问题，出来了，但是导航栏没有出来，那就是js或者样式问题，不要到处误导我像无头苍蝇一样乱撞，要想办法缩小排查范围！！！！
 
 如图是移动端“培训”页面的设计图，第二张是培训页面滚动到下面的截图。请实现如图的样式的前端页面，使用模拟数据，即如图的数据，重点是要实现和如图一模一样的样式，注意细节都要一样。
+
+
+
+
+----------------------
+Windows: C:\Windows\System32\drivers\etc\hosts
+修改 hosts 文件（推荐）
+Windows: C:\Windows\System32\drivers\etc\hosts
+Mac/Linux: /etc/hosts
+# 添加测试域名映射
+127.0.0.1 localhost
+127.0.0.1 tenant1.local
+127.0.0.1 tenant2.local
+127.0.0.1 www.tenant1.com
+127.0.0.1 www.tenant2.com
+使用方式：
+http://tenant1.local:8080  -> 访问租户1的网站
+http://tenant2.local:8080  -> 访问租户2的网站
+http://localhost:8080/admin  -> 访问后台管理
+
+第一次访问：http://localhost:8080/?tenantId=1
+后续访问：http://localhost:8080/  （自动使用租户1）
+切换租户：http://localhost:8080/?tenantId=2
+
+
+服务器：
+二、Apache 服务器配置
+方案1：虚拟主机配置（推荐）
+Apache配置文件：/etc/apache2/sites-available/multi-tenant.conf
+# 启用必要的模块
+a2enmod proxy
+a2enmod proxy_http
+a2enmod vhost_alias
+
+# 主配置
+<VirtualHost *:80>
+    ServerName admin.yourplatform.com
+    ServerAlias localhost
+    
+    # 后台管理
+    ProxyPass / http://localhost:8900/
+    ProxyPassReverse / http://localhost:8900/
+    
+    # 保留原始Host头
+    ProxyPreserveHost On
+</VirtualHost>
+
+# 通配符虚拟主机 - 所有其他域名
+<VirtualHost *:80>
+    ServerAlias *.yourplatform.com
+    ServerAlias *.local
+    
+    # 转发到Spring Boot应用
+    ProxyPass / http://localhost:8900/
+    ProxyPassReverse / http://localhost:8900/
+    
+    # 关键：保留原始Host头，让应用识别租户
+    ProxyPreserveHost On
+    
+    # 日志（按域名分离）
+    LogFormat "%v %h %l %u %t \"%r\" %>s %b" vhost
+    CustomLog ${APACHE_LOG_DIR}/tenant-access.log vhost
+</VirtualHost>
+启用站点：
+sudo a2ensite multi-tenant.conf
+sudo systemctl reload apache2
+# 启用必要的模块
+a2enmod proxy
+a2enmod proxy_http
+a2enmod vhost_alias
+
+# 主配置
+<VirtualHost *:80>
+    ServerName admin.yourplatform.com
+    ServerAlias localhost
+    
+    # 后台管理
+    ProxyPass / http://localhost:8900/
+    ProxyPassReverse / http://localhost:8900/
+    
+    # 保留原始Host头
+    ProxyPreserveHost On
+</VirtualHost>
+
+# 通配符虚拟主机 - 所有其他域名
+<VirtualHost *:80>
+    ServerAlias *.yourplatform.com
+    ServerAlias *.local
+    
+    # 转发到Spring Boot应用
+    ProxyPass / http://localhost:8900/
+    ProxyPassReverse / http://localhost:8900/
+    
+    # 关键：保留原始Host头，让应用识别租户
+    ProxyPreserveHost On
+    
+    # 日志（按域名分离）
+    LogFormat "%v %h %l %u %t \"%r\" %>s %b" vhost
+    CustomLog ${APACHE_LOG_DIR}/tenant-access.log vhost
+</VirtualHost>
+
+
+
+
+# 加载模块
+LoadModule proxy_module modules/mod_proxy.so
+LoadModule proxy_http_module modules/mod_proxy_http.so
+
+# 租户1的虚拟主机
+<VirtualHost *:80>
+    ServerName www.tenant1.com
+    ProxyPreserveHost On           # 关键：保留原始Host头
+    
+    ProxyPass / http://localhost:8900/
+    ProxyPassReverse / http://localhost:8900/
+</VirtualHost>
+
+# 租户2的虚拟主机
+<VirtualHost *:80>
+    ServerName www.tenant2.com
+    ProxyPreserveHost On
+    
+    ProxyPass / http://localhost:8900/
+    ProxyPassReverse / http://localhost:8900/
+</VirtualHost>
+
+# 后台管理（可选，也可以直接用 localhost:8900 访问）
+<VirtualHost *:80>
+    ServerName admin.yourplatform.com
+    ProxyPreserveHost On
+    
+    ProxyPass / http://localhost:8900/
+    ProxyPassReverse / http://localhost:8900/
+</VirtualHost>
+
+
+访问路由规划：
+┌──────────────────────────────────────────────────┐
+│ localhost:8900/         → 重定向到 /admin/login   │  ← 后台登录入口
+│ localhost:8900/admin/** → 后台管理页面（现有）       │
+│                                                      │
+│ [开发环境 - 租户网站]                                  │
+│ localhost:8900/?tenantId=1  → 租户1网站             │  ← 利用现有机制
+│ localhost:8900/?tenantId=2  → 租户2网站             │
+│                                                      │
+│ [生产环境 - 租户网站]                                  │
+│ www.tenant1.com → Apache反代 → 后端(Host头识别租户)  │  ← 无路径前缀
+│ www.tenant2.com → Apache反代 → 后端(Host头识别租户)  │
+└──────────────────────────────────────────────────┘
+
+
+14:01
+15:22
+18:20

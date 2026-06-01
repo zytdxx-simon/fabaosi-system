@@ -59,16 +59,16 @@ public class ResidentSaveReqVO {
     @Schema(description = "收缴火种：有、无")
     private String fireSeedCollection;
 
-    @Schema(description = "入驻开始时间")
+    @Schema(description = "入住开始时间")
     private LocalDate liveBeginDate;
 
-    @Schema(description = "入驻离开时间")
+    @Schema(description = "入住离开时间")
     private LocalDate liveEndDate;
 
-    @Schema(description = "入驻房间ID（床位ID）")
+    @Schema(description = "入住房间ID（床位ID）")
     private Long liveRoomId;
 
-    @Schema(description = "入驻房间描述")
+    @Schema(description = "入住房间描述")
     private String liveRoomDesc;
 
     @Schema(description = "状态：PENDING-待审核 APPROVED-已通过 REJECTED-已拒绝 CHECKED_IN-已入住 CHECKED_OUT-已离开")

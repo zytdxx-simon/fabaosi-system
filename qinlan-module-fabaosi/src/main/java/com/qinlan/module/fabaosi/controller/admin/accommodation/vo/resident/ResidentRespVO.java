@@ -76,20 +76,20 @@ public class ResidentRespVO {
     @ExcelProperty("收缴火种")
     private String fireSeedCollection;
 
-    @Schema(description = "入驻开始时间")
-    @ExcelProperty("入驻开始时间")
+    @Schema(description = "入住开始时间")
+    @ExcelProperty("入住开始时间")
     private LocalDate liveBeginDate;
 
-    @Schema(description = "入驻离开时间")
-    @ExcelProperty("入驻离开时间")
+    @Schema(description = "入住离开时间")
+    @ExcelProperty("入住离开时间")
     private LocalDate liveEndDate;
 
-    @Schema(description = "入驻房间ID（床位ID）")
-    @ExcelProperty("入驻房间ID")
+    @Schema(description = "入住房间ID（床位ID）")
+    @ExcelProperty("入住房间ID")
     private Long liveRoomId;
 
-    @Schema(description = "入驻房间描述")
-    @ExcelProperty("入驻房间")
+    @Schema(description = "入住房间描述")
+    @ExcelProperty("入住房间")
     private String liveRoomDesc;
 
     @Schema(description = "状态：PENDING-待审核 APPROVED-已通过 REJECTED-已拒绝 CHECKED_IN-已入住 CHECKED_OUT-已离开")

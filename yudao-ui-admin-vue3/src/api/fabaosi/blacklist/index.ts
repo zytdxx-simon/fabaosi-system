@@ -11,6 +11,8 @@ export interface BlacklistVO {
   activityName?: string
   blacklistType: string
   blacklistTypeText?: string
+  bizType?: string
+  sourceTypeText?: string
   creator?: string
   creatorName?: string
   createTime: string
@@ -24,6 +26,7 @@ export interface BlacklistPageReqVO {
   phone?: string
   activityId?: string
   blacklistType?: string
+  bizType?: string
 }
 
 // 黑名单创建请求VO
@@ -33,6 +36,7 @@ export interface BlacklistCreateReqVO {
   reason?: string
   activityId: string
   blacklistType: string
+  bizType?: string
 }
 
 // 黑名单更新请求VO
@@ -43,6 +47,7 @@ export interface BlacklistUpdateReqVO {
   reason?: string
   activityId: string
   blacklistType: string
+  bizType?: string
 }
 
 // 黑名单 API

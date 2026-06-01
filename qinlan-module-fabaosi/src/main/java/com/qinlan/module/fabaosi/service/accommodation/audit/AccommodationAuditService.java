@@ -34,7 +34,7 @@ public interface AccommodationAuditService {
      * @param reason 拒绝原因
      * @param addToBlacklist 是否加入黑名单
      * @param roomId 分配的房间ID（通过时可选）
-     * @param liveBeginDate 入驻开始时间
+     * @param liveBeginDate 入住开始时间
      * @param liveEndDate 预计离开时间
      */
     void auditAccommodation(Long id, Integer status, String reason, Boolean addToBlacklist, Long roomId,
@@ -59,7 +59,7 @@ public interface AccommodationAuditService {
     void batchAuditAccommodation(List<Long> ids, Integer status, String reason, Boolean addToBlacklist);
 
     /**
-     * 获取待审核的住宿申请列表（用于床位管理入驻）
+     * 获取待审核的住宿申请列表（用于床位管理入住）
      *
      * @param gender 性别过滤：MAN-男 WOMAN-女
      * @return 待审核的住宿申请列表

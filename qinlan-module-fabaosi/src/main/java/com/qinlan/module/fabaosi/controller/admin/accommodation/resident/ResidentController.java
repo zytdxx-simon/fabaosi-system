@@ -106,7 +106,7 @@ public class ResidentController {
     }
 
     @GetMapping("/pending-audit-list")
-    @Operation(summary = "获取待审核的住宿申请列表（用于床位管理入驻）")
+    @Operation(summary = "获取待审核的住宿申请列表（用于床位管理入住）")
     @Parameter(name = "gender", description = "性别过滤：MAN-男 WOMAN-女", required = false)
     @PreAuthorize("@ss.hasPermission('fabaosi:accommodation:bed:check-in')")
     public CommonResult<List<AccommodationAuditRespVO>> getPendingAuditList(@RequestParam(value = "gender", required = false) String gender) {

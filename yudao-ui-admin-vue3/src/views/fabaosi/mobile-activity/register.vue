@@ -162,6 +162,41 @@
         @cancel="showGenderPicker = false"
       />
     </van-popup>
+
+    <!-- 错误提示弹层 -->
+    <transition name="logout-fade">
+      <div v-if="showErrorDialog" class="error-mask" @click.self="closeErrorDialog">
+        <section
+          class="error-dialog"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="errorDialogTitle"
+        >
+          <div class="error-dialog-icon">
+            <van-icon name="warning-o" />
+          </div>
+          <h2 id="errorDialogTitle" class="error-dialog-title">注册失败</h2>
+          <p class="error-dialog-text">{{ errorMessage }}</p>
+          <div class="error-dialog-actions">
+            <button
+              v-if="isMobileExistsError"
+              class="error-dialog-btn primary"
+              type="button"
+              @click="goToLogin"
+            >
+              去登录
+            </button>
+            <button
+              class="error-dialog-btn cancel"
+              type="button"
+              @click="closeErrorDialog"
+            >
+              我知道了
+            </button>
+          </div>
+        </section>
+      </div>
+    </transition>
   </div>
 </template>
 
@@ -181,6 +216,11 @@ const showPassword = ref(false)
 const showConfirmPassword = ref(false)
 const showDatePicker = ref(false)
 const showGenderPicker = ref(false)
+
+// 错误提示弹层
+const showErrorDialog = ref(false)
+const errorMessage = ref('')
+const isMobileExistsError = ref(false)
 
 const form = reactive({
   name: '',
@@ -254,11 +294,25 @@ const onRegister = async () => {
       window.location.href = '/mobile/activity/list'
     }
   } catch (error: any) {
-    const msg = error?.message || '注册失败'
-    showToast({
-      message: msg,
-      duration: 2000
-    })
+    let msg = '注册失败'
+    
+    // 处理后端返回的错误信息
+    if (error?.response?.data?.msg) {
+      msg = error.response.data.msg
+    } else if (error?.message) {
+      msg = error.message
+    }
+    
+    // 针对手机号已注册的特殊处理
+    if (msg.includes('手机号') || msg.includes('已注册')) {
+      errorMessage.value = '该手机号已注册，请直接登录或使用其他手机号'
+      isMobileExistsError.value = true
+    } else {
+      errorMessage.value = msg
+      isMobileExistsError.value = false
+    }
+    
+    showErrorDialog.value = true
   } finally {
     loading.value = false
   }
@@ -280,6 +334,11 @@ const goToLogin = () => {
   } else {
     router.push('/mobile/user/login')
   }
+}
+
+// 关闭错误弹层
+const closeErrorDialog = () => {
+  showErrorDialog.value = false
 }
 </script>
 
@@ -472,6 +531,113 @@ const goToLogin = () => {
     margin: 0 auto;
     border-right: 1px solid #eee5d8;
     border-left: 1px solid #eee5d8;
+  }
+}
+
+// 错误提示弹层样式
+.error-mask {
+  position: fixed;
+  inset: 0;
+  z-index: 300;
+  display: flex;
+  padding: 22px;
+  background: rgb(20 16 12 / 46%);
+  backdrop-filter: blur(2px);
+  align-items: center;
+  justify-content: center;
+}
+
+.error-dialog {
+  width: min(310px, 100%);
+  padding: 24px 18px 18px;
+  overflow: hidden;
+  text-align: center;
+  background:
+    radial-gradient(circle at 18% 8%, rgb(255 255 255 / 72%), transparent 38%),
+    linear-gradient(135deg, #fffefb 0%, #f6ecdd 100%);
+  border: 1px solid #eadcca;
+  border-radius: 16px;
+  box-shadow: 0 18px 42px rgb(70 49 24 / 24%);
+}
+
+.error-dialog-icon {
+  display: inline-flex;
+  width: 50px;
+  height: 50px;
+  margin-bottom: 14px;
+  font-size: 28px;
+  color: #c96510;
+  background: #fff3df;
+  border-radius: 50%;
+  align-items: center;
+  justify-content: center;
+}
+
+.error-dialog-title {
+  margin: 0;
+  font-size: 18px;
+  font-weight: 800;
+  line-height: 1.25;
+  color: #17120c;
+}
+
+.error-dialog-text {
+  margin: 9px 8px 0;
+  font-size: 13px;
+  line-height: 1.55;
+  color: #6f5f50;
+}
+
+.error-dialog-actions {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+  margin-top: 22px;
+}
+
+.error-dialog-btn {
+  height: 42px;
+  padding: 0 12px;
+  font-size: 15px;
+  font-weight: 700;
+  border: 0;
+  border-radius: 999px;
+
+  &:disabled {
+    opacity: 0.72;
+  }
+}
+
+.error-dialog-btn.cancel {
+  color: #6f5f52;
+  background: #f7f3ea;
+  border: 1px solid #eadcca;
+}
+
+.error-dialog-btn.primary {
+  color: #fffdf9;
+  background: linear-gradient(135deg, #f2992d 0%, #c96510 100%);
+  box-shadow: 0 8px 18px rgb(201 101 16 / 22%);
+}
+
+.logout-fade-enter-active,
+.logout-fade-leave-active {
+  transition: opacity 0.18s ease;
+
+  .error-dialog {
+    transition:
+      transform 0.18s ease,
+      opacity 0.18s ease;
+  }
+}
+
+.logout-fade-enter-from,
+.logout-fade-leave-to {
+  opacity: 0;
+
+  .error-dialog {
+    opacity: 0;
+    transform: translateY(10px) scale(0.98);
   }
 }
 </style>

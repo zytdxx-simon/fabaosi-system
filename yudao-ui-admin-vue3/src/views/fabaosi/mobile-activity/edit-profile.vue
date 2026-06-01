@@ -209,12 +209,35 @@ onMounted(async () => {
     form.buddhistExperience = profile.buddhistExperience || ''
 
     if (profile.birthday) {
-      const date = new Date(profile.birthday)
-      currentDate.value = [
-        String(date.getFullYear()),
-        String(date.getMonth() + 1).padStart(2, '0'),
-        String(date.getDate()).padStart(2, '0')
-      ]
+      // 处理多种日期格式：'1978-01-30' 或 '1978,1,30' 或 [1978,1,30]
+      let birthdayStr = profile.birthday
+      
+      // 如果是数组格式 [1978,1,30] 或字符串 '1978,1,30'
+      if (Array.isArray(birthdayStr)) {
+        const year = birthdayStr[0]
+        const month = String(birthdayStr[1]).padStart(2, '0')
+        const day = String(birthdayStr[2]).padStart(2, '0')
+        birthdayStr = `${year}-${month}-${day}`
+      } else if (birthdayStr.includes(',')) {
+        // 字符串格式 '1978,1,30'
+        const parts = birthdayStr.split(',')
+        const year = parts[0].trim()
+        const month = String(parts[1].trim()).padStart(2, '0')
+        const day = String(parts[2].trim()).padStart(2, '0')
+        birthdayStr = `${year}-${month}-${day}`
+      }
+      
+      const date = new Date(birthdayStr)
+      if (!isNaN(date.getTime())) {
+        currentDate.value = [
+          String(date.getFullYear()),
+          String(date.getMonth() + 1).padStart(2, '0'),
+          String(date.getDate()).padStart(2, '0')
+        ]
+        form.birthday = birthdayStr.includes(',') ? 
+          `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}` : 
+          birthdayStr
+      }
     }
   } catch (error) {
     console.error('加载用户信息失败:', error)

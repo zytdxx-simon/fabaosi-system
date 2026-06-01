@@ -85,7 +85,7 @@ export interface MyAccommodationVO {
   activityName: string  // 活动名称-住宿人，如果没有活动则显示"自我申请"
   guestName: string     // 住宿人姓名
   gender: string        // 性别
-  checkInDate: string   // 入驻开始时间
+  checkInDate: string   // 入住开始时间
   checkOutDate: string  // 预计离开时间
   status: string        // PENDING-待审核 APPROVED-已审核通过 REJECTED-已拒绝 ARRANGED-已安排
   bedPath: string       // 床位完整路径（例如：女众居士寮房/女众居士楼一楼/西一3/1号房间/A床）

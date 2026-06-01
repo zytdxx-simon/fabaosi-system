@@ -37,7 +37,10 @@ public class BlacklistDO extends BaseDO {
     /** 关联的活动ID（"ALL"表示全局黑名单，所有活动都拒绝） */
     private String activityId;
 
-    /** 黑名单类型：this_activity-当前活动黑名单，all_activity-所有活动黑名单 */
+    /** 黑名单类型：this_activity-当前活动黑名单，all_activity-所有活动黑名单，this_accommodation-当前住宿黑名单，all_accommodation-所有住宿黑名单 */
     private String blacklistType;
+
+    /** 业务类型：activity-活动，accommodation-住宿 */
+    private String bizType;
 
 }

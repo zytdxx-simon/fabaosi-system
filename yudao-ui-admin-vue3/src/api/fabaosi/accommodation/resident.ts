@@ -66,7 +66,7 @@ export const ResidentApi = {
   export: async (params: any) => {
     return await request.download({ url: '/fabaosi/accommodation/resident/export-excel', params })
   },
-  // 获取待审核的住宿申请列表（用于床位管理入驻）
+  // 获取待审核的住宿申请列表（用于床位管理入住）
   getPendingAuditList: async (gender?: string) => {
     return await request.get({ 
       url: '/fabaosi/accommodation/resident/pending-audit-list', 
