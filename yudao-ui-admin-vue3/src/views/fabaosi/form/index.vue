@@ -5,12 +5,11 @@
         <el-input v-model="queryParams.name" placeholder="请输入名称" clearable class="!w-200px"
                   @keyup.enter="handleQuery" />
       </el-form-item>
-      <!-- 表单类型查询条件已隐藏 -->
-      <!-- <el-form-item label="表单类型" prop="formType">
+      <el-form-item label="表单类型" prop="formType">
         <el-select v-model="queryParams.formType" placeholder="全部" clearable class="!w-180px">
           <el-option v-for="d in formTypeOptions" :key="d.value" :label="d.label" :value="d.value" />
         </el-select>
-      </el-form-item> -->
+      </el-form-item>
       <el-form-item label="状态" prop="status">
         <el-select v-model="queryParams.status" placeholder="全部" clearable class="!w-150px">
           <el-option :value="0" label="启用" />
@@ -51,12 +50,11 @@
       <el-table-column type="selection" width="55" />
       <el-table-column label="编号" align="center" prop="id" width="80" />
       <el-table-column label="表单名称" align="center" prop="name" min-width="180" />
-      <!-- 表单类型列已隐藏 -->
-      <!-- <el-table-column label="类型" align="center" prop="formType" width="120">
+      <el-table-column label="类型" align="center" prop="formType" width="120">
         <template #default="scope">
           <DictTag :type="DICT_TYPE.FABAOSI_FORM_TYPE" :value="scope.row.formType" />
         </template>
-      </el-table-column> -->
+      </el-table-column>
       <el-table-column label="备注" align="center" prop="remark" min-width="200" />
       <el-table-column label="状态" align="center" prop="status" width="80">
         <template #default="scope">
@@ -94,6 +92,7 @@ import { dateFormatter } from '@/utils/formatTime'
 import download from '@/utils/download'
 import { useRouter } from 'vue-router'
 import { FormApi, FormVO } from '@/api/fabaosi/form'
+import { DICT_TYPE, getStrDictOptions } from '@/utils/dict'
 import SubmissionList from './SubmissionList.vue'
 import FieldManagementDialog from '../form-field/FieldManagementDialog.vue'
 import FormRelatedActivitiesDialog from './FormRelatedActivitiesDialog.vue'
@@ -104,6 +103,8 @@ const router = useRouter()
 const message = useMessage()
 const { t } = useI18n()
 
+const formTypeOptions = getStrDictOptions(DICT_TYPE.FABAOSI_FORM_TYPE)
+
 const loading = ref(true)
 const total = ref(0)
 const list = ref<FormVO[]>([])
@@ -111,7 +112,7 @@ const queryParams = reactive({
   pageNo: 1,
   pageSize: 10,
   name: undefined,
-  // formType: undefined,  // 已隐藏
+  formType: undefined,
   status: undefined,
   createTime: []
 })

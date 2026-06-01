@@ -184,6 +184,11 @@ export const MobileProfileApi = {
     return await appRequest.get('/fabaosi/mobile-form-submission/accommodation-form')
   },
 
+  // 获取助念申请表单（根据formType动态查询）
+  getZhunianForm: async (): Promise<FormDetailVO> => {
+    return await appRequest.get('/fabaosi/mobile-form-submission/zhunian-form')
+  },
+
   // 提交住宿申请
   submitAccommodation: async (data: { formId: number; bizType: string; bizId?: number | null; values: Array<{ fieldCode: string; value: string }> }): Promise<number> => {
     return await appRequest.post('/fabaosi/mobile-form-submission/submit', data)

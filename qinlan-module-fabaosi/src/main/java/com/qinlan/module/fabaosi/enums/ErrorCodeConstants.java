@@ -68,6 +68,8 @@ public interface ErrorCodeConstants {
     ErrorCode APP_USER_TOKEN_EXPIRED = new ErrorCode(1_200_007_003, "登录已过期，请重新登录");
     ErrorCode APP_USER_TOKEN_INVALID = new ErrorCode(1_200_007_004, "登录凭证无效");
     ErrorCode APP_USER_DISABLED = new ErrorCode(1_200_007_005, "用户：{} 已被禁止登录");
+    ErrorCode APP_USER_AUDIT_PENDING = new ErrorCode(1_200_007_006, "您的账户正在审核中，请耐心等待");
+    ErrorCode APP_USER_AUDIT_REJECTED = new ErrorCode(1_200_007_007, "您的账户审核未通过，请联系管理员");
 
     // ========== File Upload 1-200-008-000 ==========
     ErrorCode UPLOAD_FILE_TYPE_ERROR = new ErrorCode(1_200_008_000, "仅支持上传图片文件");

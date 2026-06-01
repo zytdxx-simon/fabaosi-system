@@ -341,21 +341,16 @@ const onRegister = async () => {
       buddhistExperience: form.buddhistExperience || undefined
     })
 
-    // 存储Token
-    setMobileToken(result)
-
+    // 注册成功，显示待审核提示
     showToast({
-      message: '注册成功',
-      duration: 1000
+      message: '注册成功，请等待审核',
+      duration: 2000
     })
 
-    // 跳转到来源页面或活动列表
-    const redirect = route.query.redirect as string
-    if (redirect) {
-      window.location.href = decodeURIComponent(redirect)
-    } else {
-      window.location.href = '/mobile/activity/list'
-    }
+    // 延迟跳转到登录页
+    setTimeout(() => {
+      router.push('/mobile/user/login')
+    }, 2000)
   } catch (error: any) {
     let msg = '注册失败'
     

@@ -54,8 +54,33 @@
           <van-icon class="feature-icon" :class="item.className" :name="item.icon" />
           <span class="feature-label">{{ item.label }}</span>
         </button>
+      </section>-->
+      <section class="feature-card feature-card-row3" aria-label="个人功能">
+        <button
+          class="feature-item"
+          type="button"
+          @click="onFeatureClick({ label: '住宿申请', icon: '', className: '' })"
+        >
+          <van-icon class="feature-icon home" name="wap-home-o" />
+          <span class="feature-label">住宿申请</span>
+        </button>
+        <button
+          class="feature-item"
+          type="button"
+          @click="onFeatureClick({ label: '助念申请', icon: '', className: '' })"
+        >
+          <van-icon class="feature-icon pray" name="friends-o" />
+          <span class="feature-label">助念申请</span>
+        </button>
+        <button
+          class="feature-item"
+          type="button"
+          @click="onFeatureClick({ label: '信息上报', icon: '', className: '' })"
+        >
+          <van-icon class="feature-icon clipboard" name="edit" />
+          <span class="feature-label">信息上报</span>
+        </button>
       </section>
-    -->
       <section class="content-card">
         <div class="section-header">
           <h2 class="section-title">我的报名</h2>
@@ -81,7 +106,7 @@
       <section class="content-card">
         <div class="section-header">
           <h2 class="section-title">住宿申请</h2>
-          <button class="section-action" type="button" @click="applyAccommodation()">申请住宿</button>
+          <button class="section-action" type="button" @click="viewAllAccommodations">查看全部</button>
         </div>
         <div class="record-list compact">
           <button
@@ -357,6 +382,198 @@
       />
     </van-popup>
 
+    <!-- 助念申请弹层 -->
+    <van-popup
+      v-model:show="zhunianVisible"
+      class="accommodation-popup-shell"
+      position="bottom"
+      round
+      :close-on-click-overlay="false"
+      @click-overlay="onZhunianCancel"
+    >
+      <div class="accommodation-popup">
+        <div class="popup-header">
+          <h2 class="popup-title">申请助念</h2>
+          <button class="popup-close" type="button" @click="onZhunianCancel" :disabled="zhunianSubmitLoading">
+            <van-icon name="cross" size="20" />
+          </button>
+        </div>
+        
+        <div class="popup-body" v-if="!zhunianSubmitted">
+          <div v-if="formLoading" class="form-loading">
+            <van-loading size="24" color="#a64d08" />
+            <span>加载助念表单...</span>
+          </div>
+          
+          <!-- 表单字段 -->
+          <div v-else-if="zhunianForm && zhunianForm.fields">
+            <!-- 错误提示 -->
+            <div v-if="zhunianError" class="form-error-message">
+              <van-icon name="warning-o" size="16" />
+              <span>{{ zhunianError }}</span>
+            </div>
+            
+            <div class="form-body">
+            <div v-for="field in zhunianForm.fields" :key="field.fieldCode" class="form-field">
+              <div class="form-field-header">
+                <label class="form-field-label">
+                  {{ field.label }}
+                  <span v-if="field.required" class="form-field-required">*</span>
+                </label>
+              </div>
+              
+              <!-- 文本输入 -->
+              <van-field
+                v-if="field.widgetType === 'TEXT' || field.widgetType === 'TEXTAREA'"
+                v-model="zhunianFormData['field_' + field.fieldCode]"
+                :placeholder="field.placeholder || '请输入' + field.label"
+                :type="field.widgetType === 'TEXTAREA' ? 'textarea' : 'text'"
+                :rows="field.widgetType === 'TEXTAREA' ? 3 : 1"
+                :required="field.required"
+              />
+              
+              <!-- 数字输入 -->
+              <van-field
+                v-else-if="field.widgetType === 'NUMBER'"
+                v-model="zhunianFormData['field_' + field.fieldCode]"
+                :placeholder="field.placeholder || '请输入' + field.label"
+                type="number"
+                :required="field.required"
+              />
+              
+              <!-- 日期选择 -->
+              <van-field
+                v-else-if="field.widgetType === 'DATE' || field.widgetType === 'DATETIME'"
+                v-model="zhunianFormData['field_' + field.fieldCode]"
+                :placeholder="field.placeholder || '请选择' + field.label"
+                readonly
+                clickable
+                is-link
+                :required="field.required"
+                @click="openZhunianDatePicker(field)"
+              />
+              
+              <!-- 选择器 -->
+              <van-field
+                v-else-if="field.widgetType === 'SELECT'"
+                :model-value="getZhunianDisplayLabel(field, zhunianFormData['field_' + field.fieldCode])"
+                :placeholder="field.placeholder || '请选择' + field.label"
+                readonly
+                clickable
+                is-link
+                :required="field.required"
+                @click="openZhunianPicker(field)"
+              />
+              
+              <!-- 单选框 -->
+              <div v-else-if="field.widgetType === 'RADIO'" class="radio-group">
+                <van-radio-group v-model="zhunianFormData['field_' + field.fieldCode]" direction="horizontal">
+                  <van-radio v-for="opt in parseZhunianOptions(field)" :key="opt.value" :name="opt.value">
+                    {{ opt.text }}
+                  </van-radio>
+                </van-radio-group>
+              </div>
+              
+              <!-- 复选框 -->
+              <div v-else-if="field.widgetType === 'CHECKBOX'" class="checkbox-group">
+                <van-checkbox-group v-model="zhunianFormData['field_' + field.fieldCode]" direction="horizontal">
+                  <van-checkbox v-for="opt in parseZhunianOptions(field)" :key="opt.value" :name="opt.value">
+                    {{ opt.text }}
+                  </van-checkbox>
+                </van-checkbox-group>
+              </div>
+              
+              <!-- 其他类型：默认文本输入 -->
+              <van-field
+                v-else
+                v-model="zhunianFormData['field_' + field.fieldCode]"
+                :placeholder="field.placeholder || '请输入' + field.label"
+                type="text"
+                :required="field.required"
+              />
+            </div>
+          </div>
+          </div>
+        </div>
+        
+        <!-- 提交成功 -->
+        <div v-else class="form-success">
+          <van-icon name="checked" size="48" color="#07c160" />
+          <p>助念申请已提交!</p>
+        </div>
+        
+        <div class="popup-footer" v-if="zhunianForm && !zhunianSubmitted">
+          <button class="submit-btn" type="button" :disabled="zhunianSubmitLoading || formLoading" @click="onZhunianSubmit">
+            {{ zhunianSubmitLoading ? '提交中...' : '提交申请' }}
+          </button>
+        </div>
+        <div class="popup-footer" v-else-if="zhunianSubmitted">
+          <button class="submit-btn" type="button" @click="onZhunianClose">关闭</button>
+        </div>
+      </div>
+    </van-popup>
+
+    <!-- 助念申请选择器 -->
+    <van-popup v-model:show="zhunianPickerVisible" position="bottom" round>
+      <van-picker
+        :columns="zhunianPickerOptions"
+        @confirm="onZhunianPickerConfirm"
+        @cancel="zhunianPickerVisible = false"
+      />
+    </van-popup>
+
+    <!-- 助念申请日期选择器 -->
+    <van-popup v-model:show="zhunianDatePickerVisible" position="bottom" round>
+      <van-date-picker
+        v-model="zhunianSelectedDate"
+        @confirm="onZhunianDateConfirm"
+        @cancel="zhunianDatePickerVisible = false"
+      />
+    </van-popup>
+
+    <!-- 查看全部住宿申请弹层 -->
+    <van-popup
+      v-model:show="accommodationListVisible"
+      class="accommodation-popup-shell"
+      position="bottom"
+      round
+      :style="{ height: '75%' }"
+    >
+      <div class="accommodation-list-popup">
+        <div class="popup-header">
+          <h2 class="popup-title">住宿申请记录</h2>
+          <button class="popup-close" type="button" @click="accommodationListVisible = false">
+            <van-icon name="cross" size="20" />
+          </button>
+        </div>
+        <div class="accommodation-list-body">
+          <div v-if="myAccommodations.length === 0" class="accommodation-list-empty">
+            <van-icon name="wap-home-o" size="40" color="#d4c5b0" />
+            <p>暂无住宿申请记录</p>
+          </div>
+          <div v-else class="accommodation-list-items">
+            <button
+              v-for="item in myAccommodations"
+              :key="item.id"
+              class="accommodation-list-item"
+              type="button"
+              @click="onAccommodationListItemClick(item)"
+            >
+              <div class="accommodation-item-main">
+                <div class="accommodation-item-name">{{ item.activityName }} - {{ item.guestName }}</div>
+                <div class="accommodation-item-info">
+                  <span>入住：{{ formatDate(item.checkInDate) }}</span>
+                  <span class="inline-gap">离寺：{{ formatDate(item.checkOutDate) }}</span>
+                </div>
+                <div v-if="item.bedPath" class="accommodation-item-info">床位：{{ item.bedPath }}</div>
+              </div>
+              <span class="status-pill" :class="getAccommodationStatusType(item.status)">{{ getAccommodationStatusLabel(item.status) }}</span>
+            </button>
+          </div>
+        </div>
+      </div>
+    </van-popup>
+
     <MobileTabbar active="/mobile/profile" />
   </div>
 </template>
@@ -411,6 +628,8 @@ const userInfo = ref<UserProfileVO>({
   nickname: '',
   gender: '',
   birthday: '',
+  education: '',
+  address: '',
   buddhistExperience: '',
   avatar: ''
 })
@@ -436,20 +655,29 @@ const accommodationSelectedDate = ref<string[]>([])
 // 字典缓存
 const dictOptionsCache = reactive<Record<string, { label: string; value: string }[]>>({})
 
+// 助念申请弹层相关
+const zhunianVisible = ref(false)
+const zhunianSubmitted = ref(false)
+const zhunianSubmitLoading = ref(false)
+const zhunianError = ref('') // 错误提示信息
+const zhunianForm = ref<FormDetailVO | null>(null)
+const zhunianFormData = reactive<Record<string, any>>({})
+// 助念申请选择器
+const zhunianPickerVisible = ref(false)
+const zhunianCurrentPickerField = ref('')
+const zhunianPickerOptions = ref<{ text: string; value: string }[]>([])
+// 助念申请日期选择器
+const zhunianDatePickerVisible = ref(false)
+const zhunianCurrentDateField = ref('')
+const zhunianSelectedDate = ref<string[]>([])
+
 const stats = reactive({
   activityCount: 0,
   trainingCount: 0,
   accommodationCount: 0
 })
 
-const featureItems: FeatureItem[] = [
-  { label: '我的报名', icon: 'orders-o', className: 'clipboard' },
-  { label: '住宿申请', icon: 'wap-home-o', className: 'home' },
-  { label: '培训记录', icon: 'notes-o', className: 'books' },
-  { label: '功德记录', icon: 'like-o', className: 'pray' },
-  { label: '账号设置', icon: 'setting-o', className: 'gear' },
-  { label: '帮助中心', icon: 'question-o', className: 'help' }
-]
+// featureItems no longer used - buttons are hardcoded in template
 
 const fallbackRegistrations: RegistrationDisplay[] = [
   {
@@ -674,6 +902,16 @@ const onFeatureClick = (item: FeatureItem) => {
     return
   }
 
+  if (item.label === '住宿申请') {
+    openAccommodationForm()
+    return
+  }
+
+  if (item.label === '助念申请') {
+    openZhunianForm()
+    return
+  }
+
   if (item.label === '账号设置') {
     goToSettings()
     return
@@ -697,6 +935,18 @@ const goToEdit = () => {
 
 const viewAllRegistrations = () => {
   showToast('查看全部报名')
+}
+
+const viewAllAccommodations = () => {
+  accommodationListVisible.value = true
+}
+
+// 住宿申请列表弹层
+const accommodationListVisible = ref(false)
+
+const onAccommodationListItemClick = (item: MyAccommodationVO) => {
+  accommodationListVisible.value = false
+  viewAccommodationDetail(item)
 }
 
 // 查看报名详情
@@ -957,6 +1207,211 @@ const errorCodeStr = (error: any, expected: string): boolean => {
     return String(data.code) === expected || data.errorCode === expected
   } catch {
     return false
+  }
+}
+
+// ==================== 助念申请相关函数 ====================
+
+// 加载助念申请表单
+const openZhunianForm = async () => {
+  zhunianSubmitted.value = false
+  zhunianError.value = '' // 清空错误提示
+  zhunianVisible.value = true
+  formLoading.value = true
+  
+  try {
+    // 根据form_type='zhunian'动态获取表单
+    zhunianForm.value = await MobileProfileApi.getZhunianForm()
+    
+    // 清空表单数据
+    Object.keys(zhunianFormData).forEach(key => delete zhunianFormData[key])
+    
+    // 自动填充当前用户信息（使用统一映射配置）
+    const currentUser = getCurrentUser()
+    if (currentUser && zhunianForm.value?.fields) {
+      autoFillFormFields(zhunianForm.value.fields, currentUser, zhunianFormData)
+    }
+  } catch (error) {
+    console.error('加载助念表单失败:', error)
+    showToast('加载助念表单失败')
+    zhunianVisible.value = false
+  } finally {
+    formLoading.value = false
+  }
+}
+
+// 关闭助念申请弹层
+const onZhunianCancel = () => {
+  if (zhunianSubmitLoading.value) return
+  zhunianVisible.value = false
+}
+
+// 提交后关闭
+const onZhunianClose = () => {
+  zhunianVisible.value = false
+  zhunianSubmitted.value = false
+}
+
+// 解析选择项（手动或字典）
+const parseZhunianOptions = (field: FormDetailFieldVO): { text: string; value: string }[] => {
+  if (field.optionSource === 'DICT' && field.optionDictType) {
+    const cacheKey = field.optionDictType
+    const options = (dictOptionsCache[cacheKey] || []).map(item => ({ text: item.label, value: item.value }))
+    
+    // 性别字段特殊处理：将选项中的MAN/WOMAN转换为男/女
+    if (field.fieldCode === 'gender' || field.fieldCode === 'sex') {
+      return options.map(opt => {
+        if (opt.value === 'MAN' || opt.value === 'man') return { ...opt, text: '男' }
+        if (opt.value === 'WOMAN' || opt.value === 'woman') return { ...opt, text: '女' }
+        return opt
+      })
+    }
+    
+    return options
+  }
+  if (field.optionSource === 'MANUAL' && field.optionItems) {
+    try {
+      const options = JSON.parse(field.optionItems).map((item: any) => ({ text: item.label, value: item.value }))
+      
+      // 性别字段特殊处理：将选项中的MAN/WOMAN转换为男/女
+      if (field.fieldCode === 'gender' || field.fieldCode === 'sex') {
+        return options.map(opt => {
+          if (opt.value === 'MAN' || opt.value === 'man') return { ...opt, text: '男' }
+          if (opt.value === 'WOMAN' || opt.value === 'woman') return { ...opt, text: '女' }
+          return opt
+        })
+      }
+      
+      return options
+    } catch {
+      return []
+    }
+  }
+  return []
+}
+
+// 获取选项显示标签
+const getZhunianDisplayLabel = (field: FormDetailFieldVO, value: any): string => {
+  if (!value && value !== 0) return ''
+  
+  // 性别字段特殊处理：MAN/WOMAN 转换为 男/女（支持gender和sex两种字段名）
+  if (field.fieldCode === 'gender' || field.fieldCode === 'sex') {
+    if (value === 'MAN' || value === 'man') return '男'
+    if (value === 'WOMAN' || value === 'woman') return '女'
+  }
+  
+  const options = parseZhunianOptions(field)
+  const option = options.find(item => item.value === value || item.value === String(value))
+  return option ? option.text : String(value)
+}
+
+// 打开选择器
+const openZhunianPicker = (field: FormDetailFieldVO) => {
+  zhunianCurrentPickerField.value = 'field_' + field.fieldCode
+  zhunianPickerOptions.value = parseZhunianOptions(field)
+  zhunianPickerVisible.value = true
+}
+
+// 确认选择
+const onZhunianPickerConfirm = ({ selectedOptions }: any) => {
+  if (selectedOptions && selectedOptions[0]) {
+    zhunianFormData[zhunianCurrentPickerField.value] = selectedOptions[0].value
+  }
+  zhunianPickerVisible.value = false
+}
+
+// 打开日期选择器
+const openZhunianDatePicker = (field: FormDetailFieldVO) => {
+  zhunianCurrentDateField.value = 'field_' + field.fieldCode
+  const existingValue = zhunianFormData[zhunianCurrentDateField.value] || ''
+  if (existingValue && typeof existingValue === 'string' && existingValue.includes('-')) {
+    const parts = existingValue.split('-')
+    zhunianSelectedDate.value = parts
+  } else {
+    const now = new Date()
+    zhunianSelectedDate.value = [
+      String(now.getFullYear()),
+      String(now.getMonth() + 1).padStart(2, '0'),
+      String(now.getDate()).padStart(2, '0')
+    ]
+  }
+  zhunianDatePickerVisible.value = true
+}
+
+// 确认日期选择
+const onZhunianDateConfirm = ({ selectedValues }: any) => {
+  const [year, month, day] = selectedValues
+  const dateStr = `${year}-${String(month).padStart(2, '0')}-${String(day).padStart(2, '0')}`
+  zhunianFormData[zhunianCurrentDateField.value] = dateStr
+  zhunianDatePickerVisible.value = false
+}
+
+// 提交助念申请
+const onZhunianSubmit = async () => {
+  if (!zhunianForm.value) return
+
+  // 清空之前的错误提示
+  zhunianError.value = ''
+
+  // 验证必填字段
+  for (const field of zhunianForm.value.fields) {
+    if (field.required) {
+      const value = zhunianFormData['field_' + field.fieldCode]
+      if (!value || (typeof value === 'string' && value.trim() === '')) {
+        zhunianError.value = `请填写${field.label}`
+        return
+      }
+    }
+  }
+
+  // 验证手机号
+  const phoneRegex = /^1[3-9]\d{9}$/
+  for (const field of zhunianForm.value.fields) {
+    const fieldCode = field.fieldCode.toLowerCase()
+    if (fieldCode.includes('phone') || fieldCode.includes('mobile')) {
+      const fieldKey = 'field_' + field.fieldCode
+      const value = zhunianFormData[fieldKey]
+      if (value && !phoneRegex.test(value)) {
+        zhunianError.value = '请输入正确的11位手机号'
+        return
+      }
+    }
+  }
+
+  zhunianSubmitLoading.value = true
+
+  try {
+    const values = zhunianForm.value.fields.map(field => ({
+      fieldCode: field.fieldCode,
+      value: String(zhunianFormData['field_' + field.fieldCode] || '')
+    }))
+
+    await MobileProfileApi.submitAccommodation({
+      formId: zhunianForm.value.id,
+      bizType: 'zhunian',
+      bizId: null,
+      values
+    })
+
+    zhunianSubmitted.value = true
+  } catch (error: any) {
+    console.error('助念申请失败:', error)
+    const errorStr = error?.errorCode || error?.response?.data?.errorCode || ''
+    const errorMsg = error?.message || error?.response?.data?.msg || ''
+    
+    // 设置错误提示信息，不使用toast
+    if (errorStr === 'FORM_SUBMISSION_DUPLICATE' || errorCodeStr(error, '1200004003')) {
+      zhunianError.value = '您已经申请过助念，请勿重复申请'
+    } else if (errorMsg.includes('重复')) {
+      zhunianError.value = errorMsg
+    } else if (errorStr === 'FORM_SUBMISSION_BLACKLIST' || errorCodeStr(error, '1200004004')) {
+      // 黑名单错误
+      zhunianError.value = errorMsg
+    } else {
+      zhunianError.value = errorMsg || '申请失败，请重试'
+    }
+  } finally {
+    zhunianSubmitLoading.value = false
   }
 }
 
@@ -1715,6 +2170,92 @@ const confirmLogout = async () => {
   overflow: hidden;
   background: #fffdf9;
   border-radius: 20px 20px 0 0;
+}
+
+.feature-card-row3 {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px 8px;
+  padding: 18px 16px;
+}
+
+.accommodation-list-popup {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  padding: 24px 22px 0;
+  color: #17130f;
+  background: #fffdf9;
+}
+
+.accommodation-list-body {
+  flex: 1;
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
+}
+
+.accommodation-list-empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 60px 0;
+  color: #8a7a6a;
+  font-size: 14px;
+  gap: 16px;
+
+  p {
+    margin: 0;
+  }
+}
+
+.accommodation-list-items {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding-bottom: 24px;
+}
+
+.accommodation-list-item {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 14px 16px;
+  background: #fffefb;
+  border: 1px solid #eee4d5;
+  border-radius: 12px;
+  box-shadow: 0 1px 4px rgb(70 49 24 / 8%);
+  text-align: left;
+  color: inherit;
+  cursor: pointer;
+  transition: all 0.15s ease;
+
+  &:active {
+    transform: scale(0.98);
+    opacity: 0.85;
+  }
+}
+
+.accommodation-item-main {
+  flex: 1;
+  min-width: 0;
+}
+
+.accommodation-item-name {
+  font-size: 14px;
+  font-weight: 700;
+  color: #17120c;
+  line-height: 1.3;
+  margin-bottom: 6px;
+}
+
+.accommodation-item-info {
+  font-size: 12px;
+  color: #8a7a6a;
+  line-height: 1.5;
+}
+
+.accommodation-list-item .status-pill {
+  flex-shrink: 0;
 }
 
 .accommodation-popup {

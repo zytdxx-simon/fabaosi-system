@@ -111,4 +111,11 @@ public class MobileFormSubmissionController {
         return success(formService.getFormDetailByType("accommodation"));
     }
 
+    @GetMapping("/zhunian-form")
+    @Operation(summary = "获取助念申请表单（公开接口，用于移动端申请助念）")
+    public CommonResult<FormDetailRespVO> getZhunianForm() {
+        // 根据form_type='zhunian'动态查找表单，不需要写死ID
+        return success(formService.getFormDetailByType("zhunian"));
+    }
+
 }
