@@ -574,6 +574,47 @@
       </div>
     </van-popup>
 
+    <!-- 报名列表弹层 -->
+    <van-popup
+      v-model:show="registrationListVisible"
+      class="accommodation-popup-shell"
+      position="bottom"
+      round
+      :style="{ height: '75%' }"
+    >
+      <div class="accommodation-list-popup">
+        <div class="popup-header">
+          <h2 class="popup-title">我的报名记录</h2>
+          <button class="popup-close" type="button" @click="registrationListVisible = false">
+            <van-icon name="cross" size="20" />
+          </button>
+        </div>
+        <div class="accommodation-list-body">
+          <div v-if="mySubmissions.length === 0" class="accommodation-list-empty">
+            <van-icon name="records" size="40" color="#d4c5b0" />
+            <p>暂无报名记录</p>
+          </div>
+          <div v-else class="accommodation-list-items">
+            <button
+              v-for="item in mySubmissions"
+              :key="item.id"
+              class="accommodation-list-item"
+              type="button"
+              @click="onRegistrationListItemClick(item)"
+            >
+              <div class="accommodation-item-main">
+                <div class="accommodation-item-name">{{ item.activityTitle }}</div>
+                <div class="accommodation-item-info">
+                  <span>{{ formatTimeRange(item.startTime, item.endTime) }}</span>
+                </div>
+              </div>
+              <span class="status-pill" :class="getStatusType(item.status)">{{ getStatusLabel(item.status) }}</span>
+            </button>
+          </div>
+        </div>
+      </div>
+    </van-popup>
+
     <MobileTabbar active="/mobile/profile" />
   </div>
 </template>
@@ -907,19 +948,42 @@ const goToEdit = () => {
 }
 
 const viewAllRegistrations = () => {
-  showToast('查看全部报名')
+  registrationListVisible.value = true
 }
 
 const viewAllAccommodations = () => {
   accommodationListVisible.value = true
 }
 
+// 报名列表弹层
+const registrationListVisible = ref(false)
+
 // 住宿申请列表弹层
 const accommodationListVisible = ref(false)
+
+const onRegistrationListItemClick = (item: MySubmissionVO) => {
+  registrationListVisible.value = false
+  viewSubmissionDetailFromList(item)
+}
 
 const onAccommodationListItemClick = (item: MyAccommodationVO) => {
   accommodationListVisible.value = false
   viewAccommodationDetail(item)
+}
+
+// 从列表查看报名详情
+const viewSubmissionDetailFromList = async (item: MySubmissionVO) => {
+  showLoadingToast({ message: '加载中...', forbidClick: true, duration: 0 })
+  
+  try {
+    const detail = await MobileProfileApi.getSubmissionDetail(Number(item.id))
+    closeToast()
+    // TODO: 打开报名详情弹层
+    showToast('详情功能开发中')
+  } catch (error: any) {
+    closeToast()
+    showToast('加载失败，请重试')
+  }
 }
 
 // 查看报名详情
