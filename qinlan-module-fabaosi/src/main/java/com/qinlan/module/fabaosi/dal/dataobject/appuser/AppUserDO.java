@@ -54,6 +54,12 @@ public class AppUserDO extends BaseDO {
     /** 性别：male-男 female-女 */
     private String gender;
 
+    /** 文化程度（字典：fabaosi_education） */
+    private String education;
+
+    /** 地址 */
+    private String address;
+
     /** 学佛经历 */
     private String buddhistExperience;
 
@@ -62,6 +68,9 @@ public class AppUserDO extends BaseDO {
 
     /** 状态：0-正常 1-禁用 */
     private Integer status;
+
+    /** 审核状态：PENDING-待审核 APPROVED-已通过 REJECTED-已拒绝 */
+    private String auditStatus;
 
     /** 注册IP */
     private String registerIp;

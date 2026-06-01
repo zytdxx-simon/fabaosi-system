@@ -369,6 +369,7 @@ import { MobileProfileApi, type MySubmissionVO, type UserProfileVO, type MySubmi
 import MobileTabbar from './components/MobileTabbar.vue'
 import { MobileAuthApi } from '@/api/fabaosi/mobile-auth'
 import { getCurrentUser, isMobileTokenValid, removeMobileToken } from '@/utils/mobile-auth'
+import { autoFillFormFields } from '@/utils/user-profile-mapping'
 
 defineOptions({ name: 'MobileProfile' })
 
@@ -758,18 +759,10 @@ const openAccommodationForm = async () => {
     // 清空表单数据
     Object.keys(accommodationFormData).forEach(key => delete accommodationFormData[key])
     
-    // 自动填充当前用户信息
+    // 自动填充当前用户信息（使用统一映射配置）
     const currentUser = getCurrentUser()
     if (currentUser && accommodationForm.value?.fields) {
-      for (const field of accommodationForm.value.fields) {
-        const fieldKey = 'field_' + field.fieldCode
-        if (field.fieldCode === 'mobile' && currentUser.mobile) {
-          accommodationFormData[fieldKey] = currentUser.mobile
-        }
-        if (field.fieldCode === 'name' && currentUser.name) {
-          accommodationFormData[fieldKey] = currentUser.name
-        }
-      }
+      autoFillFormFields(accommodationForm.value.fields, currentUser, accommodationFormData)
     }
   } catch (error) {
     console.error('加载住宿表单失败:', error)

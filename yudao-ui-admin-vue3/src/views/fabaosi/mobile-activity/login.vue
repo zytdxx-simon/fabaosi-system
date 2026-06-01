@@ -71,6 +71,36 @@
         <span class="link-text" @click="goToRegister">立即注册</span>
       </div>
     </main>
+
+    <!-- 错误弹层 -->
+    <transition name="logout-fade">
+      <div v-if="showErrorDialog" class="logout-mask" @click.self="closeErrorDialog">
+        <section
+          class="logout-dialog error-dialog"
+          role="dialog"
+          aria-modal="true"
+        >
+          <div class="error-dialog-header">
+            <van-icon name="warning-o" size="24" color="#ee0a24" />
+            <h2 class="error-dialog-title">登录失败</h2>
+          </div>
+          
+          <div class="error-dialog-content">
+            <p class="error-message">{{ errorMessage }}</p>
+          </div>
+
+          <div class="error-dialog-actions">
+            <button
+              class="logout-dialog-btn confirm"
+              type="button"
+              @click="closeErrorDialog"
+            >
+              知道了
+            </button>
+          </div>
+        </section>
+      </div>
+    </transition>
   </div>
 </template>
 
@@ -87,6 +117,10 @@ const router = useRouter()
 const route = useRoute()
 const loading = ref(false)
 const showPassword = ref(false)
+
+// 错误弹层
+const showErrorDialog = ref(false)
+const errorMessage = ref('')
 
 const form = reactive({
   mobile: '',
@@ -117,11 +151,9 @@ const onLogin = async () => {
       window.location.href = '/mobile/activity/list'
     }
   } catch (error: any) {
-    const msg = error?.message || '登录失败'
-    showToast({
-      message: msg,
-      duration: 2000
-    })
+    // 获取错误信息
+    errorMessage.value = error?.message || error?.response?.data?.msg || '登录失败，请稍后重试'
+    showErrorDialog.value = true
   } finally {
     loading.value = false
   }
@@ -143,6 +175,12 @@ const goToRegister = () => {
   } else {
     router.push('/mobile/user/register')
   }
+}
+
+// 关闭错误弹层
+const closeErrorDialog = () => {
+  showErrorDialog.value = false
+  errorMessage.value = ''
 }
 </script>
 
@@ -316,6 +354,124 @@ const goToRegister = () => {
     margin: 0 auto;
     border-right: 1px solid #eee5d8;
     border-left: 1px solid #eee5d8;
+  }
+}
+
+// 错误弹层样式
+.logout-mask {
+  position: fixed;
+  inset: 0;
+  z-index: 300;
+  display: flex;
+  padding: 22px;
+  background: rgb(20 16 12 / 46%);
+  backdrop-filter: blur(2px);
+  align-items: center;
+  justify-content: center;
+}
+
+.logout-dialog {
+  width: min(310px, 100%);
+  padding: 24px 18px 18px;
+  overflow: hidden;
+  text-align: center;
+  background:
+    radial-gradient(circle at 18% 8%, rgb(255 255 255 / 72%), transparent 38%),
+    linear-gradient(135deg, #fffefb 0%, #f6ecdd 100%);
+  border: 1px solid #eadcca;
+  border-radius: 16px;
+  box-shadow: 0 18px 42px rgb(70 49 24 / 24%);
+}
+
+.error-dialog {
+  width: min(340px, 90%);
+  padding: 0;
+  text-align: left;
+}
+
+.error-dialog-header {
+  padding: 20px 18px 14px;
+  border-bottom: 1px solid #e8dcc8;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.error-dialog-title {
+  margin: 0;
+  font-size: 16px;
+  font-weight: 700;
+  line-height: 1.3;
+  color: #17120c;
+  flex: 1;
+}
+
+.error-dialog-content {
+  padding: 20px 18px;
+  min-height: 60px;
+}
+
+.error-message {
+  margin: 0;
+  font-size: 14px;
+  line-height: 1.6;
+  color: #c96510;
+  font-weight: 600;
+  word-break: break-word;
+}
+
+.error-dialog-actions {
+  padding: 14px 18px 18px;
+  border-top: 1px solid #e8dcc8;
+}
+
+.error-dialog-actions .logout-dialog-btn {
+  width: 100%;
+}
+
+.logout-dialog-btn {
+  height: 42px;
+  padding: 0 12px;
+  font-size: 15px;
+  font-weight: 700;
+  border: 0;
+  border-radius: 999px;
+  cursor: pointer;
+  transition: all 0.2s ease;
+
+  &:disabled {
+    opacity: 0.72;
+  }
+
+  &:active {
+    transform: scale(0.98);
+  }
+}
+
+.logout-dialog-btn.confirm {
+  color: #fffdf9;
+  background: linear-gradient(135deg, #f2992d 0%, #c96510 100%);
+  box-shadow: 0 8px 18px rgb(201 101 16 / 22%);
+}
+
+.logout-fade-enter-active,
+.logout-fade-leave-active {
+  transition: opacity 0.18s ease;
+
+  .logout-dialog {
+    transition:
+      transform 0.18s ease,
+      opacity 0.18s ease;
+  }
+}
+
+.logout-fade-enter-from,
+.logout-fade-leave-to {
+  opacity: 0;
+
+  .logout-dialog {
+    opacity: 0;
+    transform: translateY(10px) scale(0.98);
   }
 }
 </style>

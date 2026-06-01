@@ -2,6 +2,9 @@ package com.qinlan.module.fabaosi.service.appuser;
 
 import cn.hutool.core.lang.Assert;
 import cn.hutool.core.util.IdUtil;
+import cn.iocoder.yudao.framework.common.pojo.PageResult;
+import cn.iocoder.yudao.framework.common.util.object.BeanUtils;
+import com.qinlan.module.fabaosi.controller.admin.appuser.vo.*;
 import com.qinlan.module.fabaosi.controller.app.user.vo.AppUserLoginReqVO;
 import com.qinlan.module.fabaosi.controller.app.user.vo.AppUserLoginRespVO;
 import com.qinlan.module.fabaosi.controller.app.user.vo.AppUserRegisterReqVO;
@@ -10,12 +13,15 @@ import com.qinlan.module.fabaosi.dal.dataobject.appuser.AppUserDO;
 import com.qinlan.module.fabaosi.dal.dataobject.appuser.AppUserTokenDO;
 import com.qinlan.module.fabaosi.dal.mysql.appuser.AppUserMapper;
 import com.qinlan.module.fabaosi.dal.mysql.appuser.AppUserTokenMapper;
+import com.qinlan.module.fabaosi.enums.UserAuditStatusEnum;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.stereotype.Service;
 
 import javax.annotation.Resource;
 import java.time.LocalDateTime;
+import java.util.List;
+import java.util.stream.Collectors;
 
 import static com.qinlan.module.fabaosi.enums.ErrorCodeConstants.APP_USER_DISABLED;
 import static com.qinlan.module.fabaosi.enums.ErrorCodeConstants.APP_USER_MOBILE_EXISTS;
@@ -53,7 +59,7 @@ public class AppUserServiceImpl implements AppUserService {
 
         // 2. 检查用户状态
         if (user.getStatus() != null && user.getStatus() == 1) {
-            throw exception(APP_USER_DISABLED);
+            throw exception(APP_USER_DISABLED, user.getMobile());
         }
 
         // 3. 校验密码
@@ -87,6 +93,8 @@ public class AppUserServiceImpl implements AppUserService {
                 .password(passwordEncoder.encode(reqVO.getPassword()))
                 .birthday(reqVO.getBirthday())
                 .gender(reqVO.getGender())
+                .education(reqVO.getEducation())
+                .address(reqVO.getAddress())
                 .buddhistExperience(reqVO.getBuddhistExperience())
                 .status(0) // 正常
                 .registerSource("mobile")
@@ -177,6 +185,8 @@ public class AppUserServiceImpl implements AppUserService {
                 .avatar(reqVO.getAvatar())
                 .birthday(reqVO.getBirthday())
                 .gender(reqVO.getGender())
+                .education(reqVO.getEducation())
+                .address(reqVO.getAddress())
                 .buddhistExperience(reqVO.getBuddhistExperience())
                 .build();
         appUserMapper.updateById(updateDO);
@@ -212,7 +222,94 @@ public class AppUserServiceImpl implements AppUserService {
                 .name(user.getName())
                 .mobile(user.getMobile())
                 .nickname(user.getNickname())
+                .gender(user.getGender())
+                .birthday(user.getBirthday() != null ? user.getBirthday().toString() : null)
+                .education(user.getEducation())
+                .address(user.getAddress())
                 .expiresTime(expiresTime)
                 .build();
+    }
+
+    @Override
+    public PageResult<AppUserRespVO> getUserPage(AppUserPageReqVO reqVO) {
+        PageResult<AppUserDO> pageResult = appUserMapper.selectPage(reqVO);
+        return new PageResult<>(convertToRespVOList(pageResult.getList()), pageResult.getTotal());
+    }
+
+    @Override
+    public void auditUser(AppUserAuditReqVO reqVO) {
+        AppUserDO user = appUserMapper.selectById(reqVO.getUserId());
+        if (user == null) {
+            throw exception(APP_USER_NOT_FOUND);
+        }
+        AppUserDO updateDO = AppUserDO.builder()
+                .id(reqVO.getUserId())
+                .auditStatus(reqVO.getAuditStatus())
+                .build();
+        appUserMapper.updateById(updateDO);
+        log.info("[AppUser] 审核用户, userId={}, auditStatus={}", reqVO.getUserId(), reqVO.getAuditStatus());
+    }
+
+    @Override
+    public void disableUser(Long userId) {
+        AppUserDO user = appUserMapper.selectById(userId);
+        if (user == null) {
+            throw exception(APP_USER_NOT_FOUND);
+        }
+        AppUserDO updateDO = AppUserDO.builder()
+                .id(userId)
+                .status(1)
+                .build();
+        appUserMapper.updateById(updateDO);
+        log.info("[AppUser] 禁用用户, userId={}", userId);
+    }
+
+    @Override
+    public void enableUser(Long userId) {
+        AppUserDO user = appUserMapper.selectById(userId);
+        if (user == null) {
+            throw exception(APP_USER_NOT_FOUND);
+        }
+        AppUserDO updateDO = AppUserDO.builder()
+                .id(userId)
+                .status(0)
+                .build();
+        appUserMapper.updateById(updateDO);
+        log.info("[AppUser] 恢复用户, userId={}", userId);
+    }
+
+    @Override
+    public void resetPassword(AppUserResetPasswordReqVO reqVO) {
+        AppUserDO user = appUserMapper.selectById(reqVO.getUserId());
+        if (user == null) {
+            throw exception(APP_USER_NOT_FOUND);
+        }
+        AppUserDO updateDO = AppUserDO.builder()
+                .id(reqVO.getUserId())
+                .password(passwordEncoder.encode(reqVO.getNewPassword()))
+                .build();
+        appUserMapper.updateById(updateDO);
+        log.info("[AppUser] 重置用户密码, userId={}", reqVO.getUserId());
+    }
+
+    @Override
+    public List<AppUserRespVO> exportUsers(AppUserPageReqVO reqVO) {
+        List<AppUserDO> list = appUserMapper.selectList();
+        return convertToRespVOList(list);
+    }
+
+    /**
+     * 转换为响应VO列表
+     */
+    private List<AppUserRespVO> convertToRespVOList(List<AppUserDO> list) {
+        return list.stream().map(user -> {
+            AppUserRespVO vo = BeanUtils.toBean(user, AppUserRespVO.class);
+            // 设置审核状态文本
+            UserAuditStatusEnum auditStatusEnum = UserAuditStatusEnum.getByStatus(user.getAuditStatus());
+            vo.setAuditStatusText(auditStatusEnum != null ? auditStatusEnum.getText() : "未知");
+            // 设置用户状态文本
+            vo.setStatusText(user.getStatus() != null && user.getStatus() == 1 ? "禁用" : "正常");
+            return vo;
+        }).collect(Collectors.toList());
     }
 }

@@ -434,6 +434,7 @@ import { MobileFormSubmissionApi } from '@/api/fabaosi/mobile-form-submission'
 import type { FormDetailFieldVO, FormDetailVO } from '@/api/fabaosi/form'
 import { showSuccessToast, showToast } from 'vant'
 import { checkAndRedirectToLogin, getCurrentUser } from '@/utils/mobile-auth'
+import { autoFillFormFields } from '@/utils/user-profile-mapping'
 
 defineOptions({ name: 'MobileActivityDetail' })
 
@@ -643,36 +644,9 @@ const getDisplayLabel = (field: FormDetailFieldVO, value: any): string => {
 const initFormData = (formDetail: FormDetailVO) => {
   Object.keys(formData).forEach((key) => delete formData[key])
   
-  // 获取登录用户信息
+  // 获取登录用户信息，使用统一映射配置自动填充
   const currentUser = getCurrentUser()
-  
-  formDetail.fields.forEach((field) => {
-    const fieldKey = 'field_' + field.fieldCode
-    const fieldCode = field.fieldCode.toLowerCase()
-    
-    // 自动填充姓名和手机号
-    if (currentUser) {
-      // 姓名匹配：字段代码包含 name、姓名、xingming 等
-      if (fieldCode.includes('name') || fieldCode.includes('姓名') || fieldCode.includes('xingming')) {
-        formData[fieldKey] = currentUser.name || ''
-        return
-      }
-      // 手机号匹配：字段代码包含 mobile、phone、tel、手机号 等
-      if (fieldCode.includes('mobile') || fieldCode.includes('phone') || fieldCode.includes('tel') || fieldCode.includes('手机')) {
-        formData[fieldKey] = currentUser.mobile || ''
-        return
-      }
-    }
-    
-    // 其他字段使用默认值
-    if (field.widgetType === 'CHECKBOX') {
-      formData[fieldKey] = []
-    } else if (field.defaultValue) {
-      formData[fieldKey] = field.defaultValue
-    } else {
-      formData[fieldKey] = ''
-    }
-  })
+  autoFillFormFields(formDetail.fields, currentUser, formData)
 }
 
 const loadRegistrationForm = async () => {

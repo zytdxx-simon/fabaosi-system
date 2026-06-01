@@ -46,6 +46,8 @@ export interface UserProfileVO {
   nickname: string
   gender: string
   birthday: string
+  education: string
+  address: string
   buddhistExperience: string
   avatar: string
 }
@@ -141,6 +143,8 @@ export interface UpdateProfileReqVO {
   avatar?: string
   birthday?: string
   gender?: string
+  education?: string
+  address?: string
   buddhistExperience?: string
 }
 

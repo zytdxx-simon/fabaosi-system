@@ -35,6 +35,13 @@ public class AppUserUpdateReqVO {
     @Schema(description = "性别：male-男 female-女", example = "male")
     private String gender;
 
+    @Schema(description = "文化程度（字典：fabaosi_education）", example = "bachelor")
+    private String education;
+
+    @Schema(description = "地址", example = "北京市朝阳区XX路XX号")
+    @Size(max = 200, message = "地址长度不能超过200个字符")
+    private String address;
+
     @Schema(description = "学佛经历", example = "学佛5年")
     @Size(max = 500, message = "学佛经历长度不能超过500个字符")
     private String buddhistExperience;

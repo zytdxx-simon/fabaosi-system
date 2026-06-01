@@ -1,10 +1,14 @@
 package com.qinlan.module.fabaosi.service.appuser;
 
+import cn.iocoder.yudao.framework.common.pojo.PageResult;
+import com.qinlan.module.fabaosi.controller.admin.appuser.vo.*;
 import com.qinlan.module.fabaosi.controller.app.user.vo.AppUserLoginReqVO;
 import com.qinlan.module.fabaosi.controller.app.user.vo.AppUserLoginRespVO;
 import com.qinlan.module.fabaosi.controller.app.user.vo.AppUserRegisterReqVO;
 import com.qinlan.module.fabaosi.controller.app.user.vo.AppUserUpdateReqVO;
 import com.qinlan.module.fabaosi.dal.dataobject.appuser.AppUserDO;
+
+import java.util.List;
 
 /**
  * 移动端用户服务接口
@@ -47,4 +51,34 @@ public interface AppUserService {
      * 更新用户信息
      */
     void updateUser(AppUserUpdateReqVO reqVO);
+
+    /**
+     * 分页查询用户列表（管理后台）
+     */
+    PageResult<AppUserRespVO> getUserPage(AppUserPageReqVO reqVO);
+
+    /**
+     * 审核用户
+     */
+    void auditUser(AppUserAuditReqVO reqVO);
+
+    /**
+     * 禁用用户
+     */
+    void disableUser(Long userId);
+
+    /**
+     * 恢复用户
+     */
+    void enableUser(Long userId);
+
+    /**
+     * 重置用户密码
+     */
+    void resetPassword(AppUserResetPasswordReqVO reqVO);
+
+    /**
+     * 导出用户列表
+     */
+    List<AppUserRespVO> exportUsers(AppUserPageReqVO reqVO);
 }

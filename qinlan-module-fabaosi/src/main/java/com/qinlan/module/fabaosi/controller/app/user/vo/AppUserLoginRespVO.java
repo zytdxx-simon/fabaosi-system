@@ -31,6 +31,18 @@ public class AppUserLoginRespVO {
     @Schema(description = "昵称", example = "法友张三")
     private String nickname;
 
+    @Schema(description = "性别：male-男 female-女", example = "male")
+    private String gender;
+
+    @Schema(description = "出生年月日", example = "1990-01-01")
+    private String birthday;
+
+    @Schema(description = "文化程度（字典：fabaosi_education）", example = "bachelor")
+    private String education;
+
+    @Schema(description = "地址", example = "北京市朝阳区XX路XX号")
+    private String address;
+
     @Schema(description = "Token过期时间", requiredMode = Schema.RequiredMode.REQUIRED)
     private LocalDateTime expiresTime;
 }

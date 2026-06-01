@@ -89,8 +89,8 @@
           <van-field
             v-model="form.birthday"
             name="birthday"
-            label="生日"
-            placeholder="请选择生日（选填）"
+            label="出生年月日"
+            placeholder="请选择出生年月日（选填）"
             is-link
             readonly
             @click="showDatePicker = true"
@@ -99,13 +99,39 @@
 
         <div class="form-group">
           <van-field
-            :model-value="form.gender === 'male' ? '男' : form.gender === 'female' ? '女' : ''"
+            v-model="form.genderText"
             name="gender"
             label="性别"
             placeholder="请选择性别（选填）"
             is-link
             readonly
             @click="showGenderPicker = true"
+          />
+        </div>
+
+        <div class="form-group">
+          <van-field
+            v-model="form.educationText"
+            name="education"
+            label="文化程度"
+            placeholder="请选择文化程度（选填）"
+            is-link
+            readonly
+            @click="showEducationPicker = true"
+          />
+        </div>
+
+        <div class="form-group">
+          <van-field
+            v-model="form.address"
+            name="address"
+            label="地址"
+            placeholder="请输入地址（选填）"
+            rows="2"
+            autosize
+            type="textarea"
+            maxlength="200"
+            show-word-limit
           />
         </div>
 
@@ -163,6 +189,15 @@
       />
     </van-popup>
 
+    <!-- 文化程度选择器 -->
+    <van-popup v-model:show="showEducationPicker" position="bottom" round>
+      <van-picker
+        :columns="educationPickerColumns"
+        @confirm="onEducationConfirm"
+        @cancel="showEducationPicker = false"
+      />
+    </van-popup>
+
     <!-- 错误提示弹层 -->
     <transition name="logout-fade">
       <div v-if="showErrorDialog" class="error-mask" @click.self="closeErrorDialog">
@@ -201,9 +236,10 @@
 </template>
 
 <script setup lang="ts">
-import { reactive, ref } from 'vue'
+import { reactive, ref, onMounted, computed } from 'vue'
 import { useRouter, useRoute } from 'vue-router'
 import { MobileAuthApi } from '@/api/fabaosi/mobile-auth'
+import { MobileDictApi, type DictDataItem } from '@/api/fabaosi/mobile-dict'
 import { setMobileToken } from '@/utils/mobile-auth'
 import { showToast } from 'vant'
 
@@ -216,6 +252,7 @@ const showPassword = ref(false)
 const showConfirmPassword = ref(false)
 const showDatePicker = ref(false)
 const showGenderPicker = ref(false)
+const showEducationPicker = ref(false)
 
 // 错误提示弹层
 const showErrorDialog = ref(false)
@@ -229,6 +266,10 @@ const form = reactive({
   confirmPassword: '',
   birthday: '',
   gender: '',
+  genderText: '',
+  education: '',
+  educationText: '',
+  address: '',
   buddhistExperience: ''
 })
 
@@ -243,6 +284,17 @@ const genderOptions = ref([
   { text: '女', value: 'female' }
 ])
 
+// 文化程度选项
+const educationOptions = ref<DictDataItem[]>([])
+
+// 文化程度选择器 columns
+const educationPickerColumns = computed(() => {
+  return educationOptions.value.map(item => ({
+    text: item.label,
+    value: item.value
+  }))
+})
+
 const onDateConfirm = ({ selectedValues }: any) => {
   if (selectedValues) {
     const year = selectedValues[0]
@@ -256,8 +308,17 @@ const onDateConfirm = ({ selectedValues }: any) => {
 const onGenderConfirm = ({ selectedOptions }: any) => {
   if (selectedOptions && selectedOptions[0]) {
     form.gender = selectedOptions[0].value
+    form.genderText = selectedOptions[0].text
   }
   showGenderPicker.value = false
+}
+
+const onEducationConfirm = ({ selectedOptions }: any) => {
+  if (selectedOptions && selectedOptions[0]) {
+    form.education = selectedOptions[0].value
+    form.educationText = selectedOptions[0].text
+  }
+  showEducationPicker.value = false
 }
 
 const onRegister = async () => {
@@ -275,6 +336,8 @@ const onRegister = async () => {
       password: form.password,
       birthday: form.birthday || undefined,
       gender: form.gender || undefined,
+      education: form.education || undefined,
+      address: form.address || undefined,
       buddhistExperience: form.buddhistExperience || undefined
     })
 
@@ -340,6 +403,20 @@ const goToLogin = () => {
 const closeErrorDialog = () => {
   showErrorDialog.value = false
 }
+
+// 加载文化程度字典数据
+const loadEducationDict = async () => {
+  try {
+    educationOptions.value = await MobileDictApi.getDictDataByType('fabaosi_education')
+  } catch (error) {
+    console.error('加载文化程度字典失败:', error)
+  }
+}
+
+// 组件挂载时加载字典
+onMounted(() => {
+  loadEducationDict()
+})
 </script>
 
 <style scoped lang="scss">

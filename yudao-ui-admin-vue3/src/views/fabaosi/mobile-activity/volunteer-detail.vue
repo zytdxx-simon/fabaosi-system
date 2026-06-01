@@ -215,6 +215,8 @@ import { ref, onMounted, reactive, computed } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { showToast } from 'vant'
 import { MobileRecruitmentApi, type FormFieldVO, type FormDetailVO, type MobileVolunteerRecruitVO } from '@/api/fabaosi/mobile-recruitment'
+import { getCurrentUser } from '@/utils/mobile-auth'
+import { autoFillFormFields } from '@/utils/user-profile-mapping'
 
 defineOptions({ name: 'MobileVolunteerDetail' })
 
@@ -335,13 +337,10 @@ const openApplyForm = async (formId: number) => {
     // 清空表单数据
     Object.keys(applyFormData).forEach(key => delete applyFormData[key])
 
-    // 自动填充默认值
+    // 使用统一映射配置自动填充用户信息 + 默认值
+    const currentUser = getCurrentUser()
     if (applyForm.value?.fields) {
-      for (const field of applyForm.value.fields) {
-        if (field.defaultValue) {
-          applyFormData['field_' + field.fieldCode] = field.defaultValue
-        }
-      }
+      autoFillFormFields(applyForm.value.fields, currentUser, applyFormData)
     }
   } catch (error) {
     console.error('加载报名表单失败:', error)

@@ -20,6 +20,10 @@ interface TokenData {
   name: string
   mobile: string
   nickname: string
+  gender: string
+  birthday: string
+  education: string
+  address: string
   expiresTime: string
 }
 
@@ -61,6 +65,10 @@ export const setMobileToken = (loginData: LoginRespVO): void => {
     name: loginData.name,
     mobile: loginData.mobile,
     nickname: loginData.nickname,
+    gender: loginData.gender || '',
+    birthday: loginData.birthday || '',
+    education: loginData.education || '',
+    address: loginData.address || '',
     expiresTime: loginData.expiresTime
   }
   

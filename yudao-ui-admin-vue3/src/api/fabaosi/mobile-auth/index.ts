@@ -47,6 +47,10 @@ export interface LoginRespVO {
   name: string
   mobile: string
   nickname: string
+  gender: string
+  birthday: string
+  education: string
+  address: string
   expiresTime: string
 }
 
@@ -57,6 +61,8 @@ export interface RegisterReqVO {
   password: string
   birthday?: string
   gender?: string
+  education?: string
+  address?: string
   buddhistExperience?: string
 }
 

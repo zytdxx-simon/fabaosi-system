@@ -374,7 +374,12 @@ LoadModule proxy_http_module modules/mod_proxy_http.so
 │ www.tenant1.com → Apache反代 → 后端(Host头识别租户)  │  ← 无路径前缀
 │ www.tenant2.com → Apache反代 → 后端(Host头识别租户)  │
 └──────────────────────────────────────────────────┘
-
+mobile 手机号，
+name  姓名，
+sex  性别，
+birthday 生日，
+education 文化程度，
+address 地址。
 
 14:01
 15:22

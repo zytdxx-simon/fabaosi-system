@@ -181,6 +181,8 @@ import { FormApi, FormDetailFieldVO, FormDetailVO } from '@/api/fabaosi/form'
 import { FormSubmissionApi } from '@/api/fabaosi/formsubmission'
 import { showToast, showSuccessToast } from 'vant'
 import { getStrDictOptions } from '@/utils/dict'
+import { getCurrentUser } from '@/utils/mobile-auth'
+import { autoFillFormFields } from '@/utils/user-profile-mapping'
 
 defineOptions({ name: 'MobileActivityRegistration' })
 
@@ -220,17 +222,9 @@ onMounted(async () => {
       const formDetail = await FormApi.detail(activity.value.registrationFormId)
       registrationForm.value = formDetail
       
-      // 初始化表单数据
-      formDetail.fields.forEach(field => {
-        const fieldKey = 'field_' + field.fieldCode
-        if (field.widgetType === 'CHECKBOX') {
-          formData[fieldKey] = []
-        } else if (field.defaultValue) {
-          formData[fieldKey] = field.defaultValue
-        } else {
-          formData[fieldKey] = ''
-        }
-      })
+      // 初始化表单数据（使用统一映射配置自动填充用户信息）
+      const currentUser = getCurrentUser()
+      autoFillFormFields(formDetail.fields, currentUser, formData)
     } else {
       showToast('该活动无需报名')
       router.back()

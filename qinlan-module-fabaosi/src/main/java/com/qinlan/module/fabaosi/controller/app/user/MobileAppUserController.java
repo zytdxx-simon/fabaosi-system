@@ -88,6 +88,8 @@ public class MobileAppUserController {
         respVO.setNickname(user.getNickname());
         respVO.setGender(user.getGender());
         respVO.setBirthday(user.getBirthday());
+        respVO.setEducation(user.getEducation());
+        respVO.setAddress(user.getAddress());
         respVO.setBuddhistExperience(user.getBuddhistExperience());
         respVO.setAvatar(user.getAvatar());
         return success(respVO);

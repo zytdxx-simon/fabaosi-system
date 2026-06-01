@@ -35,6 +35,12 @@ public class AppUserRegisterReqVO {
     @Schema(description = "性别：male-男 female-女", example = "male")
     private String gender;
 
+    @Schema(description = "文化程度（字典：fabaosi_education）", example = "bachelor")
+    private String education;
+
+    @Schema(description = "地址", example = "北京市朝阳区XX路XX号")
+    private String address;
+
     @Schema(description = "学佛经历", example = "归依弟子，修学净土法门5年")
     private String buddhistExperience;
 }
