@@ -14,6 +14,9 @@ import static cn.iocoder.yudao.framework.common.util.date.DateUtils.FORMAT_YEAR_
 @Data
 public class FormSubmissionPageReqVO extends PageParam {
 
+    @Schema(description = "表单类型", example = "accommodation")
+    private String formType;
+
     @Schema(description = "表单编号", requiredMode = Schema.RequiredMode.REQUIRED, example = "1024")
     private Long formId;
 

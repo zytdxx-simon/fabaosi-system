@@ -1,7 +1,7 @@
 <template>
   <el-dialog
     v-model="dialogVisible"
-    :title="`${recruitmentData?.title} - 应聘列表`"
+    :title="`${recruitmentData?.title} - ${actionLabel}列表`"
     width="92%"
     top="5vh"
     class="submission-list-dialog"
@@ -17,7 +17,7 @@
           :loading="exportLoading"
           @click="handleExport"
         >
-          <Icon icon="ep:download" class="mr-5px" /> 导出应聘信息
+          <Icon icon="ep:download" class="mr-5px" /> 导出{{ actionLabel }}信息
         </el-button>
         <el-button
           type="primary"
@@ -55,7 +55,7 @@
           :key="field.fieldCode"
           :label="field.label"
           align="center"
-          min-width="120"
+          :min-width="getColumnMinWidth(field)"
         >
           <template #default="scope">
             {{ formatFieldValue(field, scope.row.valueMap?.[field.fieldCode]) }}
@@ -120,7 +120,7 @@
   <!-- 拒绝对话框 -->
   <el-dialog
     v-model="rejectDialogVisible"
-    :title="selectedIds.length > 1 ? '批量拒绝' : '拒绝应聘'"
+    :title="selectedIds.length > 1 ? '批量拒绝' : `拒绝${actionLabel}`"
     width="500px"
     :close-on-click-modal="false"
   >
@@ -132,7 +132,7 @@
       class="mb-15px"
     >
       <template #default>
-        确定要拒绝此应聘吗？
+        确定要拒绝此{{ actionLabel }}吗？
       </template>
     </el-alert>
     <el-form label-width="100px">
@@ -157,9 +157,16 @@ import { ref, reactive } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { FormSubmissionApi } from '@/api/fabaosi/formsubmission'
 import { FormApi, FormDetailVO } from '@/api/fabaosi/form'
-import { RecruitmentVO } from '@/api/fabaosi/recruitment'
 import download from '@/utils/download'
 import { getStrDictOptions } from '@/utils/dict'
+
+// 通用招募数据（兼容 RecruitmentVO 和 VolunteerRecruitVO）
+interface RecruitData {
+  id?: number
+  title: string
+  formId?: number
+  formName?: string
+}
 
 defineOptions({ name: 'RecruitmentSubmissionListDialog' })
 
@@ -173,11 +180,12 @@ const SUBMISSION_STATUS = {
 const dialogVisible = ref(false)
 const loading = ref(false)
 const exportLoading = ref(false)
-const recruitmentData = ref<RecruitmentVO>()
+const recruitmentData = ref<RecruitData>()
+const actionLabel = ref('应聘') // 操作标签（应聘/报名）
 const submissionList = ref<any[]>([])
 const total = ref(0)
 const registrationForm = ref<FormDetailVO | null>(null)
-const selectedIds = ref<number[]>([]) // 选中的应聘ID列表
+const selectedIds = ref<number[]>([]) // 选中的ID列表
 const rejectDialogVisible = ref(false) // 拒绝对话框
 const rejectReason = ref('') // 拒绝原因
 
@@ -185,7 +193,7 @@ const queryParams = reactive({
   pageNo: 1,
   pageSize: 10,
   formId: undefined as number | undefined,
-  bizType: 'recruitment',
+  bizType: 'recruitment' as string,
   bizId: undefined as number | undefined
 })
 
@@ -193,10 +201,12 @@ const queryParams = reactive({
 const dynamicColumns = ref<any[]>([])
 
 /** 打开对话框 */
-const open = async (recruitment: RecruitmentVO) => {
+const open = async (recruitment: RecruitData, bizType?: string, label?: string) => {
   recruitmentData.value = recruitment
+  actionLabel.value = label || '应聘'
   queryParams.formId = recruitment.formId
   queryParams.bizId = recruitment.id
+  queryParams.bizType = bizType || 'recruitment'
   queryParams.pageNo = 1
   dialogVisible.value = true
   
@@ -239,6 +249,11 @@ const getList = async () => {
 const formatFieldValue = (field: any, value: any) => {
   if (!value && value !== 0) return '-'
   
+  // 日期/时间类型：将时间戳或数字转换为可读日期
+  if (field.widgetType === 'DATE' || field.widgetType === 'DATETIME') {
+    return formatDateValue(value)
+  }
+  
   // 复选框：解析JSON
   if (field.widgetType === 'CHECKBOX') {
     try {
@@ -264,6 +279,44 @@ const formatFieldValue = (field: any, value: any) => {
   }
   
   return value
+}
+
+/** 将值格式化为日期字符串 */
+const formatDateValue = (value: any): string => {
+  if (!value) return '-'
+  // 如果是数字（毫秒时间戳），转换为日期
+  const num = Number(value)
+  if (!isNaN(num) && num > 0) {
+    const d = new Date(num)
+    if (!isNaN(d.getTime())) {
+      const y = d.getFullYear()
+      const m = String(d.getMonth() + 1).padStart(2, '0')
+      const day = String(d.getDate()).padStart(2, '0')
+      return `${y}-${m}-${day}`
+    }
+  }
+  // 如果已经是日期字符串，直接返回
+  if (typeof value === 'string' && value.includes('-')) {
+    return value.split(/[\sT]/)[0]
+  }
+  return String(value)
+}
+
+/** 根据字段类型动态计算列宽 */
+const getColumnMinWidth = (field: any): number | string => {
+  const label = field.label || ''
+  const code = (field.fieldCode || '').toLowerCase()
+  // 身份证号等长文本字段需要更大宽度
+  if (code.includes('idcard') || code.includes('identity') || code.includes('shenfenzheng')
+      || label.includes('身份证')) {
+    return 200
+  }
+  // 工作经历等长文本
+  if (code.includes('experience') || code.includes('jingli') || code.includes('工作经历')
+      || code.includes('description') || code.includes('remark')) {
+    return 180
+  }
+  return 120
 }
 
 /** 解析选项 */
@@ -309,7 +362,7 @@ const handleReject = async (row: any) => {
 /** 通过应聘 */
 const handleApprove = async (row: any) => {
   try {
-    await ElMessageBox.confirm('确定要通过此应聘吗？', '提示', {
+    await ElMessageBox.confirm(`确定要通过此${actionLabel.value}吗？`, '提示', {
       confirmButtonText: '确定',
       cancelButtonText: '取消',
       type: 'warning'
@@ -338,7 +391,7 @@ const handleExport = async () => {
       bizType: queryParams.bizType,
       bizId: queryParams.bizId
     })
-    download.excel(data, `${recruitmentData.value?.title}_应聘信息.xls`)
+    download.excel(data, `${recruitmentData.value?.title}_${actionLabel.value}信息.xls`)
     ElMessage.success('导出成功')
   } catch (error) {
     console.error('导出失败:', error)
@@ -370,7 +423,7 @@ const handleBatchApprove = async () => {
   }
   
   try {
-    await ElMessageBox.confirm(`确定要通过选中的 ${selectedIds.value.length} 条应聘吗？`, '提示', {
+    await ElMessageBox.confirm(`确定要通过选中的 ${selectedIds.value.length} 条${actionLabel.value}吗？`, '提示', {
       confirmButtonText: '确定',
       cancelButtonText: '取消',
       type: 'warning'

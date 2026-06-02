@@ -114,7 +114,7 @@
           <span>{{ formatDateTime(scope.row.lastLoginTime) }}</span>
         </template>
       </el-table-column>
-      <el-table-column align="center" fixed="right" label="操作" width="180">
+      <el-table-column align="center" fixed="right" label="操作" width="260">
         <template #default="scope">
           <el-button
             v-if="scope.row.auditStatus === 'PENDING'"

@@ -15,7 +15,7 @@ public interface FormSubmissionMapper extends BaseMapperX<FormSubmissionDO> {
     default PageResult<FormSubmissionDO> selectPage(FormSubmissionPageReqVO reqVO,
                                                     Collection<Long> filteredIdsOrNull) {
         LambdaQueryWrapperX<FormSubmissionDO> wrapper = new LambdaQueryWrapperX<FormSubmissionDO>()
-                .eq(FormSubmissionDO::getFormId, reqVO.getFormId())
+                .eqIfPresent(FormSubmissionDO::getFormId, reqVO.getFormId())
                 .eqIfPresent(FormSubmissionDO::getBizType, reqVO.getBizType())
                 .eqIfPresent(FormSubmissionDO::getBizId, reqVO.getBizId())
                 .eqIfPresent(FormSubmissionDO::getSubmitterUserId, reqVO.getSubmitterUserId())

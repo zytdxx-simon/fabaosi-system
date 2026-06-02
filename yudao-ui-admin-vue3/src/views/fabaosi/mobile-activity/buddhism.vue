@@ -1,7 +1,5 @@
 <template>
   <div class="mobile-buddhism">
-    <van-nav-bar title="佛事" />
-
     <main class="page-content">
       <section class="panel">
         <h2>佛事活动</h2>

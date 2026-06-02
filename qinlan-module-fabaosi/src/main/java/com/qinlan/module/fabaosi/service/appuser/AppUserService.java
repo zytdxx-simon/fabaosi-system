@@ -6,6 +6,7 @@ import com.qinlan.module.fabaosi.controller.app.user.vo.AppUserLoginReqVO;
 import com.qinlan.module.fabaosi.controller.app.user.vo.AppUserLoginRespVO;
 import com.qinlan.module.fabaosi.controller.app.user.vo.AppUserRegisterReqVO;
 import com.qinlan.module.fabaosi.controller.app.user.vo.AppUserUpdateReqVO;
+import com.qinlan.module.fabaosi.controller.app.user.vo.AppUserUpdatePasswordReqVO;
 import com.qinlan.module.fabaosi.dal.dataobject.appuser.AppUserDO;
 
 import java.util.List;
@@ -73,9 +74,14 @@ public interface AppUserService {
     void enableUser(Long userId);
 
     /**
-     * 重置用户密码
+     * 重置用户密码（管理员操作）
      */
     void resetPassword(AppUserResetPasswordReqVO reqVO);
+
+    /**
+     * 用户自行修改密码
+     */
+    void updatePassword(Long userId, AppUserUpdatePasswordReqVO reqVO);
 
     /**
      * 导出用户列表

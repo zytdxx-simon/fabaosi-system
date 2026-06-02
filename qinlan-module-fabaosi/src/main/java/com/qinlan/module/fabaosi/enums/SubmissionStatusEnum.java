@@ -13,6 +13,9 @@ public interface SubmissionStatusEnum {
     
     /** 已拒绝 */
     Integer REJECTED = 2;
+
+    /** 已完成（处理完成） */
+    Integer COMPLETED = 3;
     
     /**
      * 获取状态显示名称
@@ -28,6 +31,8 @@ public interface SubmissionStatusEnum {
                 return "已通过";
             case 2:
                 return "已拒绝";
+            case 3:
+                return "已完成";
             default:
                 return "未知";
         }

@@ -26,11 +26,23 @@ public class FormSubmissionRespVO {
     @Schema(description = "提交人编号")
     private Long submitterUserId;
 
+    @Schema(description = "提交人姓名")
+    private String submitterName;
+
+    @Schema(description = "提交人手机号")
+    private String submitterMobile;
+
     @Schema(description = "提交时间")
     private LocalDateTime submitTime;
 
-    @Schema(description = "状态：0-待审核，1-已通过，2-已拒绝")
+    @Schema(description = "状态：0-待审核，1-已通过，2-已拒绝，3-已完成")
     private Integer status;
+
+    @Schema(description = "状态文本")
+    private String statusText;
+
+    @Schema(description = "处理备注")
+    private String remark;
 
     @Schema(description = "是否在黑名单中")
     private Boolean isBlacklisted;

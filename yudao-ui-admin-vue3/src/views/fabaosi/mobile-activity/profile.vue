@@ -1,10 +1,5 @@
 <template>
   <div class="mobile-profile">
-    <header class="profile-header">
-      <h1 class="header-title">我的</h1>
-     <!-- <button class="setting-btn" type="button" @click="goToSettings">设置</button>-->
-    </header>
-
     <main class="scroll-container" v-loading="loading">
       <section class="user-card">
         <div class="user-info">
@@ -24,7 +19,10 @@
             <div class="user-dharma">法名：{{ userInfo.nickname || '' }}</div>
             <div class="user-phone">{{ maskMobile(userInfo.mobile) || '138****8888' }}</div>
           </div>
-          <button class="edit-btn" type="button" @click="goToEdit">编辑</button>
+          <div class="action-buttons">
+            <button class="edit-btn" type="button" @click="goToEdit">编辑</button>
+            <button class="edit-btn" type="button" @click="openPasswordDialog">密码</button>
+          </div>
         </div>
 
         <div class="stats-row">
@@ -531,6 +529,145 @@
       />
     </van-popup>
 
+    <!-- 信息上报弹层 -->
+    <van-popup
+      v-model:show="feedbackVisible"
+      class="accommodation-popup-shell"
+      position="bottom"
+      round
+      :close-on-click-overlay="false"
+      @click-overlay="onFeedbackCancel"
+    >
+      <div class="accommodation-popup">
+        <div class="popup-header">
+          <h2 class="popup-title">信息上报</h2>
+          <button class="popup-close" type="button" @click="onFeedbackCancel" :disabled="feedbackSubmitLoading">
+            <van-icon name="cross" size="20" />
+          </button>
+        </div>
+        
+        <div class="popup-body" v-if="!feedbackSubmitted">
+          <div v-if="formLoading" class="form-loading">
+            <van-loading size="24" color="#a64d08" />
+            <span>加载信息上报表单...</span>
+          </div>
+          
+          <div v-else-if="feedbackForm && feedbackForm.fields">
+            <div v-if="feedbackError" class="form-error-message">
+              <van-icon name="warning-o" size="16" />
+              <span>{{ feedbackError }}</span>
+            </div>
+            
+            <div class="form-body">
+            <div v-for="field in feedbackForm.fields" :key="field.fieldCode" class="form-field">
+              <div class="form-field-header">
+                <label class="form-field-label">
+                  {{ field.label }}
+                  <span v-if="field.required" class="form-field-required">*</span>
+                </label>
+              </div>
+              
+              <van-field
+                v-if="field.widgetType === 'TEXT' || field.widgetType === 'TEXTAREA'"
+                v-model="feedbackFormData['field_' + field.fieldCode]"
+                :placeholder="field.placeholder || '请输入' + field.label"
+                :type="field.widgetType === 'TEXTAREA' ? 'textarea' : 'text'"
+                :rows="field.widgetType === 'TEXTAREA' ? 3 : 1"
+                :required="field.required"
+              />
+              
+              <van-field
+                v-else-if="field.widgetType === 'NUMBER'"
+                v-model="feedbackFormData['field_' + field.fieldCode]"
+                :placeholder="field.placeholder || '请输入' + field.label"
+                type="number"
+                :required="field.required"
+              />
+              
+              <van-field
+                v-else-if="field.widgetType === 'DATE' || field.widgetType === 'DATETIME'"
+                v-model="feedbackFormData['field_' + field.fieldCode]"
+                :placeholder="field.placeholder || '请选择' + field.label"
+                readonly
+                clickable
+                is-link
+                :required="field.required"
+                @click="openFeedbackDatePicker(field)"
+              />
+              
+              <van-field
+                v-else-if="field.widgetType === 'SELECT'"
+                :model-value="getFeedbackDisplayLabel(field, feedbackFormData['field_' + field.fieldCode])"
+                :placeholder="field.placeholder || '请选择' + field.label"
+                readonly
+                clickable
+                is-link
+                :required="field.required"
+                @click="openFeedbackPicker(field)"
+              />
+              
+              <div v-else-if="field.widgetType === 'RADIO'" class="radio-group">
+                <van-radio-group v-model="feedbackFormData['field_' + field.fieldCode]" direction="horizontal">
+                  <van-radio v-for="opt in parseFeedbackOptions(field)" :key="opt.value" :name="opt.value">
+                    {{ opt.text }}
+                  </van-radio>
+                </van-radio-group>
+              </div>
+              
+              <div v-else-if="field.widgetType === 'CHECKBOX'" class="checkbox-group">
+                <van-checkbox-group v-model="feedbackFormData['field_' + field.fieldCode]" direction="horizontal">
+                  <van-checkbox v-for="opt in parseFeedbackOptions(field)" :key="opt.value" :name="opt.value">
+                    {{ opt.text }}
+                  </van-checkbox>
+                </van-checkbox-group>
+              </div>
+              
+              <van-field
+                v-else
+                v-model="feedbackFormData['field_' + field.fieldCode]"
+                :placeholder="field.placeholder || '请输入' + field.label"
+                type="text"
+                :required="field.required"
+              />
+            </div>
+          </div>
+          </div>
+        </div>
+        
+        <div v-else class="form-success">
+          <van-icon name="checked" size="48" color="#07c160" />
+          <p>信息上报已提交!</p>
+        </div>
+        
+        <div class="popup-footer" v-if="feedbackForm && !feedbackSubmitted">
+          <button class="submit-btn" type="button" :disabled="feedbackSubmitLoading || formLoading" @click="onFeedbackSubmit">
+            {{ feedbackSubmitLoading ? '提交中...' : '提交' }}
+          </button>
+        </div>
+        <div class="popup-footer" v-else-if="feedbackSubmitted">
+          <button class="submit-btn" type="button" @click="onFeedbackClose">关闭</button>
+        </div>
+      </div>
+    </van-popup>
+
+    <!-- 信息上报选择器 -->
+    <van-popup v-model:show="feedbackPickerVisible" position="bottom" round>
+      <van-picker
+        :columns="feedbackPickerOptions"
+        @confirm="onFeedbackPickerConfirm"
+        @cancel="feedbackPickerVisible = false"
+      />
+    </van-popup>
+
+    <!-- 信息上报日期选择器 -->
+    <van-popup v-model:show="feedbackDatePickerVisible" position="bottom" round>
+      <van-date-picker
+        v-model="feedbackSelectedDate"
+        @confirm="onFeedbackDateConfirm"
+        @cancel="feedbackDatePickerVisible = false"
+      />
+    </van-popup>
+
     <!-- 查看全部住宿申请弹层 -->
     <van-popup
       v-model:show="accommodationListVisible"
@@ -615,6 +752,97 @@
       </div>
     </van-popup>
 
+    <!-- 修改密码弹层 -->
+    <van-popup
+      v-model:show="passwordVisible"
+      class="accommodation-popup-shell"
+      position="bottom"
+      round
+      :close-on-click-overlay="false"
+      @click-overlay="onPasswordCancel"
+    >
+      <div class="accommodation-popup">
+        <div class="popup-header">
+          <h2 class="popup-title">修改密码</h2>
+          <button class="popup-close" type="button" @click="onPasswordCancel" :disabled="passwordSubmitLoading">
+            <van-icon name="cross" size="20" />
+          </button>
+        </div>
+        
+        <div class="popup-body" v-if="!passwordSubmitted">
+          <!-- 错误提示 -->
+          <div v-if="passwordError" class="form-error-message">
+            <van-icon name="warning-o" size="16" />
+            <span>{{ passwordError }}</span>
+          </div>
+          
+          <div class="form-body">
+            <div class="form-field">
+              <div class="form-field-header">
+                <label class="form-field-label">
+                  旧密码
+                  <span class="form-field-required">*</span>
+                </label>
+              </div>
+              <van-field
+                v-model="passwordForm.oldPassword"
+                placeholder="请输入旧密码"
+                type="password"
+                required
+              />
+            </div>
+            
+            <div class="form-field">
+              <div class="form-field-header">
+                <label class="form-field-label">
+                  新密码
+                  <span class="form-field-required">*</span>
+                </label>
+              </div>
+              <van-field
+                v-model="passwordForm.newPassword"
+                placeholder="请输入新密码（至少6位）"
+                type="password"
+                required
+              />
+            </div>
+            
+            <div class="form-field">
+              <div class="form-field-header">
+                <label class="form-field-label">
+                  重复新密码
+                  <span class="form-field-required">*</span>
+                </label>
+              </div>
+              <van-field
+                v-model="passwordForm.confirmPassword"
+                placeholder="请再次输入新密码"
+                type="password"
+                required
+              />
+            </div>
+          </div>
+        </div>
+        
+        <!-- 提交成功 -->
+        <div v-else class="form-success">
+          <van-icon name="checked" size="48" color="#07c160" />
+          <p>密码修改成功!</p>
+        </div>
+        
+        <div class="popup-footer" v-if="!passwordSubmitted">
+          <button
+            class="submit-btn"
+            type="button"
+            :disabled="passwordSubmitLoading"
+            @click="onPasswordSubmit"
+          >
+            {{ passwordSubmitLoading ? '提交中...' : '确认修改' }}
+          </button>
+        </div>
+      </div>
+    </van-popup>
+
     <MobileTabbar active="/mobile/profile" />
   </div>
 </template>
@@ -626,6 +854,7 @@ import { showToast, showLoadingToast, closeToast } from 'vant'
 import { MobileProfileApi, type MySubmissionVO, type UserProfileVO, type MySubmissionDetailVO, type MyAccommodationVO, type FormDetailVO, type FormDetailFieldVO } from '@/api/fabaosi/mobile-profile'
 import MobileTabbar from './components/MobileTabbar.vue'
 import { MobileAuthApi } from '@/api/fabaosi/mobile-auth'
+import { MobileDictApi } from '@/api/fabaosi/mobile-dict'
 import { getCurrentUser, isMobileTokenValid, removeMobileToken } from '@/utils/mobile-auth'
 import { autoFillFormFields } from '@/utils/user-profile-mapping'
 
@@ -711,6 +940,33 @@ const zhunianPickerOptions = ref<{ text: string; value: string }[]>([])
 const zhunianDatePickerVisible = ref(false)
 const zhunianCurrentDateField = ref('')
 const zhunianSelectedDate = ref<string[]>([])
+
+// 信息上报弹层相关
+const feedbackVisible = ref(false)
+const feedbackSubmitted = ref(false)
+const feedbackSubmitLoading = ref(false)
+const feedbackError = ref('')
+const feedbackForm = ref<FormDetailVO | null>(null)
+const feedbackFormData = reactive<Record<string, any>>({})
+// 信息上报选择器
+const feedbackPickerVisible = ref(false)
+const feedbackCurrentPickerField = ref('')
+const feedbackPickerOptions = ref<{ text: string; value: string }[]>([])
+// 信息上报日期选择器
+const feedbackDatePickerVisible = ref(false)
+const feedbackCurrentDateField = ref('')
+const feedbackSelectedDate = ref<string[]>([])
+
+// 修改密码弹层相关
+const passwordVisible = ref(false)
+const passwordSubmitted = ref(false)
+const passwordSubmitLoading = ref(false)
+const passwordError = ref('')
+const passwordForm = reactive({
+  oldPassword: '',
+  newPassword: '',
+  confirmPassword: ''
+})
 
 const stats = reactive({
   activityCount: 0,
@@ -926,6 +1182,11 @@ const onFeatureClick = (item: FeatureItem) => {
     return
   }
 
+  if (item.label === '信息上报') {
+    openFeedbackForm()
+    return
+  }
+
   if (item.label === '账号设置') {
     goToSettings()
     return
@@ -977,12 +1238,28 @@ const viewSubmissionDetailFromList = async (item: MySubmissionVO) => {
   
   try {
     const detail = await MobileProfileApi.getSubmissionDetail(Number(item.id))
-    closeToast()
-    // TODO: 打开报名详情弹层
-    showToast('详情功能开发中')
-  } catch (error: any) {
-    closeToast()
+    
+    detailData.id = detail.id
+    detailData.activityTitle = detail.activityTitle
+    detailData.rejectReason = detail.rejectReason || ''
+    detailData.fieldValues = detail.fieldValues || []
+    
+    // 转换状态显示
+    const statusMap: Record<string, { label: string; type: string }> = {
+      'PENDING': { label: '待确认', type: 'pending' },
+      'APPROVED': { label: '已确认', type: 'confirmed' },
+      'REJECTED': { label: '已拒绝', type: 'rejected' }
+    }
+    const statusInfo = statusMap[detail.status] || { label: detail.status, type: 'pending' }
+    detailData.statusLabel = statusInfo.label
+    detailData.statusType = statusInfo.type
+    
+    showDetailDialog.value = true
+  } catch (error) {
+    console.error('获取报名详情失败:', error)
     showToast('加载失败，请重试')
+  } finally {
+    closeToast()
   }
 }
 
@@ -1452,6 +1729,259 @@ const onZhunianSubmit = async () => {
   }
 }
 
+// ========== 信息上报相关 ==========
+
+const openFeedbackForm = async () => {
+  feedbackSubmitted.value = false
+  feedbackError.value = ''
+  feedbackVisible.value = true
+  formLoading.value = true
+  
+  try {
+    feedbackForm.value = await MobileProfileApi.getFeedbackForm()
+    
+    // 加载字典选项：遍历所有使用DICT来源的字段，预加载字典数据
+    if (feedbackForm.value?.fields) {
+      const dictTypes = new Set<string>()
+      for (const field of feedbackForm.value.fields) {
+        if (field.optionSource === 'DICT' && field.optionDictType) {
+          dictTypes.add(field.optionDictType)
+        }
+      }
+      // 并行加载所有字典数据
+      await Promise.all(
+        Array.from(dictTypes).map(async (type) => {
+          if (!dictOptionsCache[type]) {
+            try {
+              const data = await MobileDictApi.getDictDataByType(type)
+              dictOptionsCache[type] = data
+            } catch (e) {
+              console.error(`加载字典${type}失败:`, e)
+            }
+          }
+        })
+      )
+    }
+    
+    Object.keys(feedbackFormData).forEach(key => delete feedbackFormData[key])
+    
+    const currentUser = getCurrentUser()
+    if (currentUser && feedbackForm.value?.fields) {
+      autoFillFormFields(feedbackForm.value.fields, currentUser, feedbackFormData)
+      // 性别智能匹配
+      const gfs = feedbackForm.value.fields.filter(f => f.fieldCode === 'gender' || f.fieldCode === 'sex' || f.fieldCode === '性别')
+      for (const gf of gfs) {
+        const raw = currentUser.gender
+        if (raw) {
+          const opts = parseFeedbackOptions(gf)
+          let mv = ''
+          if (raw === 'male') mv = opts.find(o => o.value === 'male' || o.value === 'MAN' || o.value === 'man' || o.value === '男' || o.value === '1')?.value || ''
+          else if (raw === 'female') mv = opts.find(o => o.value === 'female' || o.value === 'WOMAN' || o.value === 'woman' || o.value === '女' || o.value === '2')?.value || ''
+          if (mv) { feedbackFormData['field_' + gf.fieldCode] = mv }
+        }
+      }
+      // 法名调试
+      console.log('法名填充:', feedbackFormData['field_faming'], feedbackFormData['field_法名'], getCurrentUser()?.nickname)
+    }
+  } catch (error) {
+    console.error('加载信息上报表单失败:', error)
+    showToast('加载信息上报表单失败')
+    feedbackVisible.value = false
+  } finally {
+    formLoading.value = false
+  }
+}
+
+const onFeedbackCancel = () => {
+  if (feedbackSubmitLoading.value) return
+  feedbackVisible.value = false
+  feedbackSubmitted.value = false
+  feedbackError.value = ''
+}
+
+const onFeedbackClose = () => {
+  feedbackVisible.value = false
+  feedbackSubmitted.value = false
+}
+
+const getFeedbackDisplayLabel = (field: FormDetailFieldVO, value: any): string => {
+  if (!value && value !== 0) return ''
+  const options = parseFeedbackOptions(field)
+  const option = options.find((item: any) => item.value === value || item.value === String(value))
+  return option ? option.text : value
+}
+
+const parseFeedbackOptions = (field: FormDetailFieldVO): { text: string; value: string }[] => {
+  if (field.optionSource === 'DICT' && field.optionDictType) {
+    const cacheKey = field.optionDictType
+    const options = (dictOptionsCache[cacheKey] || []).map(item => ({ text: item.label, value: item.value }))
+    if (field.fieldCode === 'gender' || field.fieldCode === 'sex') {
+      return options.map(opt => {
+        if (opt.value === 'MAN' || opt.value === 'man') return { ...opt, text: '男' }
+        if (opt.value === 'WOMAN' || opt.value === 'woman') return { ...opt, text: '女' }
+        return opt
+      })
+    }
+    return options
+  }
+  if (field.optionSource === 'MANUAL' && field.optionItems) {
+    try {
+      return JSON.parse(field.optionItems).map((item: any) => ({ text: item.label, value: item.value }))
+    } catch {
+      return []
+    }
+  }
+  return []
+}
+
+const openFeedbackPicker = (field: FormDetailFieldVO) => {
+  feedbackCurrentPickerField.value = field.fieldCode
+  feedbackPickerOptions.value = parseFeedbackOptions(field).map(item => ({ text: item.text, value: item.value }))
+  feedbackPickerVisible.value = true
+}
+
+const onFeedbackPickerConfirm = ({ selectedOptions }: any) => {
+  if (selectedOptions && selectedOptions[0]) {
+    feedbackFormData['field_' + feedbackCurrentPickerField.value] = selectedOptions[0].value
+  }
+  feedbackPickerVisible.value = false
+}
+
+const openFeedbackDatePicker = (field: FormDetailFieldVO) => {
+  feedbackCurrentDateField.value = field.fieldCode
+  const currentValue = feedbackFormData['field_' + field.fieldCode] || ''
+  if (currentValue && typeof currentValue === 'string' && currentValue.includes('-')) {
+    const parts = currentValue.split(/[\sT]/)[0].split('-')
+    feedbackSelectedDate.value = parts
+  } else {
+    const now = new Date()
+    feedbackSelectedDate.value = [
+      String(now.getFullYear()),
+      String(now.getMonth() + 1).padStart(2, '0'),
+      String(now.getDate()).padStart(2, '0')
+    ]
+  }
+  feedbackDatePickerVisible.value = true
+}
+
+const onFeedbackDateConfirm = ({ selectedValues }: any) => {
+  if (selectedValues && selectedValues.length >= 3) {
+    const [year, month, day] = selectedValues
+    const dateStr = `${year}-${String(month).padStart(2, '0')}-${String(day).padStart(2, '0')}`
+    feedbackFormData['field_' + feedbackCurrentDateField.value] = dateStr
+  }
+  feedbackDatePickerVisible.value = false
+}
+
+const onFeedbackSubmit = async () => {
+  if (!feedbackForm.value) return
+
+  feedbackError.value = ''
+
+  for (const field of feedbackForm.value.fields) {
+    if (field.required) {
+      const value = feedbackFormData['field_' + field.fieldCode]
+      if (!value || (typeof value === 'string' && value.trim() === '')) {
+        feedbackError.value = `请填写${field.label}`
+        return
+      }
+    }
+  }
+
+  feedbackSubmitLoading.value = true
+
+  try {
+    const values = feedbackForm.value.fields.map(field => ({
+      fieldCode: field.fieldCode,
+      value: String(feedbackFormData['field_' + field.fieldCode] || '')
+    }))
+
+    await MobileProfileApi.submitAccommodation({
+      formId: feedbackForm.value.id,
+      bizType: 'feedback',
+      bizId: null,
+      values
+    })
+
+    feedbackSubmitted.value = true
+  } catch (error: any) {
+    console.error('信息上报失败:', error)
+    const errorMsg = error?.message || error?.response?.data?.msg || ''
+    feedbackError.value = errorMsg || '上报失败，请重试'
+  } finally {
+    feedbackSubmitLoading.value = false
+  }
+}
+
+// 打开密码修改弹层
+const openPasswordDialog = () => {
+  // 清空表单
+  passwordForm.oldPassword = ''
+  passwordForm.newPassword = ''
+  passwordForm.confirmPassword = ''
+  passwordError.value = ''
+  passwordSubmitted.value = false
+  passwordVisible.value = true
+}
+
+// 关闭密码修改弹层
+const onPasswordCancel = () => {
+  if (passwordSubmitLoading.value) return
+  passwordVisible.value = false
+}
+
+// 提交密码修改
+const onPasswordSubmit = async () => {
+  // 清空之前的错误提示
+  passwordError.value = ''
+  
+  // 验证表单
+  if (!passwordForm.oldPassword) {
+    passwordError.value = '请输入旧密码'
+    return
+  }
+  if (!passwordForm.newPassword) {
+    passwordError.value = '请输入新密码'
+    return
+  }
+  if (passwordForm.newPassword.length < 6) {
+    passwordError.value = '新密码至少需要6位'
+    return
+  }
+  if (!passwordForm.confirmPassword) {
+    passwordError.value = '请再次输入新密码'
+    return
+  }
+  if (passwordForm.newPassword !== passwordForm.confirmPassword) {
+    passwordError.value = '两次输入的新密码不一致'
+    return
+  }
+  
+  passwordSubmitLoading.value = true
+  
+  try {
+    await MobileProfileApi.updatePassword({
+      oldPassword: passwordForm.oldPassword,
+      newPassword: passwordForm.newPassword
+    })
+    
+    passwordSubmitted.value = true
+  } catch (error: any) {
+    console.error('修改密码失败:', error)
+    const errorStr = error?.errorCode || error?.response?.data?.errorCode || ''
+    const errorMsg = error?.message || error?.response?.data?.msg || ''
+    
+    // 设置错误提示信息
+    if (errorStr === 'APP_USER_PASSWORD_ERROR' || errorCodeStr(error, '1200002002')) {
+      passwordError.value = '旧密码错误，请重新输入'
+    } else {
+      passwordError.value = errorMsg || '修改密码失败，请重试'
+    }
+  } finally {
+    passwordSubmitLoading.value = false
+  }
+}
+
 // 查看住宿申请详情
 const viewAccommodationDetail = async (item: MyAccommodationVO) => {
   showLoadingToast({ message: '加载中...', forbidClick: true, duration: 0 })
@@ -1629,37 +2159,6 @@ const confirmLogout = async () => {
   color: #17130f;
 }
 
-.profile-header {
-  position: relative;
-  z-index: 2;
-  display: flex;
-  flex-shrink: 0;
-  align-items: center;
-  justify-content: center;
-  height: 52px;
-  padding: 0 18px;
-  background: rgba(255, 255, 255, 0.94);
-  border-bottom: 1px solid #eee6d7;
-}
-
-.header-title {
-  margin: 0;
-  font-size: 17px;
-  font-weight: 700;
-  line-height: 1;
-}
-
-.setting-btn {
-  position: absolute;
-  right: 17px;
-  height: 32px;
-  padding: 0;
-  color: #6e6259;
-  font-size: 12px;
-  background: transparent;
-  border: 0;
-}
-
 .scroll-container {
   flex: 1;
   padding: 14px 16px 0;
@@ -1731,6 +2230,12 @@ const confirmLogout = async () => {
   color: #614f40;
   font-size: 12px;
   line-height: 1.45;
+}
+
+.action-buttons {
+  display: flex;
+  gap: 8px;
+  flex-shrink: 0;
 }
 
 .edit-btn {

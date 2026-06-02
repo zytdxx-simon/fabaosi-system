@@ -69,4 +69,9 @@ public class RecruitmentDO extends BaseDO {
      */
     private Long formId;
 
+    /**
+     * 状态（ENABLE-启用 / DISABLE-停用）
+     */
+    private String status;
+
 }

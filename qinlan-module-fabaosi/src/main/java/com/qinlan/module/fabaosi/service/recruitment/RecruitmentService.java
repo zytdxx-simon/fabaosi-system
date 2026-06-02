@@ -60,4 +60,12 @@ public interface RecruitmentService {
      */
     PageResult<RecruitmentDO> getRecruitmentPage(RecruitmentPageReqVO pageReqVO);
 
+    /**
+     * 更新寺院招聘状态（启用/停用）
+     *
+     * @param id 编号
+     * @param status 状态（ENABLE-启用 / DISABLE-停用）
+     */
+    void updateRecruitmentStatus(Long id, String status);
+
 }

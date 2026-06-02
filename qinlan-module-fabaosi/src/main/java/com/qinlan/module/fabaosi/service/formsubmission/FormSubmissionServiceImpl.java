@@ -1,4 +1,4 @@
-package com.qinlan.module.fabaosi.service.formsubmission;
+﻿package com.qinlan.module.fabaosi.service.formsubmission;
 
 import cn.hutool.core.collection.CollUtil;
 import cn.hutool.core.util.StrUtil;
@@ -467,6 +467,22 @@ public class FormSubmissionServiceImpl implements FormSubmissionService {
     }
 
     @Override
+    public boolean checkSubmitted(Long formId, String bizType, Long bizId) {
+        Long userId = SecurityFrameworkUtils.getLoginUserId();
+        if (userId == null) {
+            return false;
+        }
+        Long count = submissionMapper.selectCount(
+                Wrappers.<FormSubmissionDO>lambdaQuery()
+                        .eq(FormSubmissionDO::getFormId, formId)
+                        .eq(FormSubmissionDO::getBizType, bizType)
+                        .eq(FormSubmissionDO::getBizId, bizId)
+                        .eq(FormSubmissionDO::getSubmitterUserId, userId)
+        );
+        return count != null && count > 0;
+    }
+
+    @Override
     public void updateSubmissionStatus(Long id, Integer status) {
         FormSubmissionDO submission = submissionMapper.selectById(id);
         if (submission == null) {
@@ -704,6 +720,17 @@ public class FormSubmissionServiceImpl implements FormSubmissionService {
         r.setSubmitterUserId(sub.getSubmitterUserId());
         r.setSubmitTime(sub.getSubmitTime());
         r.setStatus(sub.getStatus());
+        r.setStatusText(SubmissionStatusEnum.getStatusName(sub.getStatus()));
+        r.setRemark(sub.getRemark());
+        
+        // 查询提交人信息（姓名、手机号）
+        if (sub.getSubmitterUserId() != null) {
+            com.qinlan.module.fabaosi.dal.dataobject.appuser.AppUserDO submitter = appUserMapper.selectById(sub.getSubmitterUserId());
+            if (submitter != null) {
+                r.setSubmitterName(submitter.getName());
+                r.setSubmitterMobile(submitter.getMobile());
+            }
+        }
         
         // 检查是否在黑名单中
         String name = null;
@@ -738,6 +765,25 @@ public class FormSubmissionServiceImpl implements FormSubmissionService {
         
         List<FormSubmissionRespVO.ValueVO> vs = new ArrayList<>();
         Map<String, Object> map = new HashMap<>();
+        
+        // 批量查询字段定义，获取选项配置（用于MANUAL字段的label转换）
+        Map<String, FormFieldDefDO> fieldDefMap = new HashMap<>();
+        if (values != null && !values.isEmpty()) {
+            Set<String> fieldCodes = values.stream()
+                    .filter(v -> Objects.equals(v.getSubmissionId(), sub.getId()))
+                    .map(FormSubmissionValueDO::getFieldCode)
+                    .collect(Collectors.toSet());
+            if (!fieldCodes.isEmpty()) {
+                List<FormFieldDefDO> fieldDefs = fieldDefMapper.selectList(
+                        Wrappers.<FormFieldDefDO>lambdaQuery()
+                                .in(FormFieldDefDO::getFieldCode, fieldCodes)
+                );
+                for (FormFieldDefDO def : fieldDefs) {
+                    fieldDefMap.put(def.getFieldCode(), def);
+                }
+            }
+        }
+        
         if (values != null) {
             for (FormSubmissionValueDO v : values) {
                 if (!Objects.equals(v.getSubmissionId(), sub.getId())) {
@@ -752,12 +798,49 @@ public class FormSubmissionServiceImpl implements FormSubmissionService {
                 vv.setValueDate(v.getValueDate());
                 vv.setValueText(v.getValueText());
                 vs.add(vv);
-                map.put(v.getFieldCode(), pickDisplayValue(v));
+                
+                Object displayValue = pickDisplayValue(v);
+                // 对MANUAL选项字段，将value转换为label显示
+                if (displayValue != null) {
+                    FormFieldDefDO fieldDef = fieldDefMap.get(v.getFieldCode());
+                    if (fieldDef != null && "MANUAL".equals(fieldDef.getOptionSource())
+                            && fieldDef.getOptionItems() != null) {
+                        String label = resolveManualOptionLabel(fieldDef.getOptionItems(), String.valueOf(displayValue));
+                        if (label != null) {
+                            displayValue = label;
+                        }
+                    }
+                }
+                map.put(v.getFieldCode(), displayValue);
             }
         }
         r.setValues(vs);
         r.setValueMap(map);
         return r;
+    }
+
+    /**
+     * 从MANUAL选项JSON中解析value对应的label
+     */
+    private String resolveManualOptionLabel(String optionItemsJson, String value) {
+        try {
+            com.fasterxml.jackson.databind.JsonNode arr =
+                    cn.iocoder.yudao.framework.common.util.json.JsonUtils.parseTree(optionItemsJson);
+            if (arr != null && arr.isArray()) {
+                for (int i = 0; i < arr.size(); i++) {
+                    com.fasterxml.jackson.databind.JsonNode item = arr.get(i);
+                    if (value != null && value.equals(item.path("value").asText())) {
+                        String label = item.path("label").asText(null);
+                        if (label != null) {
+                            return label;
+                        }
+                    }
+                }
+            }
+        } catch (Exception e) {
+            log.warn("解析MANUAL选项JSON失败: {}", optionItemsJson, e);
+        }
+        return null;
     }
 
     private static Object pickDisplayValue(FormSubmissionValueDO v) {
@@ -779,7 +862,8 @@ public class FormSubmissionServiceImpl implements FormSubmissionService {
 
     @Override
     public PageResult<FormSubmissionRespVO> getSubmissionPage(FormSubmissionPageReqVO reqVO) {
-        if (reqVO.getFormId() == null) {
+        // 当 formId 和 bizType 都为空时返回空结果
+        if (reqVO.getFormId() == null && reqVO.getBizType() == null) {
             PageResult<FormSubmissionRespVO> empty = new PageResult<>();
             empty.setList(Collections.emptyList());
             empty.setTotal(0L);
@@ -1761,5 +1845,18 @@ public class FormSubmissionServiceImpl implements FormSubmissionService {
             default:
                 return "待审核";
         }
+    }
+
+    @Override
+    @Transactional(rollbackFor = Exception.class)
+    public void completeSubmission(Long id, String remark) {
+        FormSubmissionDO submission = submissionMapper.selectById(id);
+        if (submission == null) {
+            throw exception(FORM_SUBMISSION_NOT_EXISTS);
+        }
+        submission.setStatus(SubmissionStatusEnum.COMPLETED);
+        submission.setRemark(remark);
+        submissionMapper.updateById(submission);
+        log.info("completeSubmission: id={}, remark={}", id, remark);
     }
 }

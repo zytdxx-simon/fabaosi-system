@@ -217,6 +217,7 @@ import { showToast } from 'vant'
 import { MobileRecruitmentApi, type FormFieldVO, type FormDetailVO, type MobileVolunteerRecruitVO } from '@/api/fabaosi/mobile-recruitment'
 import { getCurrentUser } from '@/utils/mobile-auth'
 import { autoFillFormFields } from '@/utils/user-profile-mapping'
+import { getStrDictOptions } from '@/utils/dict'
 
 defineOptions({ name: 'MobileVolunteerDetail' })
 
@@ -272,8 +273,6 @@ const applyPickerOptions = ref<{ text: string; value: string }[]>([])
 const applyDatePickerVisible = ref(false)
 const applyCurrentDateField = ref('')
 const applySelectedDate = ref<string[]>([])
-// 字典缓存
-const dictOptionsCache = reactive<Record<string, { label: string; value: string }[]>>({})
 
 // 返回上一页
 const goBack = () => {
@@ -317,10 +316,23 @@ const loadRecruitDetail = async () => {
 }
 
 // 点击报名
-const onApply = () => {
+const onApply = async () => {
   if (!recruitment.value.formId) {
     showToast('该招募暂无报名表单')
     return
+  }
+  // 检查是否已提交
+  try {
+    const alreadySubmitted = await MobileRecruitmentApi.checkSubmitted(
+      recruitment.value.formId, 'volunteer', recruitment.value.id
+    )
+    if (alreadySubmitted) {
+      showToast('您已经提交过信息，请勿重复提交')
+      return
+    }
+  } catch (error) {
+    console.error('检查重复提交失败:', error)
+    // 检查失败不阻塞，允许继续打开
   }
   openApplyForm(recruitment.value.formId)
 }
@@ -366,8 +378,7 @@ const onApplyClose = () => {
 // 解析选择项（手动或字典）
 const parseApplyOptions = (field: FormFieldVO): { text: string; value: string }[] => {
   if (field.optionSource === 'DICT' && field.optionDictType) {
-    const cacheKey = field.optionDictType
-    return (dictOptionsCache[cacheKey] || []).map(item => ({ text: item.label, value: item.value }))
+    return getStrDictOptions(field.optionDictType).map((item: any) => ({ text: item.label, value: item.value }))
   }
   if (field.optionSource === 'MANUAL' && field.optionItems) {
     try {

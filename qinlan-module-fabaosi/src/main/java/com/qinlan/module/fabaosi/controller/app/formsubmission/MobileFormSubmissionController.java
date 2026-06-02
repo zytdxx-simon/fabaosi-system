@@ -58,6 +58,15 @@ public class MobileFormSubmissionController {
         return success(submissionService.checkDuplicateName(formId, bizType, bizId, name));
     }
 
+    @GetMapping("/check-submitted")
+    @Operation(summary = "检查当前用户是否已提交（需登录）")
+    public CommonResult<Boolean> checkSubmitted(
+            @RequestParam("formId") Long formId,
+            @RequestParam("bizType") String bizType,
+            @RequestParam("bizId") Long bizId) {
+        return success(submissionService.checkSubmitted(formId, bizType, bizId));
+    }
+
     @GetMapping("/mobile-form/detail")
     @Operation(summary = "获取表单详情（公开接口，用于移动端报名）")
     public CommonResult<FormDetailRespVO> getFormDetail(@RequestParam("id") Long id) {
@@ -116,6 +125,20 @@ public class MobileFormSubmissionController {
     public CommonResult<FormDetailRespVO> getZhunianForm() {
         // 根据form_type='zhunian'动态查找表单，不需要写死ID
         return success(formService.getFormDetailByType("zhunian"));
+    }
+
+    @GetMapping("/feedback-form")
+    @Operation(summary = "获取信息上报表单（公开接口，用于移动端信息上报）")
+    public CommonResult<FormDetailRespVO> getFeedbackForm() {
+        // 根据form_type='feedback'动态查找表单，不需要写死ID
+        return success(formService.getFormDetailByType("feedback"));
+    }
+
+    @GetMapping("/training-form")
+    @Operation(summary = "获取培训报名表单（公开接口，用于移动端培训报名）")
+    public CommonResult<FormDetailRespVO> getTrainingForm() {
+        // 根据form_type='training'动态查找表单，不需要写死ID
+        return success(formService.getFormDetailByType("training"));
     }
 
 }

@@ -1,6 +1,7 @@
 package com.qinlan.module.fabaosi.controller.app.recruitment;
 
 import cn.iocoder.yudao.framework.common.pojo.CommonResult;
+import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.qinlan.module.fabaosi.dal.dataobject.recruitment.RecruitmentDO;
 import com.qinlan.module.fabaosi.dal.mysql.recruitment.RecruitmentMapper;
 import io.swagger.v3.oas.annotations.Operation;
@@ -32,9 +33,11 @@ public class MobileRecruitmentController {
     private RecruitmentMapper recruitmentMapper;
 
     @GetMapping("/public/list")
-    @Operation(summary = "获取公开招聘列表（无需登录）")
+    @Operation(summary = "获取公开招聘列表（无需登录，仅返回已启用的）")
     public CommonResult<List<RecruitmentDO>> getPublicRecruitmentList() {
-        List<RecruitmentDO> list = recruitmentMapper.selectList();
+        LambdaQueryWrapper<RecruitmentDO> wrapper = new LambdaQueryWrapper<>();
+        wrapper.eq(RecruitmentDO::getStatus, "ENABLE");
+        List<RecruitmentDO> list = recruitmentMapper.selectList(wrapper);
         return success(list);
     }
 

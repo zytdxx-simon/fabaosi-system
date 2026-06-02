@@ -37,7 +37,10 @@ public class FormSubmissionDO extends BaseDO {
 
     private LocalDateTime submitTime;
 
-    /** 状态：0-待审核，1-已通过，2-已拒绝. */
+    /** 状态：0-待审核，1-已通过，2-已拒绝，3-已完成. */
     private Integer status;
+
+    /** 处理备注（处理完成时填写）. */
+    private String remark;
 
 }

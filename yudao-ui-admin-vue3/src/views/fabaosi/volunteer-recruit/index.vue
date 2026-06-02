@@ -59,9 +59,10 @@
         </template>
       </el-table-column>
       <el-table-column align="center" label="创建时间" prop="createTime" width="160" :formatter="dateFormatter" />
-      <el-table-column align="center" fixed="right" label="操作" width="180">
+      <el-table-column align="center" fixed="right" label="操作" width="260">
         <template #default="scope">
           <el-button v-hasPermi="['fabaosi:volunteer-recruit:update']" link type="primary" @click="openForm('update', scope.row.id)">编辑</el-button>
+          <el-button v-hasPermi="['fabaosi:volunteer-recruit:query']" link type="success" @click="openSubmissionList(scope.row)" :disabled="!scope.row.formId">查看招募</el-button>
           <el-button v-hasPermi="['fabaosi:volunteer-recruit:delete']" link type="danger" @click="handleDelete(scope.row.id)">删除</el-button>
         </template>
       </el-table-column>
@@ -70,6 +71,7 @@
   </ContentWrap>
 
   <VolunteerRecruitForm ref="formRef" @success="getList" />
+  <SubmissionListDialog ref="submissionListDialogRef" />
 </template>
 
 <script lang="ts" setup>
@@ -77,6 +79,7 @@ import download from '@/utils/download'
 import { dateFormatter, dateFormatter2 } from '@/utils/formatTime'
 import { VolunteerRecruitApi, VolunteerRecruitVO } from '@/api/fabaosi/volunteer-recruit'
 import VolunteerRecruitForm from './VolunteerRecruitForm.vue'
+import SubmissionListDialog from '../recruitment/SubmissionListDialog.vue'
 import { getStrDictOptions } from '@/utils/dict'
 
 defineOptions({ name: 'FabaosiVolunteerRecruit' })
@@ -130,6 +133,11 @@ const resetQuery = () => {
 
 const formRef = ref()
 const openForm = (type: string, id?: number) => formRef.value.open(type, id)
+
+const submissionListDialogRef = ref()
+const openSubmissionList = (row: VolunteerRecruitVO) => {
+  submissionListDialogRef.value?.open(row, 'volunteer', '报名')
+}
 
 const handleDelete = async (id: number) => {
   try {

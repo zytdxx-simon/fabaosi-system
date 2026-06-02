@@ -37,6 +37,9 @@ public interface FormSubmissionService {
     /** 检查姓名是否已报名. */
     boolean checkDuplicateName(Long formId, String bizType, Long bizId, String name);
 
+    /** 检查当前用户是否已提交（按userId+bizType+bizId）. */
+    boolean checkSubmitted(Long formId, String bizType, Long bizId);
+
     /** 更新报名状态. */
     void updateSubmissionStatus(Long id, Integer status);
     
@@ -75,5 +78,8 @@ public interface FormSubmissionService {
      * @return 住宿申请详情
      */
     AppMyAccommodationDetailRespVO getMyAccommodationDetail(Long id, Long userId);
+
+    /** 处理完成表单提交（设置状态为已完成+备注）. */
+    void completeSubmission(Long id, String remark);
 
 }

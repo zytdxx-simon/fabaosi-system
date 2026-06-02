@@ -189,6 +189,11 @@ export const MobileProfileApi = {
     return await appRequest.get('/fabaosi/mobile-form-submission/zhunian-form')
   },
 
+  // 获取信息上报表单
+  getFeedbackForm: async (): Promise<FormDetailVO> => {
+    return await appRequest.get('/fabaosi/mobile-form-submission/feedback-form')
+  },
+
   // 提交住宿申请
   submitAccommodation: async (data: { formId: number; bizType: string; bizId?: number | null; values: Array<{ fieldCode: string; value: string }> }): Promise<number> => {
     return await appRequest.post('/fabaosi/mobile-form-submission/submit', data)
@@ -204,5 +209,10 @@ export const MobileProfileApi = {
   // 更新用户信息
   updateProfile: async (data: UpdateProfileReqVO): Promise<void> => {
     return await appRequest.put('/fabaosi/app-user/update', data)
+  },
+
+  // 修改密码
+  updatePassword: async (data: { oldPassword: string; newPassword: string }): Promise<void> => {
+    return await appRequest.put('/fabaosi/app-user/update-password', data)
   }
 }

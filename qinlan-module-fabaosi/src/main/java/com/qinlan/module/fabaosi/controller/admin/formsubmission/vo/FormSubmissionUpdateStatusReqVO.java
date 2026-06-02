@@ -13,12 +13,15 @@ public class FormSubmissionUpdateStatusReqVO {
     @NotNull(message = "报名ID不能为空")
     private Long id;
 
-    @Schema(description = "状态：1-已通过，2-已拒绝", required = true)
+    @Schema(description = "状态：1-已通过，2-已拒绝，3-已完成", required = true)
     @NotNull(message = "状态不能为空")
     private Integer status;
 
     @Schema(description = "拒绝原因（status=2时必填）")
     private String reason;
+
+    @Schema(description = "处理备注（status=3时填写）")
+    private String remark;
 
     @Schema(description = "是否加入黑名单（status=2时有效）")
     private Boolean addToBlacklist;

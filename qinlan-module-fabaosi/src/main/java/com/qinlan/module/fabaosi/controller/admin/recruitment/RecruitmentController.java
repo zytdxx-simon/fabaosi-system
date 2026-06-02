@@ -103,6 +103,15 @@ public class RecruitmentController {
         // TODO: 实现Excel导出逻辑
     }
 
+    @PutMapping("/update-status")
+    @Operation(summary = "更新寺院招聘状态（启用/停用）")
+    @PreAuthorize("@ss.hasPermission('fabaosi:recruitment:update')")
+    public CommonResult<Boolean> updateRecruitmentStatus(@RequestParam("id") Long id,
+                                                          @RequestParam("status") String status) {
+        recruitmentService.updateRecruitmentStatus(id, status);
+        return success(true);
+    }
+
     private RecruitmentRespVO convertToRespVO(RecruitmentDO recruitment) {
         if (recruitment == null) {
             return null;
@@ -117,6 +126,7 @@ public class RecruitmentController {
         respVO.setSalary(recruitment.getSalary());
         respVO.setContent(recruitment.getContent());
         respVO.setFormId(recruitment.getFormId());
+        respVO.setStatus(recruitment.getStatus());
         respVO.setCreateTime(recruitment.getCreateTime());
         
         // 查询表单名称

@@ -11,6 +11,7 @@ export interface RecruitmentVO {
   content?: string
   formId?: number
   formName?: string
+  status?: string
   createTime?: string
 }
 
@@ -53,5 +54,10 @@ export const RecruitmentApi = {
   // 批量删除寺院招聘
   deleteRecruitmentList: async (ids: number[]) => {
     return await request.delete({ url: '/fabaosi/recruitment/delete-list', params: { ids } })
+  },
+
+  // 更新寺院招聘状态（启用/停用）
+  updateStatus: async (id: number, status: string) => {
+    return await request.put({ url: '/fabaosi/recruitment/update-status', params: { id, status } })
   }
 }

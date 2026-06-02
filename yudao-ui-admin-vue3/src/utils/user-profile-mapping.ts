@@ -16,13 +16,15 @@ export const USER_PROFILE_FIELD_MAPPING: Record<string, string[]> = {
   // 姓名
   name: ['name', '姓名', 'xingming', 'realName', 'realname', 'userName', 'username'],
   // 性别
-  sex: ['sex', 'gender', '性别', 'xingbie'],
+  gender: ['sex', 'gender', '性别', 'xingbie'],
   // 出生年月日
   birthday: ['birthday', '出生年月日', '生日', 'birthDate', 'birthdate', 'birth_date', 'csrq'],
   // 文化程度
   education: ['education', '文化程度', '学历', 'xueli', 'wenhuachengdu', 'degree'],
   // 地址
-  address: ['address', '地址', 'dizhi', 'addr', 'homeAddress', 'home_address', '住址']
+  address: ['address', '地址', 'dizhi', 'addr', 'homeAddress', 'home_address', '住址'],
+  // 法名（来自用户昵称）
+  nickname: ['faming', '法名', 'dhammaname', 'dharma_name', 'nickname', 'nickName']
 }
 
 /**
@@ -48,11 +50,6 @@ export const getUserProfileValue = (
     if (matched) {
       const value = userProfile[profileKey]
       if (value !== undefined && value !== null && value !== '') {
-        // 性别字段特殊处理：将 male/female 转换为 男/女
-        if (profileKey === 'sex') {
-          if (value === 'male') return '男'
-          if (value === 'female') return '女'
-        }
         return String(value)
       }
       return undefined
@@ -71,7 +68,7 @@ export const getUserProfileValue = (
  * @param fieldKeyPrefix 字段key前缀，默认 'field_'
  */
 export const autoFillFormFields = (
-  fields: Array<{ fieldCode: string; widgetType?: string; defaultValue?: string }>,
+  fields: Array<{ fieldCode: string; widgetType?: string; defaultValue?: string; optionSource?: string; optionItems?: string; optionDictType?: string }>,
   userProfile: Record<string, any> | null,
   formData: Record<string, any>,
   fieldKeyPrefix: string = 'field_'
@@ -80,9 +77,21 @@ export const autoFillFormFields = (
 
   for (const field of fields) {
     const fieldKey = fieldKeyPrefix + field.fieldCode
-    const value = getUserProfileValue(field.fieldCode, userProfile)
-    if (value !== undefined) {
-      formData[fieldKey] = value
+    const rawValue = getUserProfileValue(field.fieldCode, userProfile)
+
+    if (rawValue !== undefined) {
+      // 对于RADIO/SELECT类型，尝试将中文值转换为对应的选项value
+      if (field.widgetType === 'RADIO' || field.widgetType === 'SELECT') {
+        const matchedOptionValue = findOptionValueByLabel(field, rawValue)
+        if (matchedOptionValue !== undefined) {
+          formData[fieldKey] = matchedOptionValue
+        } else {
+          // 无法匹配时直接使用原始值
+          formData[fieldKey] = rawValue
+        }
+      } else {
+        formData[fieldKey] = rawValue
+      }
     } else if (field.widgetType === 'CHECKBOX') {
       // 多选框默认为空数组
       if (formData[fieldKey] === undefined) {
@@ -99,4 +108,35 @@ export const autoFillFormFields = (
       }
     }
   }
+}
+
+/**
+ * 在RADIO/SELECT字段的选项列表中，通过label匹配对应的value
+ * 例如：用户档案性别="男"，字段选项为 [{label:"男",value:"1"},{label:"女",value:"2"}] → 返回"1"
+ */
+const findOptionValueByLabel = (
+  field: { optionSource?: string; optionItems?: string; optionDictType?: string },
+  label: string
+): string | undefined => {
+  // 只有MANUAL选项源可以本地解析
+  if (field.optionSource === 'MANUAL' && field.optionItems) {
+    try {
+      const options = JSON.parse(field.optionItems)
+      for (const opt of options) {
+        if (opt.label === label || String(opt.label).trim() === String(label).trim()) {
+          return opt.value
+        }
+      }
+      // 大小写不敏感再试一次
+      const lowerLabel = String(label).toLowerCase().trim()
+      for (const opt of options) {
+        if (String(opt.label).toLowerCase().trim() === lowerLabel) {
+          return opt.value
+        }
+      }
+    } catch {
+      // ignore parse errors
+    }
+  }
+  return undefined
 }

@@ -1,7 +1,5 @@
 <template>
   <div class="mobile-recruit">
-    <van-nav-bar title="招聘" />
-
     <main class="page-content">
       <section class="hero">
         <div class="hero-title">加入我们</div>
@@ -432,29 +430,10 @@ onMounted(() => {
   color: #7c6658;
 }
 
-:deep(.van-nav-bar) {
-  background: #fffdf8;
-}
-
-:deep(.van-nav-bar__title) {
-  color: #3f2718;
-  font-size: 18px;
-  font-weight: 700;
-}
-
-:deep(.van-nav-bar__content) {
-  height: 48px;
-}
-
 @media (min-width: 480px) {
   .page-content {
     padding-left: calc((100vw - 420px) / 2);
     padding-right: calc((100vw - 420px) / 2);
-  }
-
-  :deep(.van-nav-bar) {
-    width: min(420px, 100vw);
-    margin: 0 auto;
   }
 }
 </style>

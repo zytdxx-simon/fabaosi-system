@@ -45,6 +45,9 @@ public class RecruitmentRespVO {
     @Schema(description = "关联表单名称", example = "应聘登记表")
     private String formName;
 
+    @Schema(description = "状态", example = "ENABLE")
+    private String status;
+
     @Schema(description = "创建时间", requiredMode = Schema.RequiredMode.REQUIRED)
     private java.time.LocalDateTime createTime;
 

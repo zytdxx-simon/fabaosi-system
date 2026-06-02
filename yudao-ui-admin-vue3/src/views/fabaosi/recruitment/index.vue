@@ -51,11 +51,36 @@
       <el-table-column align="center" label="发布时间" prop="publishTime" width="120" :formatter="dateFormatter2" />
       <el-table-column align="center" label="部门" prop="department" width="120" />
       <el-table-column align="center" label="薪资" prop="salary" width="150" />
+      <el-table-column align="center" label="状态" width="90">
+        <template #default="scope">
+          <el-tag v-if="scope.row.status === 'ENABLE'" type="success">启用</el-tag>
+          <el-tag v-else-if="scope.row.status === 'DISABLE'" type="danger">停用</el-tag>
+          <el-tag v-else type="info">{{ scope.row.status }}</el-tag>
+        </template>
+      </el-table-column>
       <el-table-column align="center" label="创建时间" prop="createTime" width="160" :formatter="dateFormatter" />
-      <el-table-column align="center" fixed="right" label="操作" width="220">
+      <el-table-column align="center" fixed="right" label="操作" width="260">
         <template #default="scope">
           <el-button v-hasPermi="['fabaosi:recruitment:update']" link type="primary" @click="openForm('update', scope.row.id)">编辑</el-button>
           <el-button v-hasPermi="['fabaosi:recruitment:query']" link type="success" @click="openSubmissionList(scope.row)" :disabled="!scope.row.formId">查看应聘</el-button>
+          <el-button
+            v-if="scope.row.status === 'ENABLE'"
+            v-hasPermi="['fabaosi:recruitment:update']"
+            link
+            type="warning"
+            @click="handleUpdateStatus(scope.row.id, 'DISABLE')"
+          >
+            停用
+          </el-button>
+          <el-button
+            v-else-if="scope.row.status === 'DISABLE'"
+            v-hasPermi="['fabaosi:recruitment:update']"
+            link
+            type="success"
+            @click="handleUpdateStatus(scope.row.id, 'ENABLE')"
+          >
+            启用
+          </el-button>
           <el-button v-hasPermi="['fabaosi:recruitment:delete']" link type="danger" @click="handleDelete(scope.row.id)">删除</el-button>
         </template>
       </el-table-column>
@@ -71,6 +96,7 @@
 import download from '@/utils/download'
 import { dateFormatter, dateFormatter2 } from '@/utils/formatTime'
 import { RecruitmentApi, RecruitmentVO } from '@/api/fabaosi/recruitment'
+import { ElMessageBox } from 'element-plus'
 import RecruitmentForm from './RecruitmentForm.vue'
 import SubmissionListDialog from './SubmissionListDialog.vue'
 
@@ -126,6 +152,20 @@ const handleDelete = async (id: number) => {
     await message.delConfirm()
     await RecruitmentApi.deleteRecruitment(id)
     message.success(t('common.delSuccess'))
+    await getList()
+  } catch {}
+}
+
+const handleUpdateStatus = async (id: number, status: string) => {
+  const statusText = status === 'ENABLE' ? '启用' : '停用'
+  try {
+    await ElMessageBox.confirm(`确认${statusText}该招聘信息？`, '提示', {
+      confirmButtonText: '确定',
+      cancelButtonText: '取消',
+      type: 'warning'
+    })
+    await RecruitmentApi.updateStatus(id, status)
+    message.success(`${statusText}成功`)
     await getList()
   } catch {}
 }

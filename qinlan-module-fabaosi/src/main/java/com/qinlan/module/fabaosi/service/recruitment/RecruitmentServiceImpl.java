@@ -38,6 +38,7 @@ public class RecruitmentServiceImpl implements RecruitmentService {
         recruitment.setSalary(createReqVO.getSalary());
         recruitment.setContent(createReqVO.getContent());
         recruitment.setFormId(createReqVO.getFormId());
+        recruitment.setStatus("ENABLE");
         
         recruitmentMapper.insert(recruitment);
         
@@ -87,6 +88,17 @@ public class RecruitmentServiceImpl implements RecruitmentService {
     @Override
     public PageResult<RecruitmentDO> getRecruitmentPage(RecruitmentPageReqVO pageReqVO) {
         return recruitmentMapper.selectPage(pageReqVO);
+    }
+
+    @Override
+    public void updateRecruitmentStatus(Long id, String status) {
+        // 校验存在
+        validateRecruitmentExists(id);
+        // 更新状态
+        RecruitmentDO updateObj = new RecruitmentDO();
+        updateObj.setId(id);
+        updateObj.setStatus(status);
+        recruitmentMapper.updateById(updateObj);
     }
 
     private void validateRecruitmentExists(Long id) {

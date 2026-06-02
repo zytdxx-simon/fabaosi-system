@@ -7,6 +7,7 @@ import com.qinlan.module.fabaosi.controller.app.user.vo.AppUserLoginRespVO;
 import com.qinlan.module.fabaosi.controller.app.user.vo.AppUserProfileRespVO;
 import com.qinlan.module.fabaosi.controller.app.user.vo.AppUserRegisterReqVO;
 import com.qinlan.module.fabaosi.controller.app.user.vo.AppUserUpdateReqVO;
+import com.qinlan.module.fabaosi.controller.app.user.vo.AppUserUpdatePasswordReqVO;
 import com.qinlan.module.fabaosi.dal.dataobject.appuser.AppUserDO;
 import com.qinlan.module.fabaosi.service.appuser.AppUserService;
 import io.swagger.v3.oas.annotations.Operation;
@@ -105,6 +106,17 @@ public class MobileAppUserController {
         // 设置用户ID
         reqVO.setUserId(userId);
         appUserService.updateUser(reqVO);
+        return success(true);
+    }
+
+    @PutMapping("/update-password")
+    @Operation(summary = "修改密码（需登录）")
+    public CommonResult<Boolean> updatePassword(@Valid @RequestBody AppUserUpdatePasswordReqVO reqVO) {
+        Long userId = SecurityFrameworkUtils.getLoginUserId();
+        if (userId == null) {
+            throw exception(APP_USER_TOKEN_INVALID);
+        }
+        appUserService.updatePassword(userId, reqVO);
         return success(true);
     }
 }

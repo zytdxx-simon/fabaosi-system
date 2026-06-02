@@ -76,6 +76,7 @@ export interface MobileRecruitmentVO {
   salary?: string
   content?: string
   formId?: number
+  status?: string
 }
 
 // 志工招募VO
@@ -88,6 +89,23 @@ export interface MobileVolunteerRecruitVO {
   content?: string
   formId?: number
   volunteerType?: string
+}
+
+// 培训课程VO
+export interface MobileTrainingVO {
+  id: number
+  title: string
+  subtitle?: string
+  description?: string
+  duration?: string
+  schedule?: string
+  maxParticipants?: number
+  currentParticipants?: number
+  level?: string
+  theme?: string
+  sort?: number
+  formId?: number
+  status?: string
 }
 
 // 表单字段定义
@@ -147,6 +165,13 @@ export const MobileRecruitmentApi = {
     return await authRequest.post('/fabaosi/mobile-form-submission/submit', data)
   },
 
+  // 检查当前用户是否已提交（需登录）
+  checkSubmitted: async (formId: number, bizType: string, bizId: number): Promise<boolean> => {
+    return await authRequest.get('/fabaosi/mobile-form-submission/check-submitted', {
+      params: { formId, bizType, bizId }
+    })
+  },
+
   // ===== 志工招募 =====
   // 获取公开志工招募列表（无需登录）
   getVolunteerPublicList: async (): Promise<MobileVolunteerRecruitVO[]> => {
@@ -156,5 +181,21 @@ export const MobileRecruitmentApi = {
   // 获取志工招募详情（无需登录）
   getVolunteerRecruit: async (id: number): Promise<MobileVolunteerRecruitVO> => {
     return await appRequest.get('/fabaosi/mobile-volunteer-recruit/get', { params: { id } })
+  },
+
+  // ===== 培训课程 =====
+  // 获取公开培训课程列表（无需登录）
+  getTrainingPublicList: async (): Promise<MobileTrainingVO[]> => {
+    return await appRequest.get('/fabaosi/mobile-training/public/list')
+  },
+
+  // 获取培训课程详情（无需登录）
+  getTrainingDetail: async (id: number): Promise<MobileTrainingVO> => {
+    return await appRequest.get('/fabaosi/mobile-training/public/get', { params: { id } })
+  },
+
+  // 获取培训报名表单（公开接口，按form_type='training'查找）
+  getTrainingForm: async (): Promise<FormDetailVO> => {
+    return await appRequest.get('/fabaosi/mobile-form-submission/training-form')
   }
 }

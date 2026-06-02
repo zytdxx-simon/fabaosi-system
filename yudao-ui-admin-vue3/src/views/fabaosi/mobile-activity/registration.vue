@@ -224,7 +224,15 @@ onMounted(async () => {
       
       // 初始化表单数据（使用统一映射配置自动填充用户信息）
       const currentUser = getCurrentUser()
+      console.log('🔍=== 活动报名调试信息 ===')
+      console.log('🔍 当前用户信息:', currentUser)
+      console.log('🔍 用户education字段:', currentUser?.education)
+      console.log('🔍 表单字段列表:', formDetail.fields)
+      console.log('🔍 填充前formData:', JSON.stringify(formData))
       autoFillFormFields(formDetail.fields, currentUser, formData)
+      console.log('✅ 填充后formData:', JSON.stringify(formData))
+      console.log('✅ field_education的值:', formData['field_education'])
+      console.log('🔍========================')
     } else {
       showToast('该活动无需报名')
       router.back()
@@ -269,6 +277,16 @@ const parseOptions = (field: FormDetailFieldVO) => {
 const getDisplayLabel = (field: FormDetailFieldVO, value: any): string => {
   if (!value && value !== 0) return ''
   const options = parseOptions(field)
+  // 调试：打印文化程度字段的信息
+  if (field.fieldCode.toLowerCase() === 'education') {
+    console.log('🎓 文化程度字段调试:', {
+      fieldCode: field.fieldCode,
+      value,
+      options,
+      optionSource: field.optionSource,
+      optionDictType: field.optionDictType
+    })
+  }
   const option = options.find((item: any) => item.value === value || item.value === String(value))
   return option ? option.label : value
 }

@@ -34,6 +34,7 @@ export const FormSubmissionApi = {
     id: number
     status: number
     reason?: string
+    remark?: string
     addToBlacklist?: boolean
     blacklistType?: string
   }) => {

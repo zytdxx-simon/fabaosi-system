@@ -9,6 +9,7 @@ import com.qinlan.module.fabaosi.controller.app.user.vo.AppUserLoginReqVO;
 import com.qinlan.module.fabaosi.controller.app.user.vo.AppUserLoginRespVO;
 import com.qinlan.module.fabaosi.controller.app.user.vo.AppUserRegisterReqVO;
 import com.qinlan.module.fabaosi.controller.app.user.vo.AppUserUpdateReqVO;
+import com.qinlan.module.fabaosi.controller.app.user.vo.AppUserUpdatePasswordReqVO;
 import com.qinlan.module.fabaosi.dal.dataobject.appuser.AppUserDO;
 import com.qinlan.module.fabaosi.dal.dataobject.appuser.AppUserTokenDO;
 import com.qinlan.module.fabaosi.dal.mysql.appuser.AppUserMapper;
@@ -314,6 +315,25 @@ public class AppUserServiceImpl implements AppUserService {
                 .build();
         appUserMapper.updateById(updateDO);
         log.info("[AppUser] 重置用户密码, userId={}", reqVO.getUserId());
+    }
+
+    @Override
+    public void updatePassword(Long userId, AppUserUpdatePasswordReqVO reqVO) {
+        AppUserDO user = appUserMapper.selectById(userId);
+        if (user == null) {
+            throw exception(APP_USER_NOT_FOUND);
+        }
+        // 校验旧密码
+        if (!passwordEncoder.matches(reqVO.getOldPassword(), user.getPassword())) {
+            throw exception(APP_USER_PASSWORD_ERROR);
+        }
+        // 更新密码
+        AppUserDO updateDO = AppUserDO.builder()
+                .id(userId)
+                .password(passwordEncoder.encode(reqVO.getNewPassword()))
+                .build();
+        appUserMapper.updateById(updateDO);
+        log.info("[AppUser] 用户自行修改密码, userId={}", userId);
     }
 
     @Override

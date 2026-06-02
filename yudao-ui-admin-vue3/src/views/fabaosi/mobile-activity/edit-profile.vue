@@ -90,6 +90,27 @@
 
         <div class="form-group">
           <van-field
+            :model-value="getEducationLabel(form.education)"
+            name="education"
+            label="文化程度"
+            placeholder="请选择文化程度（选填）"
+            is-link
+            readonly
+            @click="showEducationPicker = true"
+          />
+        </div>
+
+        <div class="form-group">
+          <van-field
+            v-model="form.address"
+            name="address"
+            label="地址"
+            placeholder="请输入地址（选填）"
+          />
+        </div>
+
+        <div class="form-group">
+          <van-field
             v-model="form.buddhistExperience"
             name="buddhistExperience"
             label="学佛经历"
@@ -137,6 +158,15 @@
       />
     </van-popup>
 
+    <!-- 文化程度选择器 -->
+    <van-popup v-model:show="showEducationPicker" position="bottom" round>
+      <van-picker
+        :columns="educationOptions"
+        @confirm="onEducationConfirm"
+        @cancel="showEducationPicker = false"
+      />
+    </van-popup>
+
     <!-- 文件上传（隐藏） -->
     <input
       ref="fileInput"
@@ -174,6 +204,8 @@ const form = reactive({
   avatar: '',
   birthday: '',
   gender: '',
+  education: '',
+  address: '',
   buddhistExperience: ''
 })
 
@@ -188,6 +220,19 @@ const maxDate = new Date()
 const genderOptions = ref([
   { text: '男', value: 'male' },
   { text: '女', value: 'female' }
+])
+
+// 文化程度选择器
+const showEducationPicker = ref(false)
+const educationOptions = ref([
+  { text: '小学', value: 'primary_school' },
+  { text: '初中', value: 'junior_high_school' },
+  { text: '高中', value: 'senior_high_school' },
+  { text: '中专', value: 'secondary_specialized' },
+  { text: '大专', value: 'junior_college' },
+  { text: '本科', value: 'bachelor' },
+  { text: '硕士', value: 'master' },
+  { text: '博士', value: 'doctor' }
 ])
 
 onMounted(async () => {
@@ -206,6 +251,8 @@ onMounted(async () => {
     form.avatar = profile.avatar || ''
     form.birthday = profile.birthday || ''
     form.gender = profile.gender || ''
+    form.education = profile.education || ''
+    form.address = profile.address || ''
     form.buddhistExperience = profile.buddhistExperience || ''
 
     if (profile.birthday) {
@@ -260,6 +307,21 @@ const onGenderConfirm = ({ selectedOptions }: any) => {
     form.gender = selectedOptions[0].value
   }
   showGenderPicker.value = false
+}
+
+// 获取文化程度的显示标签
+const getEducationLabel = (value: string) => {
+  if (!value) return ''
+  const option = educationOptions.value.find(opt => opt.value === value)
+  return option ? option.text : value
+}
+
+// 文化程度选择确认
+const onEducationConfirm = ({ selectedOptions }: any) => {
+  if (selectedOptions && selectedOptions[0]) {
+    form.education = selectedOptions[0].value
+  }
+  showEducationPicker.value = false
 }
 
 const chooseAvatar = () => {
@@ -330,6 +392,8 @@ const onSubmit = async () => {
       avatar: form.avatar || undefined,
       birthday: form.birthday || undefined,
       gender: form.gender || undefined,
+      education: form.education || undefined,
+      address: form.address || undefined,
       buddhistExperience: form.buddhistExperience || undefined
     })
 
