@@ -120,6 +120,36 @@ const routes: RouteRecordRaw[] = [
         }
       },
       {
+        path: 'training/detail/:id',
+        name: 'MobileTrainingDetail',
+        component: () => import('@/views/fabaosi/mobile-activity/training-detail.vue'),
+        meta: {
+          title: '培训详情',
+          requiresAuth: false,
+          keepAlive: false
+        }
+      },
+      {
+        path: 'course/list/:trainingId?',
+        name: 'MobileCourseList',
+        component: () => import('@/views/fabaosi/mobile-activity/course-list.vue'),
+        meta: {
+          title: '课程列表',
+          requiresAuth: false,
+          keepAlive: false
+        }
+      },
+      {
+        path: 'course/detail/:id',
+        name: 'MobileCourseDetail',
+        component: () => import('@/views/fabaosi/mobile-activity/course-detail.vue'),
+        meta: {
+          title: '课程详情',
+          requiresAuth: false,
+          keepAlive: false
+        }
+      },
+      {
         path: 'recruit',
         name: 'MobileRecruit',
         component: () => import('@/views/fabaosi/mobile-activity/recruit.vue'),

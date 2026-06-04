@@ -1,0 +1,51 @@
+package com.qinlan.module.fabaosi.controller.admin.course.vo;
+
+import io.swagger.v3.oas.annotations.media.Schema;
+import lombok.Data;
+
+import java.time.LocalDateTime;
+
+@Schema(description = "管理后台 - 课程 Response VO")
+@Data
+public class CourseRespVO {
+
+    @Schema(description = "编号", example = "1")
+    private Long id;
+
+    @Schema(description = "标题")
+    private String title;
+
+    @Schema(description = "作者")
+    private String author;
+
+    @Schema(description = "所属培训班ID")
+    private Long trainingId;
+
+    @Schema(description = "所属培训班名称")
+    private String trainingName;
+
+    @Schema(description = "课程类型")
+    private String courseType;
+
+    @Schema(description = "发布时间")
+    private LocalDateTime publishTime;
+
+    @Schema(description = "封面图片URL")
+    private String coverImage;
+
+    @Schema(description = "音频文件URL")
+    private String audioFile;
+
+    @Schema(description = "图文内容（富文本）")
+    private String content;
+
+    @Schema(description = "点击数")
+    private Integer clickCount;
+
+    @Schema(description = "状态")
+    private String status;
+
+    @Schema(description = "创建时间")
+    private LocalDateTime createTime;
+
+}

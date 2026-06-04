@@ -95,4 +95,7 @@ public interface ErrorCodeConstants {
     // ========== Training 1-200-014-000 ==========
     ErrorCode TRAINING_NOT_EXISTS = new ErrorCode(1_200_014_000, "培训课程不存在");
 
+    // ========== Course 1-200-015-000 ==========
+    ErrorCode COURSE_NOT_EXISTS = new ErrorCode(1_200_015_000, "课程不存在");
+
 }

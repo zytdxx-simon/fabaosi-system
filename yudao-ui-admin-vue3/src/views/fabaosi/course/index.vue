@@ -1,0 +1,164 @@
+<template>
+  <ContentWrap>
+    <el-form ref="queryFormRef" :inline="true" :model="queryParams" class="-mb-15px" label-width="68px">
+      <el-form-item label="标题" prop="title">
+        <el-input v-model="queryParams.title" class="!w-240px" clearable placeholder="请输入标题" @keyup.enter="handleQuery" />
+      </el-form-item>
+      <el-form-item label="课程类型" prop="courseType">
+        <el-select v-model="queryParams.courseType" class="!w-200px" clearable placeholder="请选择">
+          <el-option
+            v-for="dict in courseTypeDicts"
+            :key="dict.value"
+            :label="dict.label"
+            :value="dict.value"
+          />
+        </el-select>
+      </el-form-item>
+      <el-form-item label="状态" prop="status">
+        <el-select v-model="queryParams.status" class="!w-200px" clearable placeholder="请选择">
+          <el-option label="启用" value="ENABLE" />
+          <el-option label="停用" value="DISABLE" />
+        </el-select>
+      </el-form-item>
+      <el-form-item>
+        <el-button @click="handleQuery"><Icon class="mr-5px" icon="ep:search" />搜索</el-button>
+        <el-button @click="resetQuery"><Icon class="mr-5px" icon="ep:refresh" />重置</el-button>
+      </el-form-item>
+    </el-form>
+  </ContentWrap>
+
+  <ContentWrap>
+    <div class="mb-15px">
+      <el-button v-hasPermi="['fabaosi:course:create']" type="primary" plain @click="openForm('create')">
+        <Icon class="mr-5px" icon="ep:plus" />新增
+      </el-button>
+    </div>
+
+    <el-table v-loading="loading" :data="list" :show-overflow-tooltip="true" :stripe="true">
+      <el-table-column align="center" label="编号" prop="id" width="80" />
+      <el-table-column align="center" label="封面" width="100">
+        <template #default="scope">
+          <el-image
+            v-if="scope.row.coverImage"
+            :src="scope.row.coverImage"
+            style="width: 50px; height: 50px"
+            :preview-src-list="[scope.row.coverImage]"
+            fit="cover"
+          />
+          <span v-else class="text-gray-400">-</span>
+        </template>
+      </el-table-column>
+      <el-table-column align="center" label="标题" prop="title" min-width="160" />
+      <el-table-column align="center" label="作者" prop="author" width="120" />
+      <el-table-column align="center" label="所属培训班" prop="trainingName" min-width="120">
+        <template #default="scope">
+          <span v-if="scope.row.trainingName">{{ scope.row.trainingName }}</span>
+          <span v-else class="text-gray-400">-</span>
+        </template>
+      </el-table-column>
+      <el-table-column align="center" label="课程类型" prop="courseType" width="100">
+        <template #default="scope">
+          <DictTag :type="DICT_TYPE.FABAOSI_COURSE_TYPE" :value="scope.row.courseType" />
+        </template>
+      </el-table-column>
+      <el-table-column align="center" label="发布时间" prop="publishTime" width="160" :formatter="dateFormatter" />
+      <el-table-column align="center" label="点击数" prop="clickCount" width="90" />
+      <el-table-column align="center" label="状态" width="90">
+        <template #default="scope">
+          <el-tag v-if="scope.row.status === 'ENABLE'" type="success">启用</el-tag>
+          <el-tag v-else-if="scope.row.status === 'DISABLE'" type="danger">停用</el-tag>
+        </template>
+      </el-table-column>
+      <el-table-column align="center" label="创建时间" prop="createTime" width="160" :formatter="dateFormatter" />
+      <el-table-column align="center" fixed="right" label="操作" width="240">
+        <template #default="scope">
+          <el-button v-hasPermi="['fabaosi:course:update']" link type="primary" @click="openForm('update', scope.row.id)">编辑</el-button>
+          <el-button v-if="scope.row.status === 'ENABLE'" v-hasPermi="['fabaosi:course:update']" link type="warning" @click="handleUpdateStatus(scope.row.id, 'DISABLE')">停用</el-button>
+          <el-button v-else v-hasPermi="['fabaosi:course:update']" link type="success" @click="handleUpdateStatus(scope.row.id, 'ENABLE')">启用</el-button>
+          <el-button v-hasPermi="['fabaosi:course:delete']" link type="danger" @click="handleDelete(scope.row.id)">删除</el-button>
+        </template>
+      </el-table-column>
+    </el-table>
+    <Pagination v-model:limit="queryParams.pageSize" v-model:page="queryParams.pageNo" :total="total" @pagination="getList" />
+  </ContentWrap>
+
+  <CourseForm ref="formRef" @success="getList" />
+</template>
+
+<script lang="ts" setup>
+import { dateFormatter } from '@/utils/formatTime'
+import { CourseApi, CourseVO } from '@/api/fabaosi/course'
+import CourseForm from './CourseForm.vue'
+import { DICT_TYPE, getStrDictOptions } from '@/utils/dict'
+import { ElMessageBox } from 'element-plus'
+
+defineOptions({ name: 'FabaosiCourse' })
+
+const message = useMessage()
+const { t } = useI18n()
+const loading = ref(true)
+const list = ref<CourseVO[]>([])
+const total = ref(0)
+const queryFormRef = ref()
+
+const courseTypeDicts = getStrDictOptions(DICT_TYPE.FABAOSI_COURSE_TYPE)
+
+const queryParams = reactive({
+  pageNo: 1,
+  pageSize: 10,
+  title: undefined as string | undefined,
+  courseType: undefined as string | undefined,
+  status: undefined as string | undefined
+})
+
+const getList = async () => {
+  loading.value = true
+  try {
+    const data = await CourseApi.getCoursePage(queryParams)
+    list.value = data.list || []
+    total.value = data.total || 0
+  } finally {
+    loading.value = false
+  }
+}
+
+const handleQuery = () => {
+  queryParams.pageNo = 1
+  getList()
+}
+
+const resetQuery = () => {
+  queryFormRef.value.resetFields()
+  handleQuery()
+}
+
+const formRef = ref()
+const openForm = (type: string, id?: number) => formRef.value.open(type, id)
+
+const handleUpdateStatus = async (id: number, status: string) => {
+  const statusText = status === 'ENABLE' ? '启用' : '停用'
+  try {
+    await ElMessageBox.confirm(`确认${statusText}该课程？`, '提示', {
+      confirmButtonText: '确定',
+      cancelButtonText: '取消',
+      type: 'warning'
+    })
+    await CourseApi.updateStatus(id, status)
+    message.success(`${statusText}成功`)
+    await getList()
+  } catch {}
+}
+
+const handleDelete = async (id: number) => {
+  try {
+    await message.delConfirm()
+    await CourseApi.deleteCourse(id)
+    message.success(t('common.delSuccess'))
+    await getList()
+  } catch {}
+}
+
+onMounted(() => {
+  getList()
+})
+</script>

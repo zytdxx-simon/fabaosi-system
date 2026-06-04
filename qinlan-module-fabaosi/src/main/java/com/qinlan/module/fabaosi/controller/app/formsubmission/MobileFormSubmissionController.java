@@ -8,6 +8,7 @@ import com.qinlan.module.fabaosi.controller.app.formsubmission.vo.AppMyAccommoda
 import com.qinlan.module.fabaosi.controller.app.formsubmission.vo.AppMyAccommodationRespVO;
 import com.qinlan.module.fabaosi.controller.app.formsubmission.vo.AppMySubmissionDetailRespVO;
 import com.qinlan.module.fabaosi.controller.app.formsubmission.vo.AppMySubmissionRespVO;
+import com.qinlan.module.fabaosi.controller.app.formsubmission.vo.AppSubmissionStatusRespVO;
 import com.qinlan.module.fabaosi.service.form.FormService;
 import com.qinlan.module.fabaosi.service.formsubmission.FormSubmissionService;
 import io.swagger.v3.oas.annotations.Operation;
@@ -65,6 +66,14 @@ public class MobileFormSubmissionController {
             @RequestParam("bizType") String bizType,
             @RequestParam("bizId") Long bizId) {
         return success(submissionService.checkSubmitted(formId, bizType, bizId));
+    }
+
+    @GetMapping("/submission-status")
+    @Operation(summary = "获取当前用户报名提交状态（需登录）")
+    public CommonResult<AppSubmissionStatusRespVO> getSubmissionStatus(
+            @RequestParam("bizType") String bizType,
+            @RequestParam("bizId") Long bizId) {
+        return success(submissionService.getSubmissionStatus(bizType, bizId));
     }
 
     @GetMapping("/mobile-form/detail")
@@ -137,8 +146,8 @@ public class MobileFormSubmissionController {
     @GetMapping("/training-form")
     @Operation(summary = "获取培训报名表单（公开接口，用于移动端培训报名）")
     public CommonResult<FormDetailRespVO> getTrainingForm() {
-        // 根据form_type='training'动态查找表单，不需要写死ID
-        return success(formService.getFormDetailByType("training"));
+        // 根据form_type='TrainingType'动态查找表单，不需要写死ID
+        return success(formService.getFormDetailByType("TrainingType"));
     }
 
 }

@@ -147,6 +147,14 @@ export interface FormSubmitReqVO {
   values: FieldValueVO[]
 }
 
+// 提交状态响应
+export interface SubmissionStatusVO {
+  submitted: boolean
+  status: number | null
+  statusText: string
+  remark: string
+}
+
 export const MobileRecruitmentApi = {
   // 获取公开招聘列表（无需登录）
   getPublicList: async (): Promise<MobileRecruitmentVO[]> => {
@@ -197,5 +205,12 @@ export const MobileRecruitmentApi = {
   // 获取培训报名表单（公开接口，按form_type='training'查找）
   getTrainingForm: async (): Promise<FormDetailVO> => {
     return await appRequest.get('/fabaosi/mobile-form-submission/training-form')
+  },
+
+  // 获取当前用户报名提交状态（需登录）
+  getSubmissionStatus: async (bizType: string, bizId: number): Promise<SubmissionStatusVO> => {
+    return await authRequest.get('/fabaosi/mobile-form-submission/submission-status', {
+      params: { bizType, bizId }
+    })
   }
 }

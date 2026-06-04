@@ -180,9 +180,29 @@ import { MobileActivityApi, MobileActivityVO } from '@/api/fabaosi/mobile-activi
 import { FormApi, FormDetailFieldVO, FormDetailVO } from '@/api/fabaosi/form'
 import { FormSubmissionApi } from '@/api/fabaosi/formsubmission'
 import { showToast, showSuccessToast } from 'vant'
-import { getStrDictOptions } from '@/utils/dict'
 import { getCurrentUser } from '@/utils/mobile-auth'
 import { autoFillFormFields } from '@/utils/user-profile-mapping'
+
+// 字典选项缓存
+const dictOptionsCache = reactive<Record<string, any[]>>({})
+
+// 加载字典选项（使用移动端API，无需登录）
+const loadDictOptions = async (dictType: string) => {
+  if (dictOptionsCache[dictType]) return // 已缓存
+  try {
+    const appBaseUrl = import.meta.env.VITE_BASE_URL + '/app-api'
+    const response = await fetch(`${appBaseUrl}/system/dict-data/type?type=${dictType}`)
+    const result = await response.json()
+    if (result.code === 0 || result.code === 200) {
+      dictOptionsCache[dictType] = (result.data || []).map((item: any) => ({ text: item.label, value: item.value }))
+    } else {
+      dictOptionsCache[dictType] = []
+    }
+  } catch (error) {
+    console.error('加载字典失败:', error)
+    dictOptionsCache[dictType] = []
+  }
+}
 
 defineOptions({ name: 'MobileActivityRegistration' })
 
@@ -226,13 +246,22 @@ onMounted(async () => {
       const currentUser = getCurrentUser()
       console.log('🔍=== 活动报名调试信息 ===')
       console.log('🔍 当前用户信息:', currentUser)
-      console.log('🔍 用户education字段:', currentUser?.education)
+      console.log(' 用户education字段:', currentUser?.education)
       console.log('🔍 表单字段列表:', formDetail.fields)
       console.log('🔍 填充前formData:', JSON.stringify(formData))
       autoFillFormFields(formDetail.fields, currentUser, formData)
       console.log('✅ 填充后formData:', JSON.stringify(formData))
       console.log('✅ field_education的值:', formData['field_education'])
       console.log('🔍========================')
+
+      // 预加载所有字典选项（使用移动端API）
+      const dictTypes = new Set<string>()
+      formDetail.fields.forEach(field => {
+        if (field.optionSource === 'DICT' && field.optionDictType) {
+          dictTypes.add(field.optionDictType)
+        }
+      })
+      await Promise.all(Array.from(dictTypes).map(dictType => loadDictOptions(dictType)))
     } else {
       showToast('该活动无需报名')
       router.back()
@@ -261,7 +290,7 @@ const parseOptions = (field: FormDetailFieldVO) => {
   try {
     // 如果是字典选项
     if (field.optionSource === 'DICT' && field.optionDictType) {
-      return getStrDictOptions(field.optionDictType as any)
+      return dictOptionsCache[field.optionDictType] || []
     }
     // 如果是手动选项
     if (field.optionSource === 'MANUAL' && field.optionItems) {

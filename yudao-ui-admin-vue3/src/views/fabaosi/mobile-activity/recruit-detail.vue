@@ -215,9 +215,29 @@ import { ref, onMounted, reactive } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { showToast } from 'vant'
 import { MobileRecruitmentApi, type MobileRecruitmentVO, type FormFieldVO, type FormDetailVO } from '@/api/fabaosi/mobile-recruitment'
-import { getCurrentUser } from '@/utils/mobile-auth'
+import { getCurrentUser, checkAndRedirectToLogin } from '@/utils/mobile-auth'
 import { autoFillFormFields } from '@/utils/user-profile-mapping'
-import { getStrDictOptions } from '@/utils/dict'
+
+// 字典选项缓存
+const dictOptionsCache = reactive<Record<string, any[]>>({})
+
+// 加载字典选项（使用移动端API，无需登录）
+const loadDictOptions = async (dictType: string) => {
+  if (dictOptionsCache[dictType]) return // 已缓存
+  try {
+    const appBaseUrl = import.meta.env.VITE_BASE_URL + '/app-api'
+    const response = await fetch(`${appBaseUrl}/system/dict-data/type?type=${dictType}`)
+    const result = await response.json()
+    if (result.code === 0 || result.code === 200) {
+      dictOptionsCache[dictType] = (result.data || []).map((item: any) => ({ text: item.label, value: item.value }))
+    } else {
+      dictOptionsCache[dictType] = []
+    }
+  } catch (error) {
+    console.error('加载字典失败:', error)
+    dictOptionsCache[dictType] = []
+  }
+}
 
 defineOptions({ name: 'MobileRecruitDetail' })
 
@@ -294,6 +314,10 @@ const loadRecruitDetail = async () => {
 
 // 点击应聘
 const onApply = async () => {
+  // 检查登录状态，未登录则跳转到移动端登录页
+  const isLoggedIn = await checkAndRedirectToLogin()
+  if (!isLoggedIn) return
+
   if (!recruitment.value.formId) {
     showToast('该岗位暂无应聘表单')
     return
@@ -329,10 +353,19 @@ const openApplyForm = async (formId: number) => {
     // 使用统一映射配置自动填充用户信息 + 默认值
     const currentUser = getCurrentUser()
     if (applyForm.value?.fields) {
-      console.log('🔍 应聘表单 - 用户信息:', currentUser)
+      console.log(' 应聘表单 - 用户信息:', currentUser)
       console.log('🔍 应聘表单 - 所有字段code:', applyForm.value.fields.map((f: any) => f.fieldCode + ' (' + f.label + ')'))
       autoFillFormFields(applyForm.value.fields, currentUser, applyFormData)
       console.log('🔍 应聘表单 - 填充后的数据:', { ...applyFormData })
+
+      // 预加载所有字典选项（使用移动端API）
+      const dictTypes = new Set<string>()
+      applyForm.value.fields.forEach(field => {
+        if (field.optionSource === 'DICT' && field.optionDictType) {
+          dictTypes.add(field.optionDictType)
+        }
+      })
+      await Promise.all(Array.from(dictTypes).map(dictType => loadDictOptions(dictType)))
     }
   } catch (error) {
     console.error('加载应聘表单失败:', error)
@@ -358,7 +391,7 @@ const onApplyClose = () => {
 // 解析选择项（手动或字典）
 const parseApplyOptions = (field: FormFieldVO): { text: string; value: string }[] => {
   if (field.optionSource === 'DICT' && field.optionDictType) {
-    return getStrDictOptions(field.optionDictType).map((item: any) => ({ text: item.label, value: item.value }))
+    return dictOptionsCache[field.optionDictType] || []
   }
   if (field.optionSource === 'MANUAL' && field.optionItems) {
     try {

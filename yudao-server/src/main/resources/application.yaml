@@ -12,8 +12,8 @@ spring:
   servlet:
     # 文件上传相关配置项
     multipart:
-      max-file-size: 16MB # 单个文件大小
-      max-request-size: 32MB # 设置总上传的文件大小
+      max-file-size: 512MB # 单个文件大小（支持视频上传）
+      max-request-size: 1024MB # 设置总上传的文件大小（支持视频上传）
 
   # Jackson 配置项
   jackson:
@@ -350,5 +350,17 @@ yudao:
   iot:
     message-bus:
       type: redis # 消息总线的类型
+
+# 全局日志级别配置
+logging:
+  level:
+    # MyBatis 日志级别，控制 SQL 打印
+    org.mybatis: INFO
+    org.apache.ibatis: INFO
+    # Spring 框架日志
+    org.springframework: INFO
+    org.springframework.web: INFO
+    # Druid 数据源日志
+    com.alibaba.druid: INFO
 
 debug: false

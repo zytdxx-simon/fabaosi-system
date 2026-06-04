@@ -1,0 +1,102 @@
+package com.qinlan.module.fabaosi.controller.app.course;
+
+import cn.iocoder.yudao.framework.common.pojo.CommonResult;
+import com.qinlan.module.fabaosi.controller.app.course.vo.AppCourseRespVO;
+import com.qinlan.module.fabaosi.dal.dataobject.course.CourseDO;
+import com.qinlan.module.fabaosi.dal.dataobject.training.TrainingDO;
+import com.qinlan.module.fabaosi.dal.mysql.training.TrainingMapper;
+import com.qinlan.module.fabaosi.service.course.CourseService;
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.Parameter;
+import io.swagger.v3.oas.annotations.tags.Tag;
+import org.springframework.validation.annotation.Validated;
+import org.springframework.web.bind.annotation.*;
+
+import javax.annotation.Resource;
+import javax.annotation.security.PermitAll;
+import java.util.Collections;
+import java.util.List;
+import java.util.stream.Collectors;
+
+import static cn.iocoder.yudao.framework.common.pojo.CommonResult.success;
+
+/**
+ * 移动端 - 课程（公开接口，无需登录）
+ *
+ * @author fabaosi
+ */
+@Tag(name = "移动端 - 课程（公开）")
+@RestController
+@RequestMapping("/fabaosi/course")
+@Validated
+@PermitAll
+public class AppCourseController {
+
+    @Resource
+    private CourseService courseService;
+
+    @Resource
+    private TrainingMapper trainingMapper;
+
+    @GetMapping("/public/list")
+    @Operation(summary = "获取公开课程列表（无需登录，仅返回已启用的，支持按培训班过滤）")
+    @Parameter(name = "trainingId", description = "培训班ID")
+    public CommonResult<List<AppCourseRespVO>> getPublicCourseList(
+            @RequestParam(value = "trainingId", required = false) Long trainingId) {
+        // 使用分页查询（最大200条），仅返回已启用的课程
+        com.qinlan.module.fabaosi.controller.admin.course.vo.CoursePageReqVO pageReqVO =
+                new com.qinlan.module.fabaosi.controller.admin.course.vo.CoursePageReqVO();
+        pageReqVO.setPageNo(1);
+        pageReqVO.setPageSize(200);
+        pageReqVO.setTrainingId(trainingId);
+        pageReqVO.setStatus("ENABLE");
+
+        List<CourseDO> list = courseService.getCoursePage(pageReqVO).getList();
+        return success(convertToRespVOList(list));
+    }
+
+    @GetMapping("/public/detail")
+    @Operation(summary = "获取课程详情（无需登录）")
+    @Parameter(name = "id", description = "课程编号", required = true)
+    public CommonResult<AppCourseRespVO> getCourseDetail(@RequestParam("id") Long id) {
+        CourseDO course = courseService.getCourse(id);
+        return success(convertToRespVO(course));
+    }
+
+    private AppCourseRespVO convertToRespVO(CourseDO course) {
+        if (course == null) {
+            return null;
+        }
+        AppCourseRespVO respVO = new AppCourseRespVO();
+        respVO.setId(course.getId());
+        respVO.setTitle(course.getTitle());
+        respVO.setAuthor(course.getAuthor());
+        respVO.setTrainingId(course.getTrainingId());
+        respVO.setCourseType(course.getCourseType());
+        respVO.setPublishTime(course.getPublishTime());
+        respVO.setCoverImage(course.getCoverImage());
+        respVO.setAudioFile(course.getAudioFile());
+        respVO.setContent(course.getContent());
+        respVO.setClickCount(course.getClickCount());
+        respVO.setStatus(course.getStatus());
+        respVO.setCreateTime(course.getCreateTime());
+
+        // 查询培训班名称
+        if (course.getTrainingId() != null) {
+            TrainingDO training = trainingMapper.selectById(course.getTrainingId());
+            if (training != null) {
+                respVO.setTrainingName(training.getTitle());
+            }
+        }
+
+        return respVO;
+    }
+
+    private List<AppCourseRespVO> convertToRespVOList(List<CourseDO> list) {
+        if (list == null || list.isEmpty()) {
+            return Collections.emptyList();
+        }
+        return list.stream().map(this::convertToRespVO).collect(Collectors.toList());
+    }
+
+}

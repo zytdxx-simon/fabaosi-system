@@ -16,6 +16,7 @@ import com.qinlan.module.fabaosi.controller.app.formsubmission.vo.AppMyAccommoda
 import com.qinlan.module.fabaosi.controller.app.formsubmission.vo.AppMyAccommodationRespVO;
 import com.qinlan.module.fabaosi.controller.app.formsubmission.vo.AppMySubmissionDetailRespVO;
 import com.qinlan.module.fabaosi.controller.app.formsubmission.vo.AppMySubmissionRespVO;
+import com.qinlan.module.fabaosi.controller.app.formsubmission.vo.AppSubmissionStatusRespVO;
 import com.qinlan.module.fabaosi.dal.dataobject.activity.ActivityDO;
 import com.qinlan.module.fabaosi.dal.dataobject.appuser.AppUserDO;
 import com.qinlan.module.fabaosi.dal.dataobject.form.FormDO;
@@ -504,9 +505,10 @@ public class FormSubmissionServiceImpl implements FormSubmissionService {
         }
         
         submission.setStatus(status);
+        submission.setRemark(reason);
         submissionMapper.updateById(submission);
         
-        log.info("更新报名状态: id={}, status={}", id, status);
+        log.info("更新报名状态: id={}, status={}, reason={}", id, status, reason);
         
         // 如果拒绝且需要加入黑名单
         if (SubmissionStatusEnum.REJECTED.equals(status) && Boolean.TRUE.equals(addToBlacklist)) {
@@ -577,10 +579,11 @@ public class FormSubmissionServiceImpl implements FormSubmissionService {
             FormSubmissionDO submission = submissionMapper.selectById(id);
             if (submission != null) {
                 submission.setStatus(status);
+                submission.setRemark(reason);
                 submissionMapper.updateById(submission);
             }
         }
-        log.info("批量更新报名状态: count={}, status={}", ids.size(), status);
+        log.info("批量更新报名状态: count={}, status={}, reason={}", ids.size(), status, reason);
 
         // 如果拒绝且需要加入黑名单
         if (SubmissionStatusEnum.REJECTED.equals(status) && Boolean.TRUE.equals(addToBlacklist)) {
@@ -1858,5 +1861,40 @@ public class FormSubmissionServiceImpl implements FormSubmissionService {
         submission.setRemark(remark);
         submissionMapper.updateById(submission);
         log.info("completeSubmission: id={}, remark={}", id, remark);
+    }
+
+    @Override
+    public AppSubmissionStatusRespVO getSubmissionStatus(String bizType, Long bizId) {
+        AppSubmissionStatusRespVO resp = new AppSubmissionStatusRespVO();
+        resp.setSubmitted(false);
+        resp.setStatus(null);
+        resp.setStatusText("");
+        resp.setRemark("");
+
+        Long userId = SecurityFrameworkUtils.getLoginUserId();
+        if (userId == null) {
+            return resp;
+        }
+
+        // 查询当前用户在指定业务下的提交记录
+        List<FormSubmissionDO> submissions = submissionMapper.selectList(
+                Wrappers.<FormSubmissionDO>lambdaQuery()
+                        .eq(FormSubmissionDO::getBizType, bizType)
+                        .eq(FormSubmissionDO::getBizId, bizId)
+                        .eq(FormSubmissionDO::getSubmitterUserId, userId)
+                        .orderByDesc(FormSubmissionDO::getId)
+                        .last("LIMIT 1")
+        );
+
+        if (CollUtil.isEmpty(submissions)) {
+            return resp;
+        }
+
+        FormSubmissionDO submission = submissions.get(0);
+        resp.setSubmitted(true);
+        resp.setStatus(submission.getStatus());
+        resp.setStatusText(SubmissionStatusEnum.getStatusName(submission.getStatus()));
+        resp.setRemark(submission.getRemark() != null ? submission.getRemark() : "");
+        return resp;
     }
 }

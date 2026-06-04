@@ -8,6 +8,7 @@ import com.qinlan.module.fabaosi.controller.app.formsubmission.vo.AppMyAccommoda
 import com.qinlan.module.fabaosi.controller.app.formsubmission.vo.AppMyAccommodationRespVO;
 import com.qinlan.module.fabaosi.controller.app.formsubmission.vo.AppMySubmissionDetailRespVO;
 import com.qinlan.module.fabaosi.controller.app.formsubmission.vo.AppMySubmissionRespVO;
+import com.qinlan.module.fabaosi.controller.app.formsubmission.vo.AppSubmissionStatusRespVO;
 import com.qinlan.module.fabaosi.dal.dataobject.formsubmission.FormSubmissionDO;
 
 import javax.servlet.http.HttpServletResponse;
@@ -81,5 +82,14 @@ public interface FormSubmissionService {
 
     /** 处理完成表单提交（设置状态为已完成+备注）. */
     void completeSubmission(Long id, String remark);
+
+    /**
+     * 获取当前用户在指定业务下的报名提交状态
+     *
+     * @param bizType 业务类型
+     * @param bizId 业务ID
+     * @return 提交状态信息（未提交时 submitted=false）
+     */
+    AppSubmissionStatusRespVO getSubmissionStatus(String bizType, Long bizId);
 
 }
