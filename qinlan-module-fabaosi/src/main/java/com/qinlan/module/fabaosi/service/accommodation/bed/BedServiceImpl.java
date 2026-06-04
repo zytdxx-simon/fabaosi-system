@@ -253,12 +253,13 @@ public class BedServiceImpl implements BedService {
             throw exception(BED_NOT_OCCUPIED);
         }
         // 更新床位快照 - 使用 LambdaUpdateWrapper 强制清空 null 字段
+        // 退房后设为 DIRTY（脏房），需要打扫完成后才变为 VACANT
         bedMapper.update(new com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper<BedDO>()
                 .eq(BedDO::getId, bedId)
                 .set(BedDO::getCurrentResidentId, null)
                 .set(BedDO::getCurrentCheckInTime, null)
                 .set(BedDO::getExpectedCheckOutTime, null)
-                .set(BedDO::getStatus, BedStatusEnum.VACANT));
+                .set(BedDO::getStatus, BedStatusEnum.DIRTY));
         // 更新占用记录为已退
         bedOccupancyMapper.updateActiveToCheckedOut(bedId, checkOutTime, remark);
     }

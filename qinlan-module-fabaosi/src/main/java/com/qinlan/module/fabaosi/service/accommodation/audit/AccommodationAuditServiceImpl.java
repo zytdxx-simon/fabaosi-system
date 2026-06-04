@@ -244,12 +244,12 @@ public class AccommodationAuditServiceImpl implements AccommodationAuditService 
                 // 6. 创建床位占用记录
                 createBedOccupancy(roomId, residentId, detail);
                 
-                // 7. 更新床位状态为已占用
+                // 7. 更新床位状态为已预定（待实际入住时再变为OCCUPIED）
                 BedDO updateBed = new BedDO();
                 updateBed.setId(roomId);
-                updateBed.setStatus("OCCUPIED");
+                updateBed.setStatus("RESERVED");
                 updateBed.setCurrentResidentId(residentId);
-                updateBed.setCurrentCheckInTime(java.time.LocalDateTime.now());
+                updateBed.setCurrentCheckInTime(null);
                 bedMapper.updateById(updateBed);
                 
                 log.info("创建入住记录成功: bedId={}, residentId={}, bedPath={}", roomId, residentId, bedFullPath);

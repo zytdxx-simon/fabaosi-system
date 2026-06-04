@@ -55,6 +55,7 @@ public interface ErrorCodeConstants {
     ErrorCode BED_ALREADY_OCCUPIED = new ErrorCode(1_200_006_042, "床位当前已有住户，请先办理退房");
     ErrorCode BED_NOT_OCCUPIED = new ErrorCode(1_200_006_043, "床位当前未被占用");
     ErrorCode BED_DISABLED = new ErrorCode(1_200_006_044, "床位已停用，无法办理入住");
+    ErrorCode BED_STATUS_ERROR = new ErrorCode(1_200_006_045, "床位当前状态不允许此操作");
 
     ErrorCode RESIDENT_NOT_EXISTS = new ErrorCode(1_200_006_050, "住宿人员不存在");
     ErrorCode RESIDENT_IN_USE = new ErrorCode(1_200_006_051, "该住宿人员仍在住，无法删除");

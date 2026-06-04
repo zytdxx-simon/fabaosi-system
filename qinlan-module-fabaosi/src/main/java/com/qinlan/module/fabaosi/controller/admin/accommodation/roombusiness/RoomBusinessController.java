@@ -1,0 +1,122 @@
+package com.qinlan.module.fabaosi.controller.admin.accommodation.roombusiness;
+
+import cn.iocoder.yudao.framework.common.pojo.CommonResult;
+import com.qinlan.module.fabaosi.controller.admin.accommodation.vo.roombusiness.DailyStatsSummaryVO;
+import com.qinlan.module.fabaosi.controller.admin.accommodation.vo.roombusiness.RoomBusinessDetailVO;
+import com.qinlan.module.fabaosi.service.accommodation.roombusiness.RoomBusinessService;
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.Parameter;
+import io.swagger.v3.oas.annotations.Parameters;
+import io.swagger.v3.oas.annotations.tags.Tag;
+import org.springframework.format.annotation.DateTimeFormat;
+import org.springframework.security.access.prepost.PreAuthorize;
+import org.springframework.validation.annotation.Validated;
+import org.springframework.web.bind.annotation.*;
+
+import javax.annotation.Resource;
+import java.time.LocalDate;
+import java.util.List;
+
+import static cn.iocoder.yudao.framework.common.pojo.CommonResult.success;
+
+@Tag(name = "管理后台 - 房间业务管理")
+@RestController
+@RequestMapping("/fabaosi/accommodation/room-business")
+@Validated
+public class RoomBusinessController {
+
+    @Resource
+    private RoomBusinessService roomBusinessService;
+
+    @GetMapping("/monthly-stats")
+    @Operation(summary = "获取月度日历统计")
+    @Parameters({
+            @Parameter(name = "year", description = "年份", required = true, example = "2026"),
+            @Parameter(name = "month", description = "月份", required = true, example = "6")
+    })
+    @PreAuthorize("@ss.hasPermission('fabaosi:accommodation:room-business:query')")
+    public CommonResult<List<DailyStatsSummaryVO>> getMonthlyStats(@RequestParam("year") Integer year,
+                                                                    @RequestParam("month") Integer month) {
+        return success(roomBusinessService.getMonthlyStats(year, month));
+    }
+
+    @GetMapping("/daily-stats")
+    @Operation(summary = "获取某天的统计详情")
+    @Parameter(name = "date", description = "日期", required = true, example = "2026-06-04")
+    @PreAuthorize("@ss.hasPermission('fabaosi:accommodation:room-business:query')")
+    public CommonResult<DailyStatsSummaryVO> getDailyStats(
+            @RequestParam("date") @DateTimeFormat(pattern = "yyyy-MM-dd") LocalDate date) {
+        return success(roomBusinessService.getDailyStats(date));
+    }
+
+    @GetMapping("/room-list")
+    @Operation(summary = "获取某天的房间列表")
+    @Parameters({
+            @Parameter(name = "date", description = "日期", required = true, example = "2026-06-04"),
+            @Parameter(name = "status", description = "房间状态过滤：OCCUPIED/DIRTY/VACANT/RESERVED，空则全部")
+    })
+    @PreAuthorize("@ss.hasPermission('fabaosi:accommodation:room-business:query')")
+    public CommonResult<List<RoomBusinessDetailVO>> getRoomListByDate(
+            @RequestParam("date") @DateTimeFormat(pattern = "yyyy-MM-dd") LocalDate date,
+            @RequestParam(value = "status", required = false) String status) {
+        return success(roomBusinessService.getRoomListByDate(date, status));
+    }
+
+    @PutMapping("/check-out")
+    @Operation(summary = "退房操作")
+    @Parameter(name = "bedId", description = "床位ID", required = true)
+    @PreAuthorize("@ss.hasPermission('fabaosi:accommodation:room-business:operate')")
+    public CommonResult<Boolean> checkOutBed(@RequestParam("bedId") Long bedId) {
+        roomBusinessService.checkOutBed(bedId);
+        return success(true);
+    }
+
+    @PutMapping("/mark-cleaned")
+    @Operation(summary = "打扫完成")
+    @Parameter(name = "bedId", description = "床位ID", required = true)
+    @PreAuthorize("@ss.hasPermission('fabaosi:accommodation:room-business:operate')")
+    public CommonResult<Boolean> markBedCleaned(@RequestParam("bedId") Long bedId) {
+        roomBusinessService.markBedCleaned(bedId);
+        return success(true);
+    }
+
+    @PutMapping("/check-in")
+    @Operation(summary = "入住操作")
+    @Parameters({
+            @Parameter(name = "bedId", description = "床位ID", required = true),
+            @Parameter(name = "residentId", description = "住户ID", required = true)
+    })
+    @PreAuthorize("@ss.hasPermission('fabaosi:accommodation:room-business:operate')")
+    public CommonResult<Boolean> checkInBed(@RequestParam("bedId") Long bedId,
+                                            @RequestParam("residentId") Long residentId) {
+        roomBusinessService.checkInBed(bedId, residentId);
+        return success(true);
+    }
+
+    @PutMapping("/cancel-reservation")
+    @Operation(summary = "退订操作")
+    @Parameter(name = "bedId", description = "床位ID", required = true)
+    @PreAuthorize("@ss.hasPermission('fabaosi:accommodation:room-business:operate')")
+    public CommonResult<Boolean> cancelReservation(@RequestParam("bedId") Long bedId) {
+        roomBusinessService.cancelReservation(bedId);
+        return success(true);
+    }
+
+    @PutMapping("/reserved-check-in")
+    @Operation(summary = "已预订房入住")
+    @Parameter(name = "bedId", description = "床位ID", required = true)
+    @PreAuthorize("@ss.hasPermission('fabaosi:accommodation:room-business:operate')")
+    public CommonResult<Boolean> reservedCheckIn(@RequestParam("bedId") Long bedId) {
+        roomBusinessService.reservedCheckIn(bedId);
+        return success(true);
+    }
+
+    @PutMapping("/generate-snapshot")
+    @Operation(summary = "手动执行每日快照生成（刷新当天数据）")
+    @PreAuthorize("@ss.hasPermission('fabaosi:accommodation:room-business:operate')")
+    public CommonResult<Boolean> generateSnapshot() {
+        roomBusinessService.generateDailySnapshot(LocalDate.now());
+        return success(true);
+    }
+
+}

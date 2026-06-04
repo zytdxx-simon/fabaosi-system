@@ -1,4 +1,4 @@
-﻿package com.qinlan.module.fabaosi.service.formsubmission;
+package com.qinlan.module.fabaosi.service.formsubmission;
 
 import cn.hutool.core.collection.CollUtil;
 import cn.hutool.core.util.StrUtil;
@@ -9,6 +9,8 @@ import cn.iocoder.yudao.framework.common.util.collection.CollectionUtils;
 import cn.iocoder.yudao.framework.mybatis.core.query.LambdaQueryWrapperX;
 import cn.iocoder.yudao.framework.security.core.util.SecurityFrameworkUtils;
 import com.baomidou.mybatisplus.core.toolkit.Wrappers;
+import com.qinlan.module.fabaosi.controller.admin.form.vo.FormDetailRespVO;
+import com.qinlan.module.fabaosi.controller.admin.formsubmission.vo.FormSubmissionAdminSubmitReqVO;
 import com.qinlan.module.fabaosi.controller.admin.formsubmission.vo.FormSubmissionPageReqVO;
 import com.qinlan.module.fabaosi.controller.admin.formsubmission.vo.FormSubmissionRespVO;
 import com.qinlan.module.fabaosi.controller.admin.formsubmission.vo.FormSubmissionSubmitReqVO;
@@ -52,10 +54,12 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.validation.annotation.Validated;
+import org.springframework.web.multipart.MultipartFile;
 
 import javax.annotation.Resource;
 import javax.servlet.http.HttpServletResponse;
 import java.io.IOException;
+import java.io.InputStream;
 import java.io.OutputStream;
 import java.math.BigDecimal;
 import java.net.URLEncoder;
@@ -189,6 +193,311 @@ public class FormSubmissionServiceImpl implements FormSubmissionService {
             valueMapper.insertBatch(rows);
         }
         return submission.getId();
+    }
+
+    @Override
+    @Transactional(rollbackFor = Exception.class)
+    public Long adminSubmit(FormSubmissionAdminSubmitReqVO reqVO) {
+        // 管理后台手动添加，使用当前登录管理员ID，无则使用默认
+        Long userId = SecurityFrameworkUtils.getLoginUserId();
+        if (userId == null) {
+            userId = 1L; // 默认管理员
+        }
+
+        FormDO form = formService.validateUsableForm(reqVO.getFormId());
+        List<FormFieldDO> fields = formService.listFieldsByFormId(form.getId());
+        if (CollUtil.isEmpty(fields)) {
+            throw exception(FORM_FIELD_EMPTY);
+        }
+        Map<Long, FormFieldDefDO> defMap = fieldDefService.getMap(
+                CollectionUtils.convertSet(fields, FormFieldDO::getFieldDefId));
+        // 索引提交值：fieldCode -> raw string
+        Map<String, String> incoming = new HashMap<>();
+        if (reqVO.getValues() != null) {
+            for (FormSubmissionAdminSubmitReqVO.FieldValueVO v : reqVO.getValues()) {
+                incoming.put(v.getFieldCode(), v.getValue());
+            }
+        }
+
+        // 管理员手动添加：跳过登录校验、去重校验、黑名单校验、人数限制校验
+        Integer status = reqVO.getStatus() != null ? reqVO.getStatus() : SubmissionStatusEnum.APPROVED;
+
+        // 写主表
+        FormSubmissionDO submission = FormSubmissionDO.builder()
+                .formId(form.getId())
+                .bizType(reqVO.getBizType())
+                .bizId(reqVO.getBizId())
+                .submitterUserId(userId)
+                .submitTime(LocalDateTime.now())
+                .status(status)
+                .build();
+        submissionMapper.insert(submission);
+
+        // 逐字段校验 + 转换 + 落 EAV 行
+        List<FormSubmissionValueDO> rows = new ArrayList<>(fields.size());
+        for (FormFieldDO ff : fields) {
+            FormFieldDefDO def = defMap.get(ff.getFieldDefId());
+            if (def == null) {
+                continue;
+            }
+            String raw = incoming.get(def.getFieldCode());
+            String displayLabel = StrUtil.blankToDefault(ff.getLabelOverride(), def.getLabel());
+            if (StrUtil.isBlank(raw)) {
+                if (Boolean.TRUE.equals(ff.getRequired())) {
+                    throw exception(FORM_SUBMISSION_FIELD_REQUIRED, displayLabel);
+                }
+                continue;
+            }
+            FormSubmissionValueDO row = buildValueRow(submission.getId(), form.getId(), def, displayLabel, raw);
+            rows.add(row);
+        }
+        if (!rows.isEmpty()) {
+            valueMapper.insertBatch(rows);
+        }
+
+        log.info("管理员手动添加报名: formId={}, bizType={}, bizId={}, submissionId={}, status={}",
+                form.getId(), reqVO.getBizType(), reqVO.getBizId(), submission.getId(), status);
+        return submission.getId();
+    }
+
+    @Override
+    public void downloadImportTemplate(Long formId, HttpServletResponse response) throws IOException {
+        // 获取表单详情
+        FormDetailRespVO detail = formService.getFormDetail(formId);
+        List<FormDetailRespVO.FieldDetailVO> fields = detail.getFields();
+
+        if (CollUtil.isEmpty(fields)) {
+            throw exception(FORM_FIELD_EMPTY);
+        }
+
+        // 使用 Apache POI 创建 Excel（支持隐藏 sheet）
+        org.apache.poi.xssf.usermodel.XSSFWorkbook workbook = new org.apache.poi.xssf.usermodel.XSSFWorkbook();
+
+        // 1. 创建隐藏映射 sheet
+        org.apache.poi.xssf.usermodel.XSSFSheet mappingSheet = workbook.createSheet("_mapping");
+        // 表头：中文标签、英文code
+        org.apache.poi.xssf.usermodel.XSSFRow mappingHeader = mappingSheet.createRow(0);
+        mappingHeader.createCell(0).setCellValue("字段标签");
+        mappingHeader.createCell(1).setCellValue("字段编码");
+        for (int i = 0; i < fields.size(); i++) {
+            org.apache.poi.xssf.usermodel.XSSFRow row = mappingSheet.createRow(i + 1);
+            row.createCell(0).setCellValue(fields.get(i).getLabel());
+            row.createCell(1).setCellValue(fields.get(i).getFieldCode());
+        }
+        // 隐藏映射 sheet
+        workbook.setSheetHidden(workbook.getSheetIndex(mappingSheet), true);
+
+        // 2. 创建数据填写 sheet
+        org.apache.poi.xssf.usermodel.XSSFSheet dataSheet = workbook.createSheet("填报数据");
+        org.apache.poi.xssf.usermodel.XSSFRow headerRow = dataSheet.createRow(0);
+        // 样式：加粗
+        org.apache.poi.xssf.usermodel.XSSFCellStyle headerStyle = workbook.createCellStyle();
+        org.apache.poi.xssf.usermodel.XSSFFont headerFont = workbook.createFont();
+        headerFont.setBold(true);
+        headerStyle.setFont(headerFont);
+
+        for (int i = 0; i < fields.size(); i++) {
+            org.apache.poi.xssf.usermodel.XSSFCell cell = headerRow.createCell(i);
+            String label = fields.get(i).getLabel();
+            // 标注必填
+            if (Boolean.TRUE.equals(fields.get(i).getRequired())) {
+                label = label + "*";
+            }
+            cell.setCellValue(label);
+            cell.setCellStyle(headerStyle);
+        }
+        // 设置列宽
+        for (int i = 0; i < fields.size(); i++) {
+            dataSheet.setColumnWidth(i, 15 * 256);
+        }
+
+        // 输出
+        response.setContentType("application/vnd.openxmlformats-officedocument.spreadsheetml.sheet");
+        response.setCharacterEncoding(StandardCharsets.UTF_8.name());
+        String fileName = URLEncoder.encode(
+                (detail.getName() == null ? "报名导入模板" : detail.getName() + "_导入模板") + ".xlsx",
+                StandardCharsets.UTF_8.name());
+        response.setHeader("Content-Disposition", "attachment;filename=" + fileName);
+        try (OutputStream os = response.getOutputStream()) {
+            workbook.write(os);
+        } finally {
+            workbook.close();
+        }
+    }
+
+    @Override
+    @Transactional(rollbackFor = Exception.class)
+    public int importExcel(MultipartFile file, Long formId, String bizType, Long bizId) throws IOException {
+        FormDO form = formService.validateUsableForm(formId);
+        List<FormFieldDO> fields = formService.listFieldsByFormId(form.getId());
+        if (CollUtil.isEmpty(fields)) {
+            throw exception(FORM_FIELD_EMPTY);
+        }
+        Map<Long, FormFieldDefDO> defMap = fieldDefService.getMap(
+                CollectionUtils.convertSet(fields, FormFieldDO::getFieldDefId));
+
+        // 使用 Apache POI 读取 Excel
+        try (InputStream is = file.getInputStream();
+             org.apache.poi.ss.usermodel.Workbook workbook = org.apache.poi.ss.usermodel.WorkbookFactory.create(is)) {
+
+            // 1. 先读取隐藏映射 sheet，建立 中文label -> fieldCode 映射
+            Map<String, String> labelToCode = new HashMap<>();
+            for (int i = 0; i < workbook.getNumberOfSheets(); i++) {
+                org.apache.poi.ss.usermodel.Sheet sheet = workbook.getSheetAt(i);
+                if ("_mapping".equals(sheet.getSheetName())) {
+                    for (int r = 1; r <= sheet.getLastRowNum(); r++) {
+                        org.apache.poi.ss.usermodel.Row row = sheet.getRow(r);
+                        if (row == null) continue;
+                        String label = getCellStringValue(row.getCell(0));
+                        String code = getCellStringValue(row.getCell(1));
+                        if (StrUtil.isNotBlank(label) && StrUtil.isNotBlank(code)) {
+                            labelToCode.put(label, code);
+                        }
+                    }
+                    break;
+                }
+            }
+
+            // 2. 读取数据 sheet（跳过隐藏的 _mapping sheet）
+            org.apache.poi.ss.usermodel.Sheet dataSheet = null;
+            for (int i = 0; i < workbook.getNumberOfSheets(); i++) {
+                org.apache.poi.ss.usermodel.Sheet s = workbook.getSheetAt(i);
+                if (!"_mapping".equals(s.getSheetName()) && !workbook.isSheetHidden(i)) {
+                    dataSheet = s;
+                    break;
+                }
+            }
+            // 如果没找到可见的非映射 sheet，尝试第一个非 _mapping 的 sheet
+            if (dataSheet == null) {
+                for (int i = 0; i < workbook.getNumberOfSheets(); i++) {
+                    org.apache.poi.ss.usermodel.Sheet s = workbook.getSheetAt(i);
+                    if (!"_mapping".equals(s.getSheetName())) {
+                        dataSheet = s;
+                        break;
+                    }
+                }
+            }
+            if (dataSheet == null) {
+                throw new RuntimeException("Excel 中未找到数据 sheet");
+            }
+
+            // 读取表头，建立列索引 -> fieldCode 映射
+            org.apache.poi.ss.usermodel.Row headerRow = dataSheet.getRow(0);
+            if (headerRow == null) {
+                throw new RuntimeException("Excel 表头为空");
+            }
+            Map<Integer, String> colToFieldCode = new HashMap<>();
+            for (int c = 0; c < headerRow.getLastCellNum(); c++) {
+                String headerLabel = getCellStringValue(headerRow.getCell(c));
+                if (StrUtil.isBlank(headerLabel)) continue;
+                // 去掉必填标记 *
+                headerLabel = headerLabel.replace("*", "").trim();
+                // 先尝试从映射 sheet 查找，找不到则直接从字段定义查找
+                String fieldCode = labelToCode.get(headerLabel);
+                if (fieldCode == null) {
+                    // 从字段定义中根据 label 查找
+                    for (FormFieldDO ff : fields) {
+                        FormFieldDefDO def = defMap.get(ff.getFieldDefId());
+                        if (def != null) {
+                            String ffLabel = StrUtil.blankToDefault(ff.getLabelOverride(), def.getLabel());
+                            if (headerLabel.equals(ffLabel)) {
+                                fieldCode = def.getFieldCode();
+                                break;
+                            }
+                        }
+                    }
+                }
+                if (fieldCode != null) {
+                    colToFieldCode.put(c, fieldCode);
+                }
+            }
+
+            // 管理后台导入，使用当前管理员ID
+            Long userId = SecurityFrameworkUtils.getLoginUserId();
+            if (userId == null) {
+                userId = 1L;
+            }
+
+            int successCount = 0;
+            // 遍历数据行
+            for (int r = 1; r <= dataSheet.getLastRowNum(); r++) {
+                org.apache.poi.ss.usermodel.Row dataRow = dataSheet.getRow(r);
+                if (dataRow == null) continue;
+
+                // 收集该行的字段值
+                Map<String, String> incoming = new HashMap<>();
+                boolean hasValue = false;
+                for (Map.Entry<Integer, String> entry : colToFieldCode.entrySet()) {
+                    int col = entry.getKey();
+                    String code = entry.getValue();
+                    String value = getCellStringValue(dataRow.getCell(col));
+                    if (StrUtil.isNotBlank(value)) {
+                        incoming.put(code, value);
+                        hasValue = true;
+                    }
+                }
+                if (!hasValue) continue; // 空行跳过
+
+                // 写入主表
+                FormSubmissionDO submission = FormSubmissionDO.builder()
+                        .formId(form.getId())
+                        .bizType(bizType)
+                        .bizId(bizId)
+                        .submitterUserId(userId)
+                        .submitTime(LocalDateTime.now())
+                        .status(SubmissionStatusEnum.APPROVED)
+                        .build();
+                submissionMapper.insert(submission);
+
+                // 逐字段校验 + 转换 + 落 EAV 行
+                List<FormSubmissionValueDO> rows = new ArrayList<>(fields.size());
+                for (FormFieldDO ff : fields) {
+                    FormFieldDefDO def = defMap.get(ff.getFieldDefId());
+                    if (def == null) continue;
+                    String raw = incoming.get(def.getFieldCode());
+                    String displayLabel = StrUtil.blankToDefault(ff.getLabelOverride(), def.getLabel());
+                    if (StrUtil.isBlank(raw)) {
+                        if (Boolean.TRUE.equals(ff.getRequired())) {
+                            // 导入时必填字段缺失，跳过该行并记录日志
+                            log.warn("导入跳过必填字段缺失: field={}, row={}", displayLabel, r + 1);
+                            continue;
+                        }
+                        continue;
+                    }
+                    try {
+                        FormSubmissionValueDO valueRow = buildValueRow(submission.getId(), form.getId(), def, displayLabel, raw);
+                        rows.add(valueRow);
+                    } catch (Exception e) {
+                        log.warn("导入字段值异常: field={}, row={}, error={}", displayLabel, r + 1, e.getMessage());
+                    }
+                }
+                if (!rows.isEmpty()) {
+                    valueMapper.insertBatch(rows);
+                }
+                successCount++;
+            }
+
+            log.info("Excel导入完成: formId={}, bizType={}, bizId={}, successCount={}",
+                    form.getId(), bizType, bizId, successCount);
+            return successCount;
+        }
+    }
+
+    /**
+     * 获取单元格的字符串值
+     */
+    private String getCellStringValue(org.apache.poi.ss.usermodel.Cell cell) {
+        if (cell == null) return null;
+        switch (cell.getCellType()) {
+            case STRING:
+                return cell.getStringCellValue().trim();
+            case NUMERIC:
+                return String.valueOf((long) cell.getNumericCellValue());
+            case BOOLEAN:
+                return String.valueOf(cell.getBooleanCellValue());
+            default:
+                return null;
+        }
     }
 
     /**

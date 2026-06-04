@@ -3,6 +3,7 @@ package com.qinlan.module.fabaosi.controller.admin.formsubmission;
 import cn.iocoder.yudao.framework.apilog.core.annotation.ApiAccessLog;
 import cn.iocoder.yudao.framework.common.pojo.CommonResult;
 import cn.iocoder.yudao.framework.common.pojo.PageResult;
+import com.qinlan.module.fabaosi.controller.admin.formsubmission.vo.FormSubmissionAdminSubmitReqVO;
 import com.qinlan.module.fabaosi.controller.admin.formsubmission.vo.FormSubmissionBatchUpdateReqVO;
 import com.qinlan.module.fabaosi.controller.admin.formsubmission.vo.FormSubmissionPageReqVO;
 import com.qinlan.module.fabaosi.controller.admin.formsubmission.vo.FormSubmissionRespVO;
@@ -17,6 +18,7 @@ import io.swagger.v3.oas.annotations.tags.Tag;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.validation.annotation.Validated;
 import org.springframework.web.bind.annotation.*;
+import org.springframework.web.multipart.MultipartFile;
 
 import javax.annotation.Resource;
 import javax.servlet.http.HttpServletResponse;
@@ -158,6 +160,31 @@ public class FormSubmissionController {
     public void exportExcel(@Valid @RequestBody FormSubmissionPageReqVO reqVO,
                             HttpServletResponse response) throws IOException {
         submissionService.exportSubmissionExcel(reqVO, response);
+    }
+
+    @PostMapping("/admin-submit")
+    @Operation(summary = "管理后台手动添加报名（跳过校验，默认审核通过）")
+    @PreAuthorize("@ss.hasPermission('fabaosi:form:submission:create')")
+    public CommonResult<Long> adminSubmit(@Valid @RequestBody FormSubmissionAdminSubmitReqVO reqVO) {
+        return success(submissionService.adminSubmit(reqVO));
+    }
+
+    @GetMapping("/download-template")
+    @Operation(summary = "下载导入报名模板 Excel（含中文表头和隐藏映射 sheet）")
+    @PreAuthorize("@ss.hasPermission('fabaosi:form:submission:query')")
+    public void downloadTemplate(@RequestParam("formId") Long formId,
+                                  HttpServletResponse response) throws IOException {
+        submissionService.downloadImportTemplate(formId, response);
+    }
+
+    @PostMapping("/import-excel")
+    @Operation(summary = "导入 Excel 报名数据（默认审核通过）")
+    @PreAuthorize("@ss.hasPermission('fabaosi:form:submission:create')")
+    public CommonResult<Integer> importExcel(@RequestParam("file") MultipartFile file,
+                                              @RequestParam("formId") Long formId,
+                                              @RequestParam("bizType") String bizType,
+                                              @RequestParam("bizId") Long bizId) throws IOException {
+        return success(submissionService.importExcel(file, formId, bizType, bizId));
     }
 
 }

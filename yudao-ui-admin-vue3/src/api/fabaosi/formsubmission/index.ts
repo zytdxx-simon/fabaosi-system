@@ -14,6 +14,15 @@ export interface FormSubmissionSubmitReqVO {
   values: FieldValueVO[]
 }
 
+// 管理后台手动添加报名请求VO
+export interface FormSubmissionAdminSubmitReqVO {
+  formId: number
+  bizType?: string
+  bizId?: number
+  values: FieldValueVO[]
+  status?: number  // 默认审核通过=1
+}
+
 // 表单提交 API
 export const FormSubmissionApi = {
   // 提交表单
@@ -76,5 +85,25 @@ export const FormSubmissionApi = {
   // 导出Excel
   exportExcel: async (data: any) => {
     return await request.download({ url: '/fabaosi/form-submission/export-excel', method: 'POST', data })
+  },
+
+  // 管理后台手动添加报名
+  adminSubmit: async (data: FormSubmissionAdminSubmitReqVO) => {
+    return await request.post({ url: '/fabaosi/form-submission/admin-submit', data })
+  },
+
+  // 下载导入模板
+  downloadTemplate: async (formId: number) => {
+    return await request.download({ url: '/fabaosi/form-submission/download-template', method: 'GET', params: { formId } })
+  },
+
+  // 导入Excel
+  importExcel: async (file: File, formId: number, bizType: string, bizId: number) => {
+    const formData = new FormData()
+    formData.append('file', file)
+    formData.append('formId', String(formId))
+    formData.append('bizType', bizType)
+    formData.append('bizId', String(bizId))
+    return await request.post({ url: '/fabaosi/form-submission/import-excel', data: formData, headers: { 'Content-Type': 'multipart/form-data' } })
   }
 }

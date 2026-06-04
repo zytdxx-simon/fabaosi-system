@@ -1,9 +1,11 @@
 package com.qinlan.module.fabaosi.service.formsubmission;
 
 import cn.iocoder.yudao.framework.common.pojo.PageResult;
+import com.qinlan.module.fabaosi.controller.admin.formsubmission.vo.FormSubmissionAdminSubmitReqVO;
 import com.qinlan.module.fabaosi.controller.admin.formsubmission.vo.FormSubmissionPageReqVO;
 import com.qinlan.module.fabaosi.controller.admin.formsubmission.vo.FormSubmissionRespVO;
 import com.qinlan.module.fabaosi.controller.admin.formsubmission.vo.FormSubmissionSubmitReqVO;
+import org.springframework.web.multipart.MultipartFile;
 import com.qinlan.module.fabaosi.controller.app.formsubmission.vo.AppMyAccommodationDetailRespVO;
 import com.qinlan.module.fabaosi.controller.app.formsubmission.vo.AppMyAccommodationRespVO;
 import com.qinlan.module.fabaosi.controller.app.formsubmission.vo.AppMySubmissionDetailRespVO;
@@ -20,6 +22,15 @@ public interface FormSubmissionService {
 
     /** 提交表单（写主表 + EAV 明细）. */
     Long submit(@Valid FormSubmissionSubmitReqVO reqVO);
+
+    /** 管理后台手动添加报名（跳过登录/去重/黑名单/人数限制校验，默认审核通过）. */
+    Long adminSubmit(@Valid FormSubmissionAdminSubmitReqVO reqVO);
+
+    /** 下载导入模板 Excel（含中文表头和隐藏映射 sheet）. */
+    void downloadImportTemplate(Long formId, HttpServletResponse response) throws IOException;
+
+    /** 导入 Excel 报名数据（默认审核通过）. */
+    int importExcel(MultipartFile file, Long formId, String bizType, Long bizId) throws IOException;
 
     /** 获取提交（含字段值）. */
     FormSubmissionRespVO getSubmissionDetail(Long id);

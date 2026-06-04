@@ -20,6 +20,22 @@
           <Icon icon="ep:download" class="mr-5px" /> 导出{{ actionLabel }}信息
         </el-button>
         <el-button
+          v-if="queryParams.bizType === 'training'"
+          type="primary"
+          plain
+          @click="handleAddPerson"
+        >
+          <Icon icon="ep:plus" class="mr-5px" /> 添加人员
+        </el-button>
+        <el-button
+          v-if="queryParams.bizType === 'training'"
+          type="warning"
+          plain
+          @click="handleImport"
+        >
+          <Icon icon="ep:upload" class="mr-5px" /> 导入
+        </el-button>
+        <el-button
           type="primary"
           plain
           :disabled="selectedIds.length === 0"
@@ -150,12 +166,147 @@
       <el-button type="danger" @click="doBatchReject">确定拒绝</el-button>
     </template>
   </el-dialog>
+
+  <!-- 添加人员对话框 -->
+  <el-dialog
+    v-model="addPersonDialogVisible"
+    :title="`${recruitmentData?.title} - 添加人员`"
+    width="700px"
+    :close-on-click-modal="false"
+  >
+    <el-form
+      ref="addPersonFormRef"
+      :model="addPersonForm"
+      label-width="100px"
+      v-loading="addPersonFormLoading"
+    >
+      <el-row :gutter="16">
+        <el-col
+          v-for="field in addPersonFields"
+          :key="field.fieldCode"
+          :span="field.colSpan || 12"
+        >
+          <el-form-item
+            :label="field.label"
+            :required="field.required"
+            :prop="'field_' + field.fieldCode"
+          >
+            <!-- 输入框 -->
+            <el-input
+              v-if="field.widgetType === 'INPUT' || field.widgetType === 'TEXTAREA'"
+              v-model="addPersonForm['field_' + field.fieldCode]"
+              :type="field.widgetType === 'TEXTAREA' ? 'textarea' : 'text'"
+              :placeholder="field.placeholder || '请输入' + field.label"
+            />
+            <!-- 数字 -->
+            <el-input-number
+              v-else-if="field.widgetType === 'NUMBER'"
+              v-model="addPersonForm['field_' + field.fieldCode]"
+              :placeholder="field.placeholder || '请输入' + field.label"
+              class="!w-100%"
+            />
+            <!-- 日期 -->
+            <el-date-picker
+              v-else-if="field.widgetType === 'DATE'"
+              v-model="addPersonForm['field_' + field.fieldCode]"
+              type="date"
+              placeholder="请选择日期"
+              value-format="YYYY-MM-DD"
+              class="!w-100%"
+            />
+            <!-- 单选/下拉框 -->
+            <el-select
+              v-else-if="field.widgetType === 'SELECT' || field.widgetType === 'RADIO'"
+              v-model="addPersonForm['field_' + field.fieldCode]"
+              :placeholder="field.placeholder || '请选择' + field.label"
+              class="!w-100%"
+              clearable
+            >
+              <el-option
+                v-for="opt in getFieldOptions(field)"
+                :key="opt.value"
+                :label="opt.label"
+                :value="opt.value"
+              />
+            </el-select>
+            <!-- 默认输入框 -->
+            <el-input
+              v-else
+              v-model="addPersonForm['field_' + field.fieldCode]"
+              :placeholder="field.placeholder || '请输入' + field.label"
+            />
+          </el-form-item>
+        </el-col>
+      </el-row>
+      <el-form-item label="报名状态">
+        <el-select v-model="addPersonStatus" class="!w-200px">
+          <el-option label="审核通过" :value="1" />
+          <el-option label="待审核" :value="0" />
+          <el-option label="已拒绝" :value="2" />
+        </el-select>
+      </el-form-item>
+    </el-form>
+    <template #footer>
+      <el-button @click="addPersonDialogVisible = false">取消</el-button>
+      <el-button type="primary" :loading="addPersonSubmitLoading" @click="doAddPerson">
+        确定添加
+      </el-button>
+    </template>
+  </el-dialog>
+
+  <!-- 导入对话框 -->
+  <el-dialog
+    v-model="importDialogVisible"
+    title="导入报名数据"
+    width="500px"
+    :close-on-click-modal="false"
+  >
+    <div class="import-steps">
+      <p class="import-tip">1. 点击下方按钮下载导入模板</p>
+      <el-button type="primary" plain @click="handleDownloadTemplate">
+        <Icon icon="ep:download" class="mr-5px" /> 下载导入模板
+      </el-button>
+      <el-divider />
+      <p class="import-tip">2. 按模板填写数据后，上传文件导入</p>
+      <el-upload
+        ref="uploadRef"
+        drag
+        :auto-upload="false"
+        :limit="1"
+        accept=".xlsx,.xls"
+        :on-change="handleFileChange"
+        :on-remove="handleFileRemove"
+        class="import-upload"
+      >
+        <Icon icon="ep:upload" class="upload-icon" />
+        <div class="el-upload__text">
+          将文件拖到此处，或<em>点击上传</em>
+        </div>
+        <template #tip>
+          <div class="el-upload__tip">
+            支持 .xlsx、.xls 格式，单次最多导入1000条
+          </div>
+        </template>
+      </el-upload>
+    </div>
+    <template #footer>
+      <el-button @click="importDialogVisible = false">取消</el-button>
+      <el-button
+        type="primary"
+        :loading="importLoading"
+        :disabled="!importFile"
+        @click="doImport"
+      >
+        开始导入
+      </el-button>
+    </template>
+  </el-dialog>
 </template>
 
 <script lang="ts" setup>
 import { ref, reactive } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
-import { FormSubmissionApi } from '@/api/fabaosi/formsubmission'
+import { FormSubmissionApi, FieldValueVO } from '@/api/fabaosi/formsubmission'
 import { FormApi, FormDetailVO } from '@/api/fabaosi/form'
 import download from '@/utils/download'
 import { getStrDictOptions } from '@/utils/dict'
@@ -188,6 +339,21 @@ const registrationForm = ref<FormDetailVO | null>(null)
 const selectedIds = ref<number[]>([]) // 选中的ID列表
 const rejectDialogVisible = ref(false) // 拒绝对话框
 const rejectReason = ref('') // 拒绝原因
+
+// 添加人员相关
+const addPersonDialogVisible = ref(false)
+const addPersonFormRef = ref()
+const addPersonFormLoading = ref(false)
+const addPersonSubmitLoading = ref(false)
+const addPersonFields = ref<any[]>([])
+const addPersonForm = reactive<Record<string, any>>({})
+const addPersonStatus = ref(1) // 默认审核通过
+
+// 导入相关
+const importDialogVisible = ref(false)
+const importLoading = ref(false)
+const importFile = ref<File | null>(null)
+const uploadRef = ref()
 
 const queryParams = reactive({
   pageNo: 1,
@@ -485,6 +651,152 @@ const executeBatchUpdate = async (status: number, reason: string) => {
   }
 }
 
+// ===================== 添加人员功能 =====================
+
+/** 获取字段选项 */
+const getFieldOptions = (field: any) => {
+  try {
+    if (field.optionSource === 'MANUAL' && field.optionItems) {
+      return JSON.parse(field.optionItems)
+    } else if (field.optionSource === 'DICT' && field.optionDictType) {
+      return getStrDictOptions(field.optionDictType)
+    }
+    return []
+  } catch {
+    return []
+  }
+}
+
+/** 打开添加人员对话框 */
+const handleAddPerson = () => {
+  if (!registrationForm.value || !registrationForm.value.fields) {
+    ElMessage.warning('未加载表单定义')
+    return
+  }
+  addPersonFields.value = registrationForm.value.fields || []
+  // 初始化表单数据
+  const formData: Record<string, any> = {}
+  for (const field of addPersonFields.value) {
+    const key = 'field_' + field.fieldCode
+    formData[key] = field.defaultValue || ''
+  }
+  Object.assign(addPersonForm, formData)
+  addPersonStatus.value = 1 // 默认审核通过
+  addPersonDialogVisible.value = true
+}
+
+/** 执行添加人员 */
+const doAddPerson = async () => {
+  addPersonSubmitLoading.value = true
+  try {
+    const values: FieldValueVO[] = []
+    for (const field of addPersonFields.value) {
+      const rawValue = addPersonForm['field_' + field.fieldCode]
+      // 跳过空值 (可选字段)
+      if (rawValue === undefined || rawValue === null || rawValue === '') {
+        if (field.required) {
+          ElMessage.warning(`请填写${field.label}`)
+          addPersonSubmitLoading.value = false
+          return
+        }
+        continue
+      }
+      values.push({
+        fieldCode: field.fieldCode,
+        value: String(rawValue)
+      })
+    }
+    if (values.length === 0) {
+      ElMessage.warning('请至少填写一个字段')
+      addPersonSubmitLoading.value = false
+      return
+    }
+
+    await FormSubmissionApi.adminSubmit({
+      formId: queryParams.formId!,
+      bizType: queryParams.bizType,
+      bizId: queryParams.bizId,
+      values,
+      status: addPersonStatus.value
+    })
+    ElMessage.success('添加成功')
+    addPersonDialogVisible.value = false
+    await getList()
+  } catch (error: any) {
+    console.error('添加人员失败:', error)
+    const errorMsg = error?.message || error?.response?.data?.msg || '添加失败'
+    ElMessage.error(errorMsg)
+  } finally {
+    addPersonSubmitLoading.value = false
+  }
+}
+
+// ===================== 导入功能 =====================
+
+/** 打开导入对话框 */
+const handleImport = () => {
+  importFile.value = null
+  importDialogVisible.value = true
+}
+
+/** 下载导入模板 */
+const handleDownloadTemplate = async () => {
+  if (!queryParams.formId) {
+    ElMessage.warning('缺少表单ID')
+    return
+  }
+  try {
+    const data = await FormSubmissionApi.downloadTemplate(queryParams.formId)
+    download.excel(data, `${recruitmentData.value?.title || '培训'}_导入模板.xls`)
+    ElMessage.success('模板下载成功')
+  } catch (error) {
+    console.error('下载模板失败:', error)
+    ElMessage.error('下载模板失败')
+  }
+}
+
+/** 文件选择变化 */
+const handleFileChange = (file: any) => {
+  importFile.value = file.raw || file
+}
+
+/** 文件移除 */
+const handleFileRemove = () => {
+  importFile.value = null
+}
+
+/** 执行导入 */
+const doImport = async () => {
+  if (!importFile.value) {
+    ElMessage.warning('请先选择文件')
+    return
+  }
+  if (!queryParams.formId) {
+    ElMessage.warning('缺少表单ID')
+    return
+  }
+  importLoading.value = true
+  try {
+    const result = await FormSubmissionApi.importExcel(
+      importFile.value,
+      queryParams.formId!,
+      queryParams.bizType || 'training',
+      queryParams.bizId!
+    )
+    const count = result?.data ?? result ?? 0
+    ElMessage.success(`导入成功，共导入 ${count} 条记录`)
+    importDialogVisible.value = false
+    importFile.value = null
+    await getList()
+  } catch (error: any) {
+    console.error('导入失败:', error)
+    const errorMsg = error?.message || error?.response?.data?.msg || '导入失败'
+    ElMessage.error(errorMsg)
+  } finally {
+    importLoading.value = false
+  }
+}
+
 defineExpose({ open })
 </script>
 
@@ -521,6 +833,23 @@ defineExpose({ open })
   margin-top: 12px;
   padding: 12px 0 0;
   border-top: 1px solid var(--el-border-color-lighter);
+}
+
+// 导入对话框样式
+.import-steps {
+  .import-tip {
+    margin-bottom: 10px;
+    font-size: 14px;
+    color: #606266;
+  }
+  .import-upload {
+    margin-top: 10px;
+  }
+  .upload-icon {
+    font-size: 48px;
+    color: #c0c4cc;
+    margin-bottom: 8px;
+  }
 }
 
 </style>

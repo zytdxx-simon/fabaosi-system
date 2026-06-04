@@ -1,0 +1,44 @@
+package com.qinlan.module.fabaosi.service.accommodation.roombusiness;
+
+import com.qinlan.module.fabaosi.controller.admin.accommodation.vo.roombusiness.DailyStatsSummaryVO;
+import com.qinlan.module.fabaosi.controller.admin.accommodation.vo.roombusiness.RoomBusinessDetailVO;
+
+import java.time.LocalDate;
+import java.util.List;
+
+/**
+ * 房间业务管理 Service
+ */
+public interface RoomBusinessService {
+
+    /** 获取月度日历统计（某年月的每日汇总） */
+    List<DailyStatsSummaryVO> getMonthlyStats(int year, int month);
+
+    /** 获取某天的实时统计（今天则实时计算，非今天从快照取） */
+    DailyStatsSummaryVO getDailyStats(LocalDate date);
+
+    /** 获取某天的房间列表（可按状态过滤） */
+    List<RoomBusinessDetailVO> getRoomListByDate(LocalDate date, String status);
+
+    /** 退房操作（床位 OCCUPIED → DIRTY） */
+    void checkOutBed(Long bedId);
+
+    /** 打扫完成（床位 DIRTY → VACANT） */
+    void markBedCleaned(Long bedId);
+
+    /** 入住操作（床位 VACANT → OCCUPIED） */
+    void checkInBed(Long bedId, Long residentId);
+
+    /** 退订操作（床位 RESERVED → VACANT） */
+    void cancelReservation(Long bedId);
+
+    /** 已预订房入住（床位 RESERVED → OCCUPIED） */
+    void reservedCheckIn(Long bedId);
+
+    /** 生成每日快照（定时任务调用） */
+    void generateDailySnapshot(LocalDate date);
+
+    /** 计算实时房间状态（基于床位聚合） */
+    String computeRoomStatus(Long roomId);
+
+}
