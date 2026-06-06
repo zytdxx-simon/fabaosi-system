@@ -78,7 +78,7 @@
           </template>
         </el-table-column>
 
-        <el-table-column label="应聘时间" align="center" prop="submitTime" width="180">
+        <el-table-column label="报名时间" align="center" prop="submitTime" width="180">
           <template #default="scope">
             {{ formatDate(scope.row.submitTime) }}
           </template>

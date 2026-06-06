@@ -1302,19 +1302,51 @@ public class FormSubmissionServiceImpl implements FormSubmissionService {
                 formService.getFormDetail(reqVO.getFormId());
         List<com.qinlan.module.fabaosi.controller.admin.form.vo.FormDetailRespVO.FieldDetailVO> fields =
                 detail.getFields();
-        List<List<String>> head = new ArrayList<>();
-        head.add(Collections.singletonList("提交编号"));
-        head.add(Collections.singletonList("提交时间"));
+        
+        // 构建列头和字段编码列表
+        List<String> labels = new ArrayList<>();
         List<String> codes = new ArrayList<>();
         for (com.qinlan.module.fabaosi.controller.admin.form.vo.FormDetailRespVO.FieldDetailVO f : fields) {
-            head.add(Collections.singletonList(f.getLabel()));
+            labels.add(f.getLabel());
             codes.add(f.getFieldCode());
         }
+        // 最后添加报名时间
+        labels.add("报名时间");
+        
         // 数据
         PageResult<FormSubmissionRespVO> page = getSubmissionPage(reqVO);
-        List<List<Object>> data = new ArrayList<>();
         DateTimeFormatter fmt = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss");
         
+        // 使用 Apache POI 创建 Excel（与导入模板样式一致）
+        org.apache.poi.xssf.usermodel.XSSFWorkbook workbook = new org.apache.poi.xssf.usermodel.XSSFWorkbook();
+        org.apache.poi.xssf.usermodel.XSSFSheet sheet = workbook.createSheet("数据");
+        
+        // 表头样式：仅加粗，无背景色
+        org.apache.poi.xssf.usermodel.XSSFCellStyle headerStyle = workbook.createCellStyle();
+        org.apache.poi.xssf.usermodel.XSSFFont headerFont = workbook.createFont();
+        headerFont.setBold(true);
+        headerFont.setFontHeightInPoints((short) 11);
+        headerStyle.setFont(headerFont);
+        headerStyle.setAlignment(org.apache.poi.ss.usermodel.HorizontalAlignment.CENTER);
+        headerStyle.setVerticalAlignment(org.apache.poi.ss.usermodel.VerticalAlignment.CENTER);
+        
+        // 数据样式
+        org.apache.poi.xssf.usermodel.XSSFCellStyle dataStyle = workbook.createCellStyle();
+        dataStyle.setAlignment(org.apache.poi.ss.usermodel.HorizontalAlignment.CENTER);
+        dataStyle.setVerticalAlignment(org.apache.poi.ss.usermodel.VerticalAlignment.CENTER);
+        
+        // 写入表头
+        org.apache.poi.xssf.usermodel.XSSFRow headerRow = sheet.createRow(0);
+        for (int i = 0; i < labels.size(); i++) {
+            org.apache.poi.xssf.usermodel.XSSFCell cell = headerRow.createCell(i);
+            cell.setCellValue(labels.get(i));
+            cell.setCellStyle(headerStyle);
+            // 设置列宽
+            sheet.setColumnWidth(i, 18 * 256);
+        }
+        
+        // 写入数据
+        int rowNum = 1;
         for (FormSubmissionRespVO r : page.getList()) {
             // 过滤黑名单：检查是否在黑名单中
             if (r.getIsBlacklisted() != null && r.getIsBlacklisted()) {
@@ -1323,9 +1355,10 @@ public class FormSubmissionServiceImpl implements FormSubmissionService {
                 continue;
             }
             
-            List<Object> row = new ArrayList<>();
-            row.add(r.getId());
-            row.add(r.getSubmitTime() == null ? "" : r.getSubmitTime().format(fmt));
+            org.apache.poi.xssf.usermodel.XSSFRow row = sheet.createRow(rowNum++);
+            int colNum = 0;
+            
+            // 先添加表单字段值
             for (String code : codes) {
                 Object v = r.getValueMap() == null ? null : r.getValueMap().get(code);
                 // 对于字典类型的字段，将value转换为label
@@ -1350,18 +1383,27 @@ public class FormSubmissionServiceImpl implements FormSubmissionService {
                     }
                 }
                 
-                row.add(v == null ? "" : (v instanceof LocalDateTime ? ((LocalDateTime) v).format(fmt) : v.toString()));
+                org.apache.poi.xssf.usermodel.XSSFCell cell = row.createCell(colNum++);
+                String cellValue = v == null ? "" : (v instanceof LocalDateTime ? ((LocalDateTime) v).format(fmt) : v.toString());
+                cell.setCellValue(cellValue);
+                cell.setCellStyle(dataStyle);
             }
-            data.add(row);
+            // 最后添加报名时间
+            org.apache.poi.xssf.usermodel.XSSFCell timeCell = row.createCell(colNum);
+            timeCell.setCellValue(r.getSubmitTime() == null ? "" : r.getSubmitTime().format(fmt));
+            timeCell.setCellStyle(dataStyle);
         }
+        
         // 输出
-        response.setContentType("application/vnd.ms-excel");
+        response.setContentType("application/vnd.openxmlformats-officedocument.spreadsheetml.sheet");
         response.setCharacterEncoding(StandardCharsets.UTF_8.name());
-        String fileName = URLEncoder.encode((detail.getName() == null ? "提交记录" : detail.getName()) + ".xls",
+        String fileName = URLEncoder.encode((detail.getName() == null ? "提交记录" : detail.getName()) + ".xlsx",
                 StandardCharsets.UTF_8.name());
         response.setHeader("Content-Disposition", "attachment;filename=" + fileName);
         try (OutputStream os = response.getOutputStream()) {
-            FastExcel.write(os).head(head).sheet("数据").doWrite(data);
+            workbook.write(os);
+        } finally {
+            workbook.close();
         }
     }
 
