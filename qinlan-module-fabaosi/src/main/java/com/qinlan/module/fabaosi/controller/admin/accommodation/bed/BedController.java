@@ -132,4 +132,13 @@ public class BedController {
         return success(true);
     }
 
+    @PutMapping("/mark-cleaned")
+    @Operation(summary = "标记打扫完成")
+    @Parameter(name = "bedId", description = "床位ID", required = true)
+    @PreAuthorize("@ss.hasPermission('fabaosi:accommodation:bed:update')")
+    public CommonResult<Boolean> markCleaned(@RequestParam("bedId") Long bedId) {
+        bedService.markCleaned(bedId);
+        return success(true);
+    }
+
 }

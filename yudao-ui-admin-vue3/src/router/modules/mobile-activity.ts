@@ -135,7 +135,7 @@ const routes: RouteRecordRaw[] = [
         component: () => import('@/views/fabaosi/mobile-activity/course-list.vue'),
         meta: {
           title: '课程列表',
-          requiresAuth: false,
+          requiresAuth: true,  // 需要验证移动端session
           keepAlive: false
         }
       },
@@ -145,7 +145,7 @@ const routes: RouteRecordRaw[] = [
         component: () => import('@/views/fabaosi/mobile-activity/course-detail.vue'),
         meta: {
           title: '课程详情',
-          requiresAuth: false,
+          requiresAuth: true,  // 需要验证移动端session
           keepAlive: false
         }
       },

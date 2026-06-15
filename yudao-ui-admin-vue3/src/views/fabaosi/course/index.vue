@@ -70,8 +70,11 @@
         </template>
       </el-table-column>
       <el-table-column align="center" label="创建时间" prop="createTime" width="160" :formatter="dateFormatter" />
-      <el-table-column align="center" fixed="right" label="操作" width="240">
+      <el-table-column align="center" fixed="right" label="操作" width="280">
         <template #default="scope">
+          <el-button v-hasPermi="['fabaosi:course:query']" link type="success" @click="openStudyRecords(scope.row.id, scope.row.title)">
+            查看学习心得
+          </el-button>
           <el-button v-hasPermi="['fabaosi:course:update']" link type="primary" @click="openForm('update', scope.row.id)">编辑</el-button>
           <el-button v-if="scope.row.status === 'ENABLE'" v-hasPermi="['fabaosi:course:update']" link type="warning" @click="handleUpdateStatus(scope.row.id, 'DISABLE')">停用</el-button>
           <el-button v-else v-hasPermi="['fabaosi:course:update']" link type="success" @click="handleUpdateStatus(scope.row.id, 'ENABLE')">启用</el-button>
@@ -83,12 +86,14 @@
   </ContentWrap>
 
   <CourseForm ref="formRef" @success="getList" />
+  <StudyRecordsDialog ref="studyRecordsDialogRef" />
 </template>
 
 <script lang="ts" setup>
 import { dateFormatter } from '@/utils/formatTime'
 import { CourseApi, CourseVO } from '@/api/fabaosi/course'
 import CourseForm from './CourseForm.vue'
+import StudyRecordsDialog from './StudyRecordsDialog.vue'
 import { DICT_TYPE, getStrDictOptions } from '@/utils/dict'
 import { ElMessageBox } from 'element-plus'
 
@@ -156,6 +161,12 @@ const handleDelete = async (id: number) => {
     message.success(t('common.delSuccess'))
     await getList()
   } catch {}
+}
+
+// 学习心得弹窗
+const studyRecordsDialogRef = ref()
+const openStudyRecords = (courseId: number, courseTitle: string) => {
+  studyRecordsDialogRef.value?.open(courseId, courseTitle)
 }
 
 onMounted(() => {

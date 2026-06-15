@@ -1,5 +1,6 @@
 package com.qinlan.module.fabaosi.controller.admin.accommodation.vo.roombusiness;
 
+import com.fasterxml.jackson.annotation.JsonFormat;
 import io.swagger.v3.oas.annotations.media.Schema;
 import lombok.AllArgsConstructor;
 import lombok.Builder;
@@ -19,6 +20,7 @@ import java.time.LocalDate;
 public class DailyStatsSummaryVO {
 
     @Schema(description = "统计日期")
+    @JsonFormat(shape = JsonFormat.Shape.STRING, pattern = "yyyy-MM-dd")
     private LocalDate date;
 
     @Schema(description = "总房间数")
@@ -35,6 +37,21 @@ public class DailyStatsSummaryVO {
 
     @Schema(description = "已预定房数")
     private Integer reservedRooms;
+
+    @Schema(description = "总床位数")
+    private Integer totalBeds;
+
+    @Schema(description = "在住房床位数")
+    private Integer occupiedBeds;
+
+    @Schema(description = "脏房床位数")
+    private Integer dirtyBeds;
+
+    @Schema(description = "空闲床位数")
+    private Integer vacantBeds;
+
+    @Schema(description = "已预定床位数")
+    private Integer reservedBeds;
 
     @Schema(description = "总人数")
     private Integer totalPeople;

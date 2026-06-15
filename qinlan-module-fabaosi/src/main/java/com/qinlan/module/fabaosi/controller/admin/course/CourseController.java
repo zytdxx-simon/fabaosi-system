@@ -1,12 +1,20 @@
 package com.qinlan.module.fabaosi.controller.admin.course;
 
 import cn.iocoder.yudao.framework.common.pojo.CommonResult;
+import cn.iocoder.yudao.framework.common.pojo.PageParam;
 import cn.iocoder.yudao.framework.common.pojo.PageResult;
+import cn.iocoder.yudao.framework.apilog.core.annotation.ApiAccessLog;
+import cn.iocoder.yudao.framework.excel.core.util.ExcelUtils;
 import com.qinlan.module.fabaosi.controller.admin.course.vo.CoursePageReqVO;
 import com.qinlan.module.fabaosi.controller.admin.course.vo.CourseRespVO;
 import com.qinlan.module.fabaosi.controller.admin.course.vo.CourseSaveReqVO;
+import com.qinlan.module.fabaosi.controller.admin.course.vo.CourseStudyRecordRespVO;
+import com.qinlan.module.fabaosi.dal.dataobject.appuser.AppUserDO;
 import com.qinlan.module.fabaosi.dal.dataobject.course.CourseDO;
+import com.qinlan.module.fabaosi.dal.dataobject.course.CourseStudyRecordDO;
 import com.qinlan.module.fabaosi.dal.dataobject.training.TrainingDO;
+import com.qinlan.module.fabaosi.dal.mysql.appuser.AppUserMapper;
+import com.qinlan.module.fabaosi.dal.mysql.course.CourseStudyRecordMapper;
 import com.qinlan.module.fabaosi.dal.mysql.training.TrainingMapper;
 import com.qinlan.module.fabaosi.service.course.CourseService;
 import io.swagger.v3.oas.annotations.Operation;
@@ -17,13 +25,14 @@ import org.springframework.validation.annotation.Validated;
 import org.springframework.web.bind.annotation.*;
 
 import javax.annotation.Resource;
+import javax.servlet.http.HttpServletResponse;
 import javax.validation.Valid;
-import java.util.HashMap;
-import java.util.List;
-import java.util.Map;
+import java.io.IOException;
+import java.util.*;
 import java.util.stream.Collectors;
 
 import static cn.iocoder.yudao.framework.common.pojo.CommonResult.success;
+import static cn.iocoder.yudao.framework.apilog.core.enums.OperateTypeEnum.EXPORT;
 
 @Tag(name = "管理后台 - 课程管理")
 @RestController
@@ -36,6 +45,12 @@ public class CourseController {
 
     @Resource
     private TrainingMapper trainingMapper;
+
+    @Resource
+    private CourseStudyRecordMapper courseStudyRecordMapper;
+
+    @Resource
+    private AppUserMapper appUserMapper;
 
     @PostMapping("/create")
     @Operation(summary = "创建课程")
@@ -88,6 +103,119 @@ public class CourseController {
                                                      @RequestParam("status") String status) {
         courseService.updateCourseStatus(id, status);
         return success(true);
+    }
+
+    @GetMapping("/study-records")
+    @Operation(summary = "查询课程的学习心得列表（不分页）")
+    @Parameter(name = "courseId", description = "课程编号", required = true)
+    @PreAuthorize("@ss.hasPermission('fabaosi:course:query')")
+    public CommonResult<List<CourseStudyRecordRespVO>> getStudyRecords(@RequestParam("courseId") Long courseId) {
+        // 查询该课程的所有学习记录
+        List<CourseStudyRecordDO> records = courseStudyRecordMapper.selectList(
+                CourseStudyRecordDO::getCourseId, courseId);
+
+        if (records.isEmpty()) {
+            return success(Collections.emptyList());
+        }
+
+        // 批量查询用户信息
+        List<Long> userIds = records.stream()
+                .map(CourseStudyRecordDO::getUserId)
+                .distinct()
+                .collect(Collectors.toList());
+        List<AppUserDO> users = appUserMapper.selectBatchIds(userIds);
+        Map<Long, AppUserDO> userMap = users.stream()
+                .collect(Collectors.toMap(AppUserDO::getId, u -> u));
+
+        // 组装响应
+        List<CourseStudyRecordRespVO> result = records.stream()
+                .map(record -> {
+                    CourseStudyRecordRespVO vo = new CourseStudyRecordRespVO();
+                    vo.setId(record.getId());
+                    vo.setCourseId(record.getCourseId());
+                    vo.setUserId(record.getUserId());
+                    vo.setStudyTime(record.getStudyTime());
+                    vo.setStudyNotes(record.getStudyNotes());
+                    vo.setCreateTime(record.getCreateTime());
+
+                    AppUserDO user = userMap.get(record.getUserId());
+                    if (user != null) {
+                        vo.setUserName(user.getName());
+                        vo.setUserMobile(user.getMobile());
+                    }
+                    return vo;
+                })
+                .sorted(Comparator.comparing(CourseStudyRecordRespVO::getCreateTime).reversed())
+                .collect(Collectors.toList());
+
+        return success(result);
+    }
+
+    @GetMapping("/study-records/page")
+    @Operation(summary = "查询课程的学习心得列表（分页）")
+    @PreAuthorize("@ss.hasPermission('fabaosi:course:query')")
+    public CommonResult<PageResult<CourseStudyRecordRespVO>> getStudyRecordsPage(
+            @RequestParam("courseId") Long courseId,
+            @RequestParam(value = "pageNo", defaultValue = "1") Integer pageNo,
+            @RequestParam(value = "pageSize", defaultValue = "10") Integer pageSize) {
+        // 查询该课程的所有学习记录
+        List<CourseStudyRecordDO> records = courseStudyRecordMapper.selectList(
+                CourseStudyRecordDO::getCourseId, courseId);
+
+        if (records.isEmpty()) {
+            return success(new PageResult<>(Collections.emptyList(), 0L));
+        }
+
+        // 批量查询用户信息
+        List<Long> userIds = records.stream()
+                .map(CourseStudyRecordDO::getUserId)
+                .distinct()
+                .collect(Collectors.toList());
+        List<AppUserDO> users = appUserMapper.selectBatchIds(userIds);
+        Map<Long, AppUserDO> userMap = users.stream()
+                .collect(Collectors.toMap(AppUserDO::getId, u -> u));
+
+        // 组装响应并按时间倒序
+        List<CourseStudyRecordRespVO> allRecords = records.stream()
+                .map(record -> {
+                    CourseStudyRecordRespVO vo = new CourseStudyRecordRespVO();
+                    vo.setId(record.getId());
+                    vo.setCourseId(record.getCourseId());
+                    vo.setUserId(record.getUserId());
+                    vo.setStudyTime(record.getStudyTime());
+                    vo.setStudyNotes(record.getStudyNotes());
+                    vo.setCreateTime(record.getCreateTime());
+
+                    AppUserDO user = userMap.get(record.getUserId());
+                    if (user != null) {
+                        vo.setUserName(user.getName());
+                        vo.setUserMobile(user.getMobile());
+                    }
+                    return vo;
+                })
+                .sorted(Comparator.comparing(CourseStudyRecordRespVO::getCreateTime).reversed())
+                .collect(Collectors.toList());
+
+        // 手动分页
+        long total = allRecords.size();
+        int fromIndex = (pageNo - 1) * pageSize;
+        int toIndex = Math.min(fromIndex + pageSize, allRecords.size());
+        List<CourseStudyRecordRespVO> pageList = fromIndex < total
+                ? allRecords.subList(fromIndex, toIndex)
+                : Collections.emptyList();
+
+        return success(new PageResult<>(pageList, total));
+    }
+
+    @GetMapping("/study-records/export")
+    @Operation(summary = "导出课程学习心得")
+    @Parameter(name = "courseId", description = "课程编号", required = true)
+    @PreAuthorize("@ss.hasPermission('fabaosi:course:query')")
+    @ApiAccessLog(operateType = EXPORT)
+    public void exportStudyRecords(@RequestParam("courseId") Long courseId,
+                                    HttpServletResponse response) throws IOException {
+        List<CourseStudyRecordRespVO> records = getStudyRecords(courseId).getData();
+        ExcelUtils.write(response, "学习心得.xls", "数据", CourseStudyRecordRespVO.class, records);
     }
 
     private CourseRespVO convertToRespVO(CourseDO course) {

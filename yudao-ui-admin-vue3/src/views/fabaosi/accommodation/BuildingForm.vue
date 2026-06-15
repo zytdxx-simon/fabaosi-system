@@ -19,12 +19,6 @@
       <el-form-item label="排序" prop="sort">
         <el-input-number v-model="formData.sort" :min="0" class="w-100%" />
       </el-form-item>
-      <el-form-item label="状态" prop="status">
-        <el-radio-group v-model="formData.status">
-          <el-radio :label="0">启用</el-radio>
-          <el-radio :label="1">停用</el-radio>
-        </el-radio-group>
-      </el-form-item>
     </el-form>
     <template #footer>
       <el-button @click="visible = false">取消</el-button>
@@ -47,8 +41,7 @@ const formData = ref<BuildingVO>({
   roomTypeId: 0,
   name: '',
   gender: 'NOLIMIT',
-  sort: 0,
-  status: 0
+  sort: 0
 })
 const formRules = {
   roomTypeId: [{ required: true, message: '请选择住房类型', trigger: 'change' }],
@@ -78,8 +71,7 @@ const resetForm = () => {
     roomTypeId: 0,
     name: '',
     gender: undefined as any,  // 不设置默认值，等待继承
-    sort: 0,
-    status: 0
+    sort: 0
   }
   formRef.value?.resetFields()
 }

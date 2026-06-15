@@ -65,7 +65,8 @@ const mobilePublicRoutes = [
   '/mobile/profile',                 // 我的、编辑资料
   '/mobile/buddhism',                // 佛事、佛事详情、佛事活动详情
   '/mobile/training',                // 培训
-  '/mobile/recruit'                  // 招聘、招聘详情、志工详情
+  '/mobile/recruit',                 // 招聘、招聘详情、志工详情
+  '/mobile/course'                   // 课程列表、课程详情（内部自行验证移动端session）
 ]
 
 // 路由加载前

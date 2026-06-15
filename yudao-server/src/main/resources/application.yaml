@@ -35,6 +35,11 @@ server:
       enabled: true
       charset: UTF-8 # 必须设置 UTF-8，避免 WebFlux 流式返回（AI 场景）会乱码问题
       force: true
+  tomcat:
+    # Tomcat 连接超时配置（支持大视频文件上传）
+    connection-timeout: 300000
+    max-swallow-size: -1
+    max-http-form-post-size: -1
 
 --- #################### 接口文档配置 ####################
 

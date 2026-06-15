@@ -1,182 +1,366 @@
 <template>
   <div class="room-business-container">
-    <!-- 月份切换 -->
-    <div class="month-header">
-      <el-button :icon="ArrowLeft" circle @click="changeMonth(-1)" />
-      <span class="month-title">{{ currentYear }}年{{ currentMonth }}月</span>
-      <el-button :icon="ArrowRight" circle @click="changeMonth(1)" />
-      <el-button type="primary" plain size="small" style="margin-left: 16px" @click="goToday">今天</el-button>
-      <el-button type="success" plain size="small" style="margin-left: 8px" :loading="snapshotLoading"
-        :disabled="snapshotLoading" @click="handleGenerateSnapshot">
-        {{ snapshotLoading ? '任务执行中...' : '执行刷新' }}
-      </el-button>
-      <span class="today-stats" v-if="todayStats">
-        今日：总 <b>{{ todayStats.totalPeople }}</b>人
-        | 出家男众 <b>{{ todayStats.maleMonkCount }}</b>
-        | 出家女众 <b>{{ todayStats.femaleMonkCount }}</b>
-        | 在家男众 <b>{{ todayStats.maleLaityCount }}</b>
-        | 在家女众 <b>{{ todayStats.femaleLaityCount }}</b>
-      </span>
+    <!-- 顶部工具栏 -->
+    <div class="toolbar">
+      <div class="toolbar-center">
+        <h2 class="page-title">{{ selectedDate }}房间状态</h2>
+      </div>
+      <div class="toolbar-right">
+        <el-button size="small" round @click="openCalendar">
+          <el-icon><Calendar /></el-icon>
+          日历
+        </el-button>
+        <el-button size="small" round type="success" :loading="snapshotLoading" :disabled="snapshotLoading"
+          @click="handleGenerateSnapshot">
+          <el-icon v-if="snapshotLoading"><Loading /></el-icon>
+          {{ snapshotLoading ? '刷新中...' : '执行刷新' }}
+        </el-button>
+      </div>
     </div>
 
-    <!-- 星期标题 -->
-    <div class="weekday-header">
-      <div v-for="day in weekDays" :key="day" class="weekday-cell">{{ day }}</div>
-    </div>
-
-    <!-- 日历网格 -->
-    <div class="calendar-grid">
-      <div
-        v-for="(cell, index) in calendarCells"
-        :key="index"
-        class="calendar-cell"
-        :class="{
-          'other-month': !cell.isCurrentMonth,
-          'is-today': cell.isToday,
-          'has-data': cell.stats && cell.stats.totalRooms > 0
-        }"
-        @click="cell.isCurrentMonth && openDayDetail(cell)"
-      >
-        <div class="cell-date">{{ cell.day }}</div>
-        <template v-if="cell.isCurrentMonth && cell.stats && cell.stats.totalRooms > 0">
-          <div class="cell-room-stats">
-            <span class="stat-tag occupied">住{{ cell.stats.occupiedRooms }}</span>
-            <span class="stat-tag dirty">脏{{ cell.stats.dirtyRooms }}</span>
-            <span class="stat-tag vacant">空{{ cell.stats.vacantRooms }}</span>
-            <span class="stat-tag reserved">订{{ cell.stats.reservedRooms }}</span>
+    <!-- 今日统计区域 -->
+    <div class="stats-section" v-loading="loading">
+      <!-- 人数统计 -->
+      <div class="stat-block">
+        <div class="stat-title">人数统计</div>
+        <div class="stat-cards">
+          <div class="stat-card card-total">
+            <span class="sc-val">{{ todayStats.totalPeople || 0 }}</span>
+            <span class="sc-lbl">总人数</span>
           </div>
-          <div class="cell-people-stats">
-            <span class="people-total">{{ cell.stats.totalPeople }}人</span>
+          <div class="stat-card card-mm">
+            <span class="sc-val">{{ todayStats.maleMonkCount || 0 }}</span>
+            <span class="sc-lbl">出家男众</span>
           </div>
-        </template>
+          <div class="stat-card card-mf">
+            <span class="sc-val">{{ todayStats.femaleMonkCount || 0 }}</span>
+            <span class="sc-lbl">出家女众</span>
+          </div>
+          <div class="stat-card card-lm">
+            <span class="sc-val">{{ todayStats.maleLaityCount || 0 }}</span>
+            <span class="sc-lbl">在家男众</span>
+          </div>
+          <div class="stat-card card-lf">
+            <span class="sc-val">{{ todayStats.femaleLaityCount || 0 }}</span>
+            <span class="sc-lbl">在家女众</span>
+          </div>
+        </div>
+      </div>
+      <!-- 房间统计 -->
+      <div class="stat-block">
+        <div class="stat-title">房间统计</div>
+        <div class="stat-cards">
+          <div class="stat-card card-room card-occ">
+            <span class="sc-val">{{ todayStats.occupiedRooms || 0 }}</span>
+            <span class="sc-lbl">在住房间</span>
+          </div>
+          <div class="stat-card card-room card-dirty">
+            <span class="sc-val">{{ todayStats.dirtyRooms || 0 }}</span>
+            <span class="sc-lbl">脏房</span>
+          </div>
+          <div class="stat-card card-room card-vacant">
+            <span class="sc-val">{{ todayStats.vacantRooms || 0 }}</span>
+            <span class="sc-lbl">空房</span>
+          </div>
+          <div class="stat-card card-room card-reserved">
+            <span class="sc-val">{{ todayStats.reservedRooms || 0 }}</span>
+            <span class="sc-lbl">已预定</span>
+          </div>
+        </div>
       </div>
     </div>
 
-    <!-- 日期详情弹层 -->
-    <el-dialog
-      v-model="detailDialogVisible"
-      :title="selectedDateStr + ' 房间业务详情'"
-      width="900px"
-      top="5vh"
-    >
-      <!-- 人数统计卡片 -->
-      <div class="people-summary">
-        <div class="summary-card total">
-          <div class="card-value">{{ dayStats.totalPeople || 0 }}</div>
-          <div class="card-label">总人数</div>
-        </div>
-        <div class="summary-card monk-male">
-          <div class="card-value">{{ dayStats.maleMonkCount || 0 }}</div>
-          <div class="card-label">出家男众</div>
-        </div>
-        <div class="summary-card monk-female">
-          <div class="card-value">{{ dayStats.femaleMonkCount || 0 }}</div>
-          <div class="card-label">出家女众</div>
-        </div>
-        <div class="summary-card laity-male">
-          <div class="card-value">{{ dayStats.maleLaityCount || 0 }}</div>
-          <div class="card-label">在家男众</div>
-        </div>
-        <div class="summary-card laity-female">
-          <div class="card-value">{{ dayStats.femaleLaityCount || 0 }}</div>
-          <div class="card-label">在家女众</div>
-        </div>
+    <!-- 房间列表 -->
+    <div class="list-section" v-loading="roomListLoading">
+      <div class="filter-pills">
+        <span class="pill" :class="{ active: filterStatus === '' }" @click="setFilter('')">全部</span>
+        <span class="pill pill-occ" :class="{ active: filterStatus === BED_STATUS.OCCUPIED }"
+          @click="setFilter(BED_STATUS.OCCUPIED)">在住</span>
+        <span class="pill pill-dirty" :class="{ active: filterStatus === BED_STATUS.DIRTY }"
+          @click="setFilter(BED_STATUS.DIRTY)">脏房</span>
+        <span class="pill pill-vac" :class="{ active: filterStatus === BED_STATUS.VACANT }"
+          @click="setFilter(BED_STATUS.VACANT)">空房</span>
+        <span class="pill pill-res" :class="{ active: filterStatus === BED_STATUS.RESERVED }"
+          @click="setFilter(BED_STATUS.RESERVED)">已预定</span>
       </div>
 
-      <!-- 房间状态统计 -->
-      <div class="room-summary">
-        <el-tag type="success" size="large">在住 {{ dayStats.occupiedRooms || 0 }}</el-tag>
-        <el-tag type="warning" size="large">脏房 {{ dayStats.dirtyRooms || 0 }}</el-tag>
-        <el-tag type="info" size="large">空房 {{ dayStats.vacantRooms || 0 }}</el-tag>
-        <el-tag type="primary" size="large">已预定 {{ dayStats.reservedRooms || 0 }}</el-tag>
-      </div>
-
-      <!-- 状态筛选 -->
-      <div class="filter-bar">
-        <el-radio-group v-model="filterStatus" @change="onFilterChange">
-          <el-radio-button label="">全部房间</el-radio-button>
-          <el-radio-button label="OCCUPIED">在住房间</el-radio-button>
-          <el-radio-button label="DIRTY">脏房</el-radio-button>
-          <el-radio-button label="VACANT">空房</el-radio-button>
-          <el-radio-button label="RESERVED">已预定房</el-radio-button>
-        </el-radio-group>
-      </div>
-
-      <!-- 房间列表 -->
-      <el-table :data="filteredRoomList" style="width: 100%" max-height="400" v-loading="roomListLoading">
-        <el-table-column label="房间" min-width="160">
-          <template #default="{ row }">
-            <div>{{ row.fullPath }}</div>
-            <div style="color: #909399; font-size: 12px">
-              {{ row.roomStatusName }} | 共{{ row.totalBeds }}床
+      <div class="room-list">
+        <div v-for="room in filteredRoomList" :key="room.roomId" class="room-item">
+          <div class="room-head">
+            <div class="rh-main">
+              <span class="rh-path">{{ room.fullPath }}</span>
+              <span class="rh-gender" :class="'rg-' + (room.roomGender || 'NOLIMIT').toLowerCase()">{{ room.roomGenderName }}</span>
+              <span class="rh-badge" :class="'rh-' + room.roomStatus.toLowerCase()">{{ room.roomStatusName }}</span>
             </div>
-          </template>
-        </el-table-column>
-        <el-table-column label="床位状态" min-width="200">
-          <template #default="{ row }">
-            <span v-if="row.occupiedBeds" class="bed-stat occupied">住{{ row.occupiedBeds }}</span>
-            <span v-if="row.dirtyBeds" class="bed-stat dirty">脏{{ row.dirtyBeds }}</span>
-            <span v-if="row.vacantBeds" class="bed-stat vacant">空{{ row.vacantBeds }}</span>
-            <span v-if="row.reservedBeds" class="bed-stat reserved">订{{ row.reservedBeds }}</span>
-          </template>
-        </el-table-column>
-        <el-table-column label="操作" min-width="200">
-          <template #default="{ row }">
-            <!-- 展开床位操作 -->
-            <div v-for="bed in row.beds" :key="bed.bedId" class="bed-action-row">
-              <span class="bed-info">
-                {{ bed.bedNo }}{{ bed.positionName ? '(' + bed.positionName + ')' : '' }}
-                <el-tag size="small" :type="getBedTagType(bed.status)">{{ bed.statusName }}</el-tag>
-                <span v-if="bed.residentName" style="color:#606266;margin-left:4px">{{ bed.residentName }}</span>
-              </span>
-              <span class="bed-actions">
-                <el-button v-if="bed.status === 'OCCUPIED'" type="warning" size="small" link
+            <div class="rh-beds">
+              <span class="bed-count" v-if="room.occupiedBeds">住{{ room.occupiedBeds }}</span>
+              <span class="bed-count bc-dirty" v-if="room.dirtyBeds">脏{{ room.dirtyBeds }}</span>
+              <span class="bed-count bc-vac" v-if="room.vacantBeds">空{{ room.vacantBeds }}</span>
+              <span class="bed-count bc-res" v-if="room.reservedBeds">订{{ room.reservedBeds }}</span>
+            </div>
+          </div>
+          <div class="room-body">
+            <div v-for="bed in room.beds" :key="bed.bedId" class="bed-row">
+              <div class="br-info">
+                <span class="br-no">{{ bed.bedNo }}</span>
+                <span v-if="bed.positionName" class="br-pos">{{ bed.positionName }}</span>
+                <span class="br-status" :class="'bs-' + bed.status.toLowerCase()">{{ bed.statusName }}</span>
+                <span v-if="bed.residentName" class="br-resident">{{ bed.residentName }}</span>
+              </div>
+              <div class="br-actions">
+                <el-button v-if="bed.status === BED_STATUS.OCCUPIED" size="small" plain type="warning"
                   @click="handleCheckOut(bed.bedId)">退房</el-button>
-                <el-button v-if="bed.status === 'DIRTY'" type="success" size="small" link
+                <el-button v-if="bed.status === BED_STATUS.DIRTY" size="small" plain type="success"
                   @click="handleMarkCleaned(bed.bedId)">打扫完成</el-button>
-                <el-button v-if="bed.status === 'VACANT'" type="primary" size="small" link
+                <el-button v-if="bed.status === BED_STATUS.VACANT" size="small" plain type="primary"
                   @click="handleCheckIn(bed.bedId)">入住</el-button>
-                <template v-if="bed.status === 'RESERVED'">
-                  <el-button type="danger" size="small" link
+                <template v-if="bed.status === BED_STATUS.RESERVED">
+                  <el-button size="small" plain type="danger"
                     @click="handleCancelReservation(bed.bedId)">退订</el-button>
-                  <el-button type="primary" size="small" link
+                  <el-button size="small" plain type="primary"
                     @click="handleReservedCheckIn(bed.bedId)">入住</el-button>
                 </template>
-              </span>
+              </div>
             </div>
-          </template>
-        </el-table-column>
-      </el-table>
+          </div>
+        </div>
+        <div v-if="!roomListLoading && filteredRoomList.length === 0" class="empty-tip">
+          暂无房间数据
+        </div>
+      </div>
+    </div>
+
+    <!-- 日历弹层 -->
+    <el-dialog v-model="calendarDialogVisible" title="选择日期" width="900px" top="5vh" class="calendar-dialog">
+      <!-- 月份切换 -->
+      <div class="calendar-header">
+        <el-button :icon="ArrowLeft" text @click="changeMonth(-1)" class="nav-btn" />
+        <span class="month-text">{{ currentYear }}年{{ String(currentMonth).padStart(2, '0') }}月</span>
+        <el-button :icon="ArrowRight" text @click="changeMonth(1)" class="nav-btn" />
+        <el-button size="small" round @click="goToday" :type="isCurrentMonth ? 'primary' : 'default'">今天</el-button>
+      </div>
+
+      <!-- 星期栏 -->
+      <div class="weekday-bar">
+        <div v-for="(day, idx) in weekDays" :key="idx" class="weekday">
+          <span class="wd-label">{{ day }}</span>
+        </div>
+      </div>
+
+      <!-- 日历网格 -->
+      <div class="calendar">
+        <div v-for="(cell, idx) in calendarCells" :key="idx"
+          class="cal-cell"
+          :class="{
+            'cal-other': !cell.isCurrentMonth,
+            'cal-today': cell.isToday,
+            'cal-active': cell.isCurrentMonth && cell.stats && cell.stats.totalBeds > 0
+          }"
+          @click="cell.isCurrentMonth && selectDate(cell)">
+          <div class="cal-date">
+            <span class="day-num">{{ cell.day }}</span>
+          </div>
+          <div class="cal-info" v-if="cell.isCurrentMonth && cell.stats && cell.stats.totalBeds > 0">
+            <!-- 第一行：空闲x, 脏房y -->
+            <div class="cal-row cal-bed-row-line">
+              <span class="cal-tag cal-vacant">空闲{{ cell.stats.vacantBeds }}</span>
+              <span class="cal-tag cal-dirty">脏房{{ cell.stats.dirtyBeds }}</span>
+            </div>
+            <!-- 第二行：预定z, 在住a -->
+            <div class="cal-row cal-bed-row-line">
+              <span class="cal-tag cal-reserved">预定{{ cell.stats.reservedBeds }}</span>
+              <span class="cal-tag cal-occupied">在住{{ cell.stats.occupiedBeds }}</span>
+            </div>
+            <!-- 人数统计 -->
+            <div class="cal-row cal-people-row">
+              <span class="people-num">{{ cell.stats.totalPeople }}<em>人</em></span>
+            </div>
+          </div>
+        </div>
+      </div>
     </el-dialog>
 
-    <!-- 入住选人弹层 -->
-    <el-dialog v-model="checkInDialogVisible" title="选择住户入住" width="400px">
-      <el-form label-width="80px">
-        <el-form-item label="住户">
-          <el-select v-model="checkInResidentId" filterable placeholder="请选择住户" style="width: 100%">
-            <el-option
-              v-for="r in residentOptions"
-              :key="r.id"
-              :label="r.name + (r.phone ? ' (' + r.phone + ')' : '')"
-              :value="r.id"
-            />
-          </el-select>
+    <!-- 入住弹层 -->
+    <el-dialog v-model="checkInDialogVisible" title="办理入住" width="500px" :close-on-click-modal="false">
+      <el-form ref="checkInFormRef" :model="checkInForm" :rules="checkInRules" label-width="100px">
+        <el-form-item label="床位" prop="bedDesc">
+          <el-input v-model="checkInForm.bedDesc" disabled />
+        </el-form-item>
+        <el-form-item label="住宿人员" prop="residentId">
+          <div style="display: flex; gap: 8px; width: 100%">
+            <el-select 
+              v-model="checkInForm.residentId" 
+              filterable 
+              placeholder="请选择待审核人员" 
+              style="flex: 1"
+              size="default"
+            >
+              <el-option 
+                v-for="r in pendingAuditList" 
+                :key="r.id" 
+                :label="r.name + (r.phone ? ' · ' + r.phone : '')" 
+                :value="r.id" 
+              />
+            </el-select>
+            <el-button type="primary" @click="openAddResident">
+              <Icon icon="ep:plus" /> 直接登记
+            </el-button>
+          </div>
+        </el-form-item>
+        <el-form-item label="入住时间" prop="checkInTime">
+          <el-date-picker 
+            v-model="checkInForm.checkInTime" 
+            type="datetime" 
+            placeholder="选择入住时间" 
+            value-format="YYYY-MM-DD HH:mm:ss" 
+            style="width: 100%"
+          />
+        </el-form-item>
+        <el-form-item label="预计离开时间" prop="expectedCheckOutTime">
+          <el-date-picker 
+            v-model="checkInForm.expectedCheckOutTime" 
+            type="datetime" 
+            placeholder="选择预计离开时间（选填）" 
+            value-format="YYYY-MM-DD HH:mm:ss" 
+            style="width: 100%"
+          />
+        </el-form-item>
+        <el-form-item label="备注" prop="remark">
+          <el-input v-model="checkInForm.remark" type="textarea" :rows="3" placeholder="请输入备注" />
         </el-form-item>
       </el-form>
       <template #footer>
         <el-button @click="checkInDialogVisible = false">取消</el-button>
-        <el-button type="primary" @click="confirmCheckIn" :disabled="!checkInResidentId">确认入住</el-button>
+        <el-button type="primary" @click="confirmCheckIn" :disabled="!checkInForm.residentId">确认入住</el-button>
+      </template>
+    </el-dialog>
+
+    <!-- 新增住宿人员弹窗 -->
+    <el-dialog v-model="addResidentVisible" title="直接登记住宿人员" width="800px" :close-on-click-modal="false">
+      <el-form ref="addResidentFormRef" :model="addResidentForm" :rules="addResidentRules" label-width="120px">
+        <el-row :gutter="20">
+          <el-col :span="12">
+            <el-form-item label="姓名" prop="name">
+              <el-input v-model="addResidentForm.name" placeholder="请输入姓名" />
+            </el-form-item>
+          </el-col>
+          <el-col :span="12">
+            <el-form-item label="性别" prop="gender">
+              <el-select v-model="addResidentForm.gender" placeholder="请选择性别" style="width: 100%">
+                <el-option label="男" value="MAN" />
+                <el-option label="女" value="WOMAN" />
+                <el-option label="不限" value="NOLIMIT" />
+              </el-select>
+            </el-form-item>
+          </el-col>
+        </el-row>
+        
+        <el-row :gutter="20">
+          <el-col :span="12">
+            <el-form-item label="身份证号" prop="idCard">
+              <el-input v-model="addResidentForm.idCard" placeholder="请输入身份证号" />
+            </el-form-item>
+          </el-col>
+          <el-col :span="12">
+            <el-form-item label="手机号" prop="phone">
+              <el-input v-model="addResidentForm.phone" placeholder="请输入手机号" />
+            </el-form-item>
+          </el-col>
+        </el-row>
+        
+        <el-row :gutter="20">
+          <el-col :span="12">
+            <el-form-item label="民族" prop="nation">
+              <el-select v-model="addResidentForm.nation" placeholder="请选择民族" filterable style="width: 100%">
+                <el-option label="汉族" value="汉族" />
+                <el-option label="蒙古族" value="蒙古族" />
+                <el-option label="回族" value="回族" />
+                <el-option label="藏族" value="藏族" />
+                <el-option label="维吾尔族" value="维吾尔族" />
+                <el-option label="苗族" value="苗族" />
+                <el-option label="彝族" value="彝族" />
+                <el-option label="壮族" value="壮族" />
+                <el-option label="布依族" value="布依族" />
+                <el-option label="朝鲜族" value="朝鲜族" />
+                <el-option label="满族" value="满族" />
+              </el-select>
+            </el-form-item>
+          </el-col>
+          <el-col :span="12">
+            <el-form-item label="出生日期" prop="birthDate">
+              <el-date-picker
+                v-model="addResidentForm.birthDate"
+                type="date"
+                placeholder="选择出生日期"
+                value-format="YYYY-MM-DD"
+                style="width: 100%"
+              />
+            </el-form-item>
+          </el-col>
+        </el-row>
+        
+        <el-row :gutter="20">
+          <el-col :span="12">
+            <el-form-item label="登记日期" prop="registerDate">
+              <el-date-picker
+                v-model="addResidentForm.registerDate"
+                type="date"
+                placeholder="选择登记日期"
+                value-format="YYYY-MM-DD"
+                style="width: 100%"
+              />
+            </el-form-item>
+          </el-col>
+          <el-col :span="12">
+            <el-form-item label="分类" prop="category">
+              <el-select v-model="addResidentForm.category" placeholder="请选择分类" style="width: 100%">
+                <el-option label="居士" value="居士" />
+                <el-option label="僧众" value="僧众" />
+                <el-option label="义工" value="义工" />
+                <el-option label="访客" value="访客" />
+                <el-option label="其他" value="其他" />
+              </el-select>
+            </el-form-item>
+          </el-col>
+        </el-row>
+        
+        <el-form-item label="地址" prop="address">
+          <el-input v-model="addResidentForm.address" placeholder="请输入地址" type="textarea" :rows="2" />
+        </el-form-item>
+        
+        <el-row :gutter="20">
+          <el-col :span="12">
+            <el-form-item label="身份证有效期限" prop="idCardValidity">
+              <el-input v-model="addResidentForm.idCardValidity" placeholder="例：2020.01.01-2030.01.01" />
+            </el-form-item>
+          </el-col>
+          <el-col :span="12">
+            <el-form-item label="火种采集" prop="fireSeedCollection">
+              <el-input v-model="addResidentForm.fireSeedCollection" placeholder="请输入火种采集" />
+            </el-form-item>
+          </el-col>
+        </el-row>
+        
+        <el-form-item label="备注" prop="remark">
+          <el-input v-model="addResidentForm.remark" type="textarea" :rows="2" placeholder="请输入备注" />
+        </el-form-item>
+      </el-form>
+      <template #footer>
+        <el-button @click="addResidentVisible = false">取消</el-button>
+        <el-button type="primary" @click="handleAddResident">确定</el-button>
       </template>
     </el-dialog>
   </div>
 </template>
 
 <script setup lang="ts">
-import { ref, computed, onMounted } from 'vue'
-import { ArrowLeft, ArrowRight } from '@element-plus/icons-vue'
+import { ref, computed, onMounted, reactive } from 'vue'
+import { ArrowLeft, ArrowRight, Loading, Calendar } from '@element-plus/icons-vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { RoomBusinessApi, type DailyStatsSummaryVO, type RoomBusinessDetailVO } from '@/api/fabaosi/accommodation/roomBusiness'
-import request from '@/config/axios'
+import { BED_STATUS } from '@/api/fabaosi/accommodation/bed'
+import { AccommodationAuditApi, type AccommodationAuditVO } from '@/api/fabaosi/accommodation/audit'
+import { ResidentApi } from '@/api/fabaosi/accommodation/resident'
 
 defineOptions({ name: 'RoomBusiness' })
 
@@ -187,29 +371,76 @@ const currentYear = ref(new Date().getFullYear())
 const currentMonth = ref(new Date().getMonth() + 1)
 const monthlyStats = ref<DailyStatsSummaryVO[]>([])
 
+// 今天的日期信息
+const todayYear = ref(new Date().getFullYear())
+const todayMonth = ref(new Date().getMonth() + 1)
+const isCurrentMonth = computed(() => currentYear.value === todayYear.value && currentMonth.value === todayMonth.value)
+
+// 今天的日期字符串
+const todayDateStr = computed(() => {
+  const today = new Date()
+  return `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, '0')}-${String(today.getDate()).padStart(2, '0')}`
+})
+
 // 弹层状态
-const detailDialogVisible = ref(false)
-const selectedDate = ref<string>('')
-const selectedDateStr = computed(() => selectedDate.value)
+const calendarDialogVisible = ref(false)
+const selectedDate = ref<string>(todayDateStr.value)
 const dayStats = ref<DailyStatsSummaryVO>({} as DailyStatsSummaryVO)
 const roomList = ref<RoomBusinessDetailVO[]>([])
 const roomListLoading = ref(false)
 const filterStatus = ref('')
+const loading = ref(false)
 
 // 入住弹层
 const checkInDialogVisible = ref(false)
 const checkInBedId = ref<number>(0)
-const checkInResidentId = ref<number | null>(null)
-const residentOptions = ref<any[]>([])
+const checkInBedGender = ref<string>('')  // 当前床位的性别限制
+const checkInFormRef = ref()
+const checkInForm = reactive({
+  bedId: 0,
+  bedDesc: '',
+  residentId: undefined as number | undefined,
+  residentName: '',
+  checkInTime: '',
+  expectedCheckOutTime: '',
+  remark: ''
+})
+const checkInRules = {
+  residentId: [{ required: true, message: '请选择待审核人员', trigger: 'change' }],
+  checkInTime: [{ required: true, message: '请选择入住时间', trigger: 'change' }]
+}
+
+// 待审核列表
+const pendingAuditList = ref<AccommodationAuditVO[]>([])
+
+// 新增住宿人员相关
+const addResidentVisible = ref(false)
+const addResidentFormRef = ref()
+const addResidentForm = reactive({
+  name: '',
+  gender: 'MAN',
+  idCard: '',
+  phone: '',
+  nation: '',
+  birthDate: '',
+  address: '',
+  idCardValidity: '',
+  fireSeedCollection: '',
+  registerDate: '',
+  category: '居士',
+  remark: ''
+})
+const addResidentRules = {
+  name: [{ required: true, message: '请输入姓名', trigger: 'blur' }],
+  gender: [{ required: true, message: '请选择性别', trigger: 'change' }]
+}
 
 // 执行刷新状态
 const snapshotLoading = ref(false)
 
 // 今天的统计数据
 const todayStats = computed(() => {
-  const today = new Date()
-  const todayStr = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, '0')}-${String(today.getDate()).padStart(2, '0')}`
-  return monthlyStats.value.find(s => s.date === todayStr) || null
+  return dayStats.value || ({} as DailyStatsSummaryVO)
 })
 
 // 计算日历格子
@@ -227,6 +458,11 @@ const calendarCells = computed(() => {
   const cells: any[] = []
   const today = new Date()
   const todayStr = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, '0')}-${String(today.getDate()).padStart(2, '0')}`
+
+  console.log('[日历] monthlyStats数据条数:', monthlyStats.value.length, 'todayStr:', todayStr)
+  if (monthlyStats.value.length > 0) {
+    console.log('[日历] monthlyStats第一条:', JSON.stringify(monthlyStats.value[0]))
+  }
 
   // 上月填充
   for (let i = startWeekday - 1; i >= 0; i--) {
@@ -255,12 +491,62 @@ const calendarCells = computed(() => {
   return cells
 })
 
-const filteredRoomList = computed(() => roomList.value)
+const filteredRoomList = computed(() => {
+  if (!filterStatus.value) {
+    // 未筛选时，返回原始房间列表，床位也保持原样
+    return roomList.value.map(room => ({
+      ...room,
+      beds: room.beds  // 显示所有床位
+    }))
+  }
+  
+  // 根据状态过滤：房间包含指定状态的床位即可
+  return roomList.value
+    .map(room => {
+      // 过滤出符合状态的床位
+      const filteredBeds = room.beds.filter(bed => {
+        switch (filterStatus.value) {
+          case 'OCCUPIED': return bed.status === 'OCCUPIED'
+          case 'DIRTY': return bed.status === 'DIRTY'
+          case 'VACANT': return bed.status === 'VACANT'
+          case 'RESERVED': return bed.status === 'RESERVED'
+          default: return true
+        }
+      })
+      
+      // 只返回有符合条件床位的房间
+      if (filteredBeds.length > 0) {
+        return {
+          ...room,
+          beds: filteredBeds  // 只显示符合条件的床位
+        }
+      }
+      return null
+    })
+    .filter(room => room !== null)  // 移除null项
+})
 
 // 加载月度数据
 async function loadMonthlyStats() {
   try {
-    monthlyStats.value = await RoomBusinessApi.getMonthlyStats(currentYear.value, currentMonth.value)
+    const data = await RoomBusinessApi.getMonthlyStats(currentYear.value, currentMonth.value)
+    console.log('[日历] 月度统计数据:', data)
+    if (data && data.length > 0) {
+      // 修复：如果date是数组[2026,6,1]，转为字符串"2026-06-01"
+      const first = data[0] as any
+      if (Array.isArray(first.date)) {
+        console.warn('[日历] 日期为数组格式，执行转换修复')
+        data.forEach((item: any) => {
+          if (Array.isArray(item.date)) {
+            const [y, m, d] = item.date
+            item.date = `${y}-${String(m).padStart(2, '0')}-${String(d).padStart(2, '0')}`
+          }
+        })
+      }
+      console.log('[日历] 第一条数据示例:', JSON.stringify(data[0]))
+      console.log('[日历] totalBeds值:', (data[0] as any).totalBeds, 'occupiedBeds:', (data[0] as any).occupiedBeds)
+    }
+    monthlyStats.value = data
   } catch (e) {
     console.error('加载月度统计失败', e)
   }
@@ -283,12 +569,31 @@ function goToday() {
   loadMonthlyStats()
 }
 
+function getWeekDay(dateStr: string): string {
+  const d = new Date(dateStr)
+  const days = ['周日', '周一', '周二', '周三', '周四', '周五', '周六']
+  return days[d.getDay()]
+}
+
+function setFilter(status: string) {
+  filterStatus.value = status
+  loadRoomList()
+}
+
+// 打开日历弹层，同时加载月度统计数据
+async function openCalendar() {
+  calendarDialogVisible.value = true
+  // 强制重新加载月度统计数据
+  await loadMonthlyStats()
+}
+
 // 手动执行快照刷新
 async function handleGenerateSnapshot() {
   snapshotLoading.value = true
   try {
     await RoomBusinessApi.generateSnapshot()
     ElMessage.success('刷新完成')
+    await loadTodayData()
     await loadMonthlyStats()
   } catch (e) {
     ElMessage.error('执行失败，请稍后重试')
@@ -297,16 +602,38 @@ async function handleGenerateSnapshot() {
   }
 }
 
-// 打开某天详情
-async function openDayDetail(cell: any) {
+// 加载今日数据
+async function loadTodayData() {
+  loading.value = true
+  try {
+    // 使用 selectedDate 而不是 todayDateStr，这样可以支持查看历史日期
+    const stats = await RoomBusinessApi.getDailyStats(selectedDate.value)
+    dayStats.value = stats || {} as DailyStatsSummaryVO
+    await loadRoomList()
+  } catch (e) {
+    console.error('加载数据失败', e)
+  } finally {
+    loading.value = false
+  }
+}
+
+// 选择日期
+async function selectDate(cell: any) {
   if (!cell.dateStr) return
   selectedDate.value = cell.dateStr
-  detailDialogVisible.value = true
-  filterStatus.value = ''
-
-  // 加载统计和房间列表
-  dayStats.value = cell.stats || ({} as DailyStatsSummaryVO)
-  await loadRoomList()
+  calendarDialogVisible.value = false
+  
+  // 加载选中日期的数据
+  loading.value = true
+  try {
+    const stats = await RoomBusinessApi.getDailyStats(cell.dateStr)
+    dayStats.value = stats || {} as DailyStatsSummaryVO
+    await loadRoomList()
+  } catch (e) {
+    console.error('加载数据失败', e)
+  } finally {
+    loading.value = false
+  }
 }
 
 async function loadRoomList() {
@@ -354,24 +681,136 @@ async function handleMarkCleaned(bedId: number) {
 // 操作：入住
 async function handleCheckIn(bedId: number) {
   checkInBedId.value = bedId
-  checkInResidentId.value = null
+  
+  // 获取床位信息，构造完整路径
+  const bed = roomList.value.flatMap(r => r.beds).find(b => b.bedId === bedId)
+  const room = roomList.value.find(r => r.beds.some(b => b.bedId === bedId))
+  
+  checkInForm.bedId = bedId
+  checkInForm.bedDesc = room ? `${room.fullPath} - ${bed?.bedNo || ''}` : ''
+  checkInForm.residentId = undefined
+  checkInForm.residentName = ''
+  
+  // 保存床位性别限制
+  checkInBedGender.value = room?.roomGender || 'NOLIMIT'
+  
+  // 设置默认入住时间为当前时间
+  const now = new Date()
+  const year = now.getFullYear()
+  const month = String(now.getMonth() + 1).padStart(2, '0')
+  const day = String(now.getDate()).padStart(2, '0')
+  const hours = String(now.getHours()).padStart(2, '0')
+  const minutes = String(now.getMinutes()).padStart(2, '0')
+  const seconds = String(now.getSeconds()).padStart(2, '0')
+  checkInForm.checkInTime = `${year}-${month}-${day} ${hours}:${minutes}:${seconds}`
+  checkInForm.expectedCheckOutTime = ''
+  checkInForm.remark = ''
+  
   checkInDialogVisible.value = true
-  // 加载住户列表
+  
+  // 加载待审核列表（根据房间性别筛选）
   try {
-    const res = await request.get({ url: '/fabaosi/accommodation/resident/page', params: { pageNo: 1, pageSize: 200 } })
-    residentOptions.value = res?.list || []
+    const res = await AccommodationAuditApi.getPage({ 
+      pageNo: 1, 
+      pageSize: 200,
+      status: 0  // 0表示待审核
+    })
+    
+    // 根据床位性别过滤待审核人员
+    let auditList = res?.list || []
+    if (checkInBedGender.value !== 'NOLIMIT') {
+      // 如果房间有性别限制，只显示对应性别的待审核人员
+      auditList = auditList.filter(audit => audit.gender === checkInBedGender.value)
+    }
+    
+    pendingAuditList.value = auditList
   } catch (e) {
-    residentOptions.value = []
+    pendingAuditList.value = []
   }
 }
 
 async function confirmCheckIn() {
-  if (!checkInResidentId.value) return
-  await RoomBusinessApi.checkIn(checkInBedId.value, checkInResidentId.value)
-  ElMessage.success('入住成功')
-  checkInDialogVisible.value = false
-  await loadRoomList()
-  await loadMonthlyStats()
+  if (!checkInFormRef.value) return
+  
+  try {
+    await checkInFormRef.value.validate()
+  } catch (e) {
+    return
+  }
+  
+  try {
+    await RoomBusinessApi.checkIn(
+      checkInForm.bedId, 
+      checkInForm.residentId!
+    )
+    ElMessage.success('入住成功')
+    checkInDialogVisible.value = false
+    await loadRoomList()
+    await loadMonthlyStats()
+  } catch (e) {
+    // 错误已由拦截器处理
+  }
+}
+
+// 打开新增住宿人员弹窗
+const openAddResident = () => {
+  // 重置表单
+  addResidentForm.name = ''
+  
+  // 根据床位性别设置默认值
+  if (checkInBedGender.value && checkInBedGender.value !== 'NOLIMIT') {
+    // 如果床位有性别限制，使用该性别
+    addResidentForm.gender = checkInBedGender.value
+  } else {
+    // 否则默认为男
+    addResidentForm.gender = 'MAN'
+  }
+  
+  addResidentForm.idCard = ''
+  addResidentForm.phone = ''
+  addResidentForm.nation = ''
+  addResidentForm.birthDate = ''
+  addResidentForm.address = ''
+  addResidentForm.idCardValidity = ''
+  addResidentForm.fireSeedCollection = ''
+  addResidentForm.registerDate = new Date().toISOString().split('T')[0]
+  addResidentForm.category = '居士'
+  addResidentForm.remark = ''
+  
+  // 打开弹窗
+  addResidentVisible.value = true
+}
+
+// 处理新增住宿人员
+const handleAddResident = async () => {
+  // 验证表单
+  await addResidentFormRef.value.validate()
+  
+  try {
+    // 调用API创建人员
+    const result = await ResidentApi.create(addResidentForm)
+    ElMessage.success('添加成功')
+    
+    // 关闭弹窗
+    addResidentVisible.value = false
+    
+    // 回显到入住弹窗的住宿人员字段
+    const residentName = addResidentForm.name
+    const residentId = typeof result === 'number' ? result : (result as any)?.id
+    
+    checkInForm.residentId = residentId
+    checkInForm.residentName = residentName
+    
+    // 刷新待审核列表
+    const res = await AccommodationAuditApi.getPage({ 
+      pageNo: 1, 
+      pageSize: 200,
+      status: 0
+    })
+    pendingAuditList.value = res?.list || []
+  } catch (e) {
+    // 错误已由拦截器处理
+  }
 }
 
 // 操作：退订
@@ -393,59 +832,429 @@ async function handleReservedCheckIn(bedId: number) {
 }
 
 onMounted(() => {
+  loadTodayData()
   loadMonthlyStats()
 })
 </script>
 
 <style scoped lang="scss">
 .room-business-container {
-  padding: 20px;
-  background: #fff;
-  border-radius: 8px;
+  padding: 10px 24px 16px;
+  background: #f5f7fa;
+  height: calc(100vh - 84px);
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
 }
 
-.month-header {
+/* ========== 顶部工具栏 ========== */
+.toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  background: #fff;
+  padding: 12px 20px;
+  border-radius: 8px;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.06);
+  margin-bottom: 12px;
+}
+
+.toolbar-center {
+  flex: 1;
+  text-align: center;
+
+  .page-title {
+    margin: 0;
+    font-size: 18px;
+    font-weight: 700;
+    color: #303133;
+  }
+}
+
+.toolbar-right {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+/* ========== 统计区 ========== */
+.stats-section {
+  display: flex;
+  gap: 12px;
+  margin-bottom: 12px;
+
+  @media (max-width: 800px) { flex-direction: column; }
+}
+
+.stat-block {
+  flex: 1;
+  background: #fff;
+  border-radius: 8px;
+  padding: 12px 16px;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.04);
+
+  .stat-title {
+    font-size: 13px;
+    font-weight: 600;
+    color: #303133;
+    margin-bottom: 10px;
+  }
+}
+
+.stat-cards {
+  display: grid;
+  grid-template-columns: repeat(5, 1fr);
+  gap: 8px;
+
+  .stat-block:nth-child(2) & {
+    grid-template-columns: repeat(4, 1fr);
+  }
+}
+
+.stat-card {
+  text-align: center;
+  padding: 10px 6px;
+  border-radius: 8px;
+  background: #f5f7fa;
+  transition: transform 0.2s;
+
+  &:hover { transform: translateY(-2px); }
+
+  .sc-val {
+    font-size: 22px;
+    font-weight: 800;
+    line-height: 1;
+  }
+  .sc-lbl {
+    font-size: 11px;
+    color: #909399;
+    margin-top: 4px;
+    display: block;
+  }
+}
+
+.card-total { .sc-val { color: #409eff; } }
+.card-mm { .sc-val { color: #67c23a; } }
+.card-mf { .sc-val { color: #e6a23c; } }
+.card-lm { .sc-val { color: #909399; } }
+.card-lf { .sc-val { color: #f56c6c; } }
+
+.card-occ { background: #e1f3d8; .sc-val { color: #67c23a; } }
+.card-dirty { background: #fdf6ec; .sc-val { color: #e6a23c; } }
+.card-vacant { background: #f4f4f5; .sc-val { color: #909399; } }
+.card-reserved { background: #ecf5ff; .sc-val { color: #409eff; } }
+
+/* ========== 列表区 ========== */
+.list-section {
+  background: #fff;
+  border-radius: 8px;
+  overflow: hidden;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.04);
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.filter-pills {
+  display: flex;
+  gap: 8px;
+  padding: 10px 16px;
+  border-bottom: 1px solid #ebeef5;
+  flex-shrink: 0;
+}
+
+.pill {
+  padding: 6px 14px;
+  border-radius: 16px;
+  font-size: 13px;
+  cursor: pointer;
+  background: #f5f7fa;
+  color: #606266;
+  border: 1px solid transparent;
+  transition: all 0.2s;
+
+  &:hover { opacity: 0.8; }
+  &.active { border-width: 1px; }
+
+  &.pill-occ.active { background: #e1f3d8; color: #67c23a; border-color: #67c23a; }
+  &.pill-dirty.active { background: #fdf6ec; color: #e6a23c; border-color: #e6a23c; }
+  &.pill-vac.active { background: #f4f4f5; color: #909399; border-color: #909399; }
+  &.pill-res.active { background: #ecf5ff; color: #409eff; border-color: #409eff; }
+  &.active:not([class*="pill-"]) { background: #303133; color: #fff; }
+}
+
+.room-list {
+  flex: 1;
+  overflow-y: auto;
+  padding: 0 8px;
+  min-height: 0;
+}
+
+.room-item {
+  margin: 8px 12px;
+  border-radius: 10px;
+  border: 1px solid #ebeef5;
+  overflow: hidden;
+  transition: box-shadow 0.2s;
+
+  &:hover {
+    box-shadow: 0 2px 12px rgba(0, 0, 0, 0.06);
+  }
+}
+
+.room-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 12px 16px;
+  background: #fafafa;
+  border-bottom: 1px solid #ebeef5;
+}
+
+.rh-main {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+
+  .rh-path {
+    font-size: 14px;
+    font-weight: 600;
+    color: #303133;
+  }
+  .rh-gender {
+    font-size: 11px;
+    padding: 2px 6px;
+    border-radius: 4px;
+    font-weight: 600;
+  }
+  .rg-man { background: #ecf5ff; color: #409eff; }
+  .rg-woman { background: #fef0f5; color: #f56c6c; }
+  .rg-nolimit { background: #f4f4f5; color: #909399; }
+  .rh-badge {
+    font-size: 12px;
+    padding: 2px 8px;
+    border-radius: 4px;
+    font-weight: 500;
+  }
+  .rh-occupied { background: #e1f3d8; color: #67c23a; }
+  .rh-dirty { background: #fdf6ec; color: #e6a23c; }
+  .rh-vacant { background: #f4f4f5; color: #909399; }
+  .rh-reserved { background: #ecf5ff; color: #409eff; }
+}
+
+.rh-beds { display: flex; gap: 6px; }
+
+.bed-count {
+  font-size: 12px;
+  padding: 2px 8px;
+  border-radius: 4px;
+  background: #e1f3d8;
+  color: #67c23a;
+}
+.bc-dirty { background: #fdf6ec; color: #e6a23c; }
+.bc-vac { background: #f4f4f5; color: #909399; }
+.bc-res { background: #ecf5ff; color: #409eff; }
+
+.room-body {
+  padding: 4px 0;
+}
+
+.bed-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 10px 16px;
+  border-bottom: 1px dashed #f2f3f5;
+
+  &:last-child { border-bottom: none; }
+
+  &:hover { background: #fafbfc; }
+}
+
+.br-info {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+
+  .br-no { font-size: 13px; font-weight: 500; }
+  .br-pos { font-size: 12px; color: #909399; }
+  .br-status {
+    font-size: 11px;
+    padding: 1px 6px;
+    border-radius: 4px;
+  }
+  .bs-occupied { background: #e1f3d8; color: #67c23a; }
+  .bs-dirty { background: #fdf6ec; color: #e6a23c; }
+  .bs-vacant { background: #f4f4f5; color: #909399; }
+  .bs-reserved { background: #ecf5ff; color: #409eff; }
+  .br-resident {
+    font-size: 13px;
+    color: #303133;
+    margin-left: 4px;
+  }
+}
+
+.br-actions { display: flex; gap: 6px; }
+
+.empty-tip {
+  text-align: center;
+  padding: 40px;
+  color: #909399;
+  font-size: 14px;
+}
+
+/* ========== 日历弹层 ========== */
+:deep(.calendar-dialog) {
+  .el-dialog__body { padding: 20px; }
+}
+
+.calendar-header {
   display: flex;
   align-items: center;
   justify-content: center;
+  gap: 12px;
   margin-bottom: 16px;
 
-  .month-title {
-    font-size: 20px;
-    font-weight: 600;
-    margin: 0 16px;
+  .nav-btn {
+    color: #909399;
+    &:hover { color: #409eff; }
   }
 
-  .today-stats {
-    margin-left: 20px;
-    font-size: 13px;
-    color: #606266;
-    b {
-      color: #409eff;
-      font-size: 14px;
+  .month-text {
+    font-size: 18px;
+    font-weight: 700;
+    color: #303133;
+  }
+}
+
+/* 星期栏 */
+.weekday-bar {
+  display: grid;
+  grid-template-columns: repeat(7, 1fr);
+  margin-bottom: 2px;
+
+  .weekday {
+    text-align: center;
+    padding: 10px 0;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 2px;
+
+    .wd-label {
+      font-size: 13px;
+      font-weight: 600;
+      color: #606266;
+      letter-spacing: 2px;
+    }
+
+    &:nth-child(6), &:nth-child(7) {
+      .wd-label { color: #f56c6c; }
     }
   }
 }
 
-.weekday-header {
+/* 日历网格 */
+.calendar {
   display: grid;
   grid-template-columns: repeat(7, 1fr);
-  text-align: center;
-  font-weight: 600;
-  color: #606266;
-  margin-bottom: 4px;
-
-  .weekday-cell {
-    padding: 8px 0;
-    background: #f5f7fa;
-    border-radius: 4px;
-  }
+  gap: 2px;
+  background: #fff;
+  border-radius: 12px;
+  overflow: hidden;
 }
 
-.calendar-grid {
-  display: grid;
-  grid-template-columns: repeat(7, 1fr);
-  gap: 4px;
+.cal-cell {
+  min-height: 100px;
+  padding: 10px 12px;
+  background: #fff;
+  cursor: pointer;
+  transition: all 0.2s;
+  position: relative;
+
+  &:hover:not(.cal-other) {
+    background: #f0f9eb;
+    transform: scale(1.02);
+    z-index: 1;
+    box-shadow: 0 2px 16px rgba(0, 0, 0, 0.08);
+    border-radius: 8px;
+  }
+
+  &.cal-other {
+    opacity: 0.2;
+    cursor: default;
+    &:hover { background: #fff; transform: none; box-shadow: none; }
+  }
+
+  &.cal-today {
+    background: linear-gradient(135deg, #ecf5ff 0%, #e1f3d8 100%);
+    &::after {
+      content: '';
+      position: absolute;
+      top: 8px;
+      right: 8px;
+      width: 20px;
+      height: 20px;
+      border-radius: 50%;
+      background: #67c23a;
+      opacity: 0.15;
+    }
+  }
+
+  .cal-date {
+    margin-bottom: 6px;
+
+    .day-num {
+      font-size: 16px;
+      font-weight: 700;
+      color: #303133;
+    }
+  }
+
+  .cal-today .day-num {
+    color: #409eff;
+  }
+
+  .cal-info {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+  }
+
+  .cal-row {
+    display: flex;
+    gap: 4px;
+  }
+
+  .cal-bed-row-line {
+    justify-content: center;
+  }
+
+  // 文字标签样式
+  .cal-tag {
+    font-size: 11px;
+    padding: 1px 4px;
+    border-radius: 3px;
+    line-height: 1.4;
+    white-space: nowrap;
+  }
+  .cal-vacant { background: #f4f4f5; color: #909399; }
+  .cal-dirty { background: #fdf6ec; color: #e6a23c; }
+  .cal-reserved { background: #ecf5ff; color: #409eff; }
+  .cal-occupied { background: #e1f3d8; color: #67c23a; }
+
+  .people-num {
+    font-size: 13px;
+    font-weight: 700;
+    color: #303133;
+    em {
+      font-style: normal;
+      font-size: 10px;
+      color: #909399;
+      margin-left: 1px;
+    }
+  }
 }
 
 .calendar-cell {

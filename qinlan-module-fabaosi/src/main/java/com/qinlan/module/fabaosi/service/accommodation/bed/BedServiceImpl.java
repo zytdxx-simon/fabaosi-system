@@ -264,4 +264,18 @@ public class BedServiceImpl implements BedService {
         bedOccupancyMapper.updateActiveToCheckedOut(bedId, checkOutTime, remark);
     }
 
+    @Override
+    @Transactional(rollbackFor = Exception.class)
+    public void markCleaned(Long bedId) {
+        BedDO bed = validateBedExists(bedId);
+        // 校验床位是否为脏房状态
+        if (!BedStatusEnum.isDirty(bed.getStatus())) {
+            throw exception(BED_STATUS_ERROR);
+        }
+        // 更新床位状态为 VACANT（空闲）
+        bedMapper.update(new com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper<BedDO>()
+                .eq(BedDO::getId, bedId)
+                .set(BedDO::getStatus, BedStatusEnum.VACANT));
+    }
+
 }

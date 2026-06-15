@@ -142,7 +142,7 @@ import { ref, onMounted, computed } from 'vue'
 import { useRouter, useRoute } from 'vue-router'
 import { showToast } from 'vant'
 import { MobileCourseApi, MobileCourseVO } from '@/api/fabaosi/mobile-course'
-import { getMobileToken } from '@/utils/mobile-auth'
+import { getMobileToken, checkAndRedirectToLogin } from '@/utils/mobile-auth'
 
 defineOptions({ name: 'MobileCourseDetail' })
 
@@ -271,7 +271,11 @@ const handleCheckin = async () => {
   }
 }
 
-onMounted(() => {
+onMounted(async () => {
+  // 检查移动端登录状态
+  const isLoggedIn = await checkAndRedirectToLogin(route.fullPath)
+  if (!isLoggedIn) return
+
   loadCourse()
 })
 </script>

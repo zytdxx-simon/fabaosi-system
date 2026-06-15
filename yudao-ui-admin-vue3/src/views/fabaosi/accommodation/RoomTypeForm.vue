@@ -14,12 +14,6 @@
       <el-form-item label="排序" prop="sort">
         <el-input-number v-model="formData.sort" :min="0" class="w-100%" />
       </el-form-item>
-      <el-form-item label="状态" prop="status">
-        <el-radio-group v-model="formData.status">
-          <el-radio :label="0">启用</el-radio>
-          <el-radio :label="1">停用</el-radio>
-        </el-radio-group>
-      </el-form-item>
       <el-form-item label="备注" prop="remark">
         <el-input v-model="formData.remark" type="textarea" :rows="3" placeholder="请输入备注" />
       </el-form-item>
@@ -44,7 +38,6 @@ const formData = ref<RoomTypeVO>({
   name: '',
   gender: 'NOLIMIT',
   sort: 0,
-  status: 0,
   remark: ''
 })
 const formRules = {
@@ -67,7 +60,6 @@ const resetForm = () => {
     name: '',
     gender: 'NOLIMIT',
     sort: 0,
-    status: 0,
     remark: ''
   }
   formRef.value?.resetFields()

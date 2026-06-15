@@ -33,6 +33,12 @@ public class RoomBusinessDetailVO {
     @Schema(description = "房间状态名称")
     private String roomStatusName;
 
+    @Schema(description = "房间性别限制：MAN-男 WOMAN-女 NOLIMIT-不限")
+    private String roomGender;
+
+    @Schema(description = "房间性别限制名称")
+    private String roomGenderName;
+
     @Schema(description = "总床位数")
     private Integer totalBeds;
 

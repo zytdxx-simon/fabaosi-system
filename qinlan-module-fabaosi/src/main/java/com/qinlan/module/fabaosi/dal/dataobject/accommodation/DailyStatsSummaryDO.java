@@ -45,6 +45,21 @@ public class DailyStatsSummaryDO extends BaseDO {
     /** 已预定房数 */
     private Integer reservedRooms;
 
+    /** 总床位数 */
+    private Integer totalBeds;
+
+    /** 在住房床位数 */
+    private Integer occupiedBeds;
+
+    /** 脏房床位数 */
+    private Integer dirtyBeds;
+
+    /** 空闲床位数 */
+    private Integer vacantBeds;
+
+    /** 已预定床位数 */
+    private Integer reservedBeds;
+
     /** 总人数 */
     private Integer totalPeople;
 

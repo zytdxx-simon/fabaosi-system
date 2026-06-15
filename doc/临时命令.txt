@@ -1,9 +1,17 @@
+新部署的：文件路径修改：
+/opt/admsys/backend/upload
+https://adm.fabaosi.cn
+
+CREATE DATABASE IF NOT EXISTS ziliao DEFAULT CHARACTER SET utf8mb4 DEFAULT COLLATE utf8mb4_unicode_ci;
+
+https://adm.fabaosi.cn/mobile/activity/list
 systemctl enable redis-server
 systemctl start redis-server
 
 vi /etc/apache2/sites-available/adm.fabaosi.cn.conf
 
 
+我现在用h3c的交换机把4台电脑和服务器连接到一起了，服务器默认取得了192.168.1.10的ip地址，我换有个路由器没有用上，但是我发现，我再连接一个网线到交换机，取的ip确是192.168.77.2，并且ping不通1.10的地址，有时候获取的是1网段的。这个怎么解决
 
 apache2ctl configtest
 systemctl reload apache2
@@ -384,3 +392,53 @@ address 地址。
 14:01
 15:22
 18:20
+
+
+
+CREATE DATABASE ziliao CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
+
+
+
+
+
+所有资料上传时，必须填写以下字段，作为数据库索引字段，用于检索、筛选、分类展示：
+资料标题（必填）
+讲法法师（下拉选择/手动输入均可）
+讲法日期（精确到年月）
+资料类型（必填：数据字典：ziyuan_type）
+所属分类（必填，下拉树形）
+关键词标签（手动输入多标签，输入一个确定，标签名显示出来用漂亮样式，旁边有小x来删除）
+资料简介（选填）
+文件时长/页数（系统自动读取，无需手动填写）
+上传人 （自动取登录人）
+上传时间（自动取当前时间）
+文件位置（支持手动输入位置，和上传后自动形成文件位置）
+
+
+专题合集，此模块 支持法师手动创建合集，将不同时间、不同形态的同系列资源聚合。
+     创建合集：合集名称，讲法法师，标签，合集描述。所属分类。
+	           可以选择多个资源加入合集。
+
+
+资料搜索：
+  可以通过讲法法师，讲法日期（选择年月，匹配开始结束在任何一个这个月即可），资料类型，所属分类。 关键词标签。资料简介（里面的关键字）标签 ，上传人，上传时间 ，合集名称， 合集的标签等来搜索。
+  
+  搜索列出所有的资料，在列里面把关键字用红字标出。点击可以预览资源，文本打开，音频，视频播放。可以下载资源。
+  
+  mvn clean install -DskipTests
+  
+  sudo apt install -y fonts-noto-cjk fonts-wqy-microhei fonts-wqy-zenhei
+
+增加：
+档案类别：J:经典类  Z：祖典类 T：专题类 Q :其他类
+档案编号：
+
+fc-list :lang=zh
+
+  
+  FFmpeg 未安装于本机。我将创建可配置路径的服务，生产环境可通过包管理器安装。先看看项目配置：
+探索中
+部署前需要做的
+数据库迁移：执行 alter_resource_file_add_video_cache_path.sql
+安装 FFmpeg：生产服务器安装 FFmpeg（apt install ffmpeg / yum install ffmpeg），Windows 开发机可下载放入 C:\ffmpeg\bin\ 并配置 fabaosi.ffmpeg-path
+重启后端服务

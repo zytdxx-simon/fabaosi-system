@@ -5,7 +5,6 @@ export interface RoomTypeVO {
   name: string
   gender?: string  // 性别限制：MAN-男 WOMAN-女 NOLIMIT-不限
   sort?: number
-  status?: number
   remark?: string
   createTime?: Date
 }

@@ -339,7 +339,11 @@ const goBack = () => {
 }
 
 // 跳转到课程列表页
-const goToCourseList = () => {
+const goToCourseList = async () => {
+  // 检查移动端登录状态
+  const isLoggedIn = await checkAndRedirectToLogin()
+  if (!isLoggedIn) return
+
   const trainingId = Number(route.params.id)
   router.push(`/mobile/course/list/${trainingId}`)
 }

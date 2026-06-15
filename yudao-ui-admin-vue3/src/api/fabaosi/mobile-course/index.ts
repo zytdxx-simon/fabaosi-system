@@ -6,13 +6,13 @@ const appBaseUrl = import.meta.env.VITE_BASE_URL + '/app-api'
 const appRequest = axios.create({
   baseURL: appBaseUrl,
   timeout: 15000,
-  withCredentials: false
+  withCredentials: true  // 携带Cookie，后端通过 fabao_token 识别移动端用户
 })
 
 // 请求拦截器
 appRequest.interceptors.request.use(
   (config) => {
-    // 课程列表和详情公开接口不需要 token
+    // 接口标记不需要管理后台token（课程公开接口由@PreAuthorize控制）
     config.headers.isToken = false
     return config
   }

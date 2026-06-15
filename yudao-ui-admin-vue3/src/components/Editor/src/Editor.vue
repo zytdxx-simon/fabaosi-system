@@ -5,6 +5,7 @@ import { i18nChangeLanguage, IDomEditor, IEditorConfig } from '@wangeditor-next/
 import { propTypes } from '@/utils/propTypes'
 import { isNumber } from '@/utils/is'
 import { ElMessage } from 'element-plus'
+import { Loading } from '@element-plus/icons-vue'
 import { useLocaleStore } from '@/store/modules/locale'
 import { useUpload } from '@/components/UploadFile/src/useUpload'
 import merge from 'lodash-es/merge'
@@ -36,6 +37,33 @@ const emit = defineEmits(['change', 'update:modelValue'])
 // 使用项目的上传方法，实现逐个文件上传
 const { httpRequest: imageHttpRequest } = useUpload(`${props.directory}-image`)
 const { httpRequest: videoHttpRequest } = useUpload(`${props.directory}-video`)
+
+// 上传进度弹层相关
+const uploadingVisible = ref(false)
+const uploadingSeconds = ref(0)
+let uploadingTimer: ReturnType<typeof setInterval> | null = null
+
+const startUploading = () => {
+  uploadingSeconds.value = 0
+  uploadingVisible.value = true
+  uploadingTimer = setInterval(() => {
+    uploadingSeconds.value++
+  }, 1000)
+}
+
+const stopUploading = () => {
+  uploadingVisible.value = false
+  if (uploadingTimer) {
+    clearInterval(uploadingTimer)
+    uploadingTimer = null
+  }
+}
+
+const uploadingTimeText = computed(() => {
+  const mins = Math.floor(uploadingSeconds.value / 60)
+  const secs = uploadingSeconds.value % 60
+  return mins > 0 ? `${mins}分${secs}秒` : `${secs}秒`
+})
 
 // 编辑器实例，必须用 shallowRef
 const editorRef = shallowRef<IDomEditor>()
@@ -152,6 +180,7 @@ const editorConfig = computed((): IEditorConfig => {
 
           // 使用 customUpload 实现逐个文件上传，复用项目的 httpRequest
           async customUpload(file: File, insertFn: InsertFnType) {
+            startUploading()
             try {
               const res = await videoHttpRequest({
                 file: file as any,
@@ -162,9 +191,12 @@ const editorConfig = computed((): IEditorConfig => {
               // 兼容前端直连上传和后端上传两种模式的返回格式
               const url = (res as any).data?.data || (res as any).data
               insertFn(url, 'mp4', url)
+              ElMessage.success('视频上传成功')
             } catch (error: any) {
               ElMessage.error(error.msg || '视频上传失败')
               console.error('Upload error:', error)
+            } finally {
+              stopUploading()
             }
           }
         }
@@ -189,8 +221,7 @@ const handleChange = (editor: IDomEditor) => {
 // 组件销毁时，及时销毁编辑器
 onBeforeUnmount(() => {
   const editor = unref(editorRef.value)
-
-  // 销毁，并移除 editor
+  stopUploading()
   editor?.destroy()
 })
 
@@ -206,6 +237,24 @@ defineExpose({
 
 <template>
   <div class="border-1 border-solid border-[var(--tags-view-border-color)] z-10">
+    <!-- 上传进度弹层 -->
+    <el-dialog
+      v-model="uploadingVisible"
+      :show-close="false"
+      :close-on-click-modal="false"
+      :close-on-press-escape="false"
+      width="360px"
+      center
+      :append-to-body="true"
+      class="uploading-dialog"
+    >
+      <div class="uploading-content">
+        <el-icon class="uploading-icon is-loading"><Loading /></el-icon>
+        <div class="uploading-text">正在上传中...</div>
+        <div class="uploading-time">已用时 {{ uploadingTimeText }}，请耐心等待</div>
+      </div>
+    </el-dialog>
+
     <!-- 工具栏 -->
     <Toolbar
       :editor="editorRef"
@@ -225,3 +274,27 @@ defineExpose({
 </template>
 
 <style src="@wangeditor-next/editor/dist/css/style.css"></style>
+
+<style scoped>
+.uploading-content {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 20px 0;
+}
+.uploading-icon {
+  font-size: 36px;
+  color: var(--el-color-primary);
+  margin-bottom: 16px;
+}
+.uploading-text {
+  font-size: 16px;
+  font-weight: 500;
+  color: var(--el-text-color-primary);
+  margin-bottom: 8px;
+}
+.uploading-time {
+  font-size: 13px;
+  color: var(--el-text-color-secondary);
+}
+</style>

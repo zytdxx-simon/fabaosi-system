@@ -86,6 +86,7 @@ import { computed, ref, onMounted, onActivated } from 'vue'
 import { useRouter, useRoute } from 'vue-router'
 import { MobileCourseApi, MobileCourseVO } from '@/api/fabaosi/mobile-course'
 import MobileTabbar from './components/MobileTabbar.vue'
+import { checkAndRedirectToLogin } from '@/utils/mobile-auth'
 
 defineOptions({ name: 'MobileCourseList' })
 
@@ -115,7 +116,11 @@ const displayList = computed(() => {
   return [...list.value]
 })
 
-onMounted(() => {
+onMounted(async () => {
+  // 检查移动端登录状态
+  const isLoggedIn = await checkAndRedirectToLogin(route.fullPath)
+  if (!isLoggedIn) return
+
   if (!hasLoaded) {
     onLoad()
   }

@@ -49,7 +49,19 @@ public class MobileActivityController {
     public CommonResult<PageResult<ActivityRespVO>> getPublicActivityList(@Valid ActivityPageReqVO pageReqVO) {
         // 获取公开活动列表（只返回已发布、未删除的活动）
         PageResult<ActivityDO> pageResult = activityService.getPublicActivityPage(pageReqVO);
-        return success(BeanUtils.toBean(pageResult, ActivityRespVO.class));
+        PageResult<ActivityRespVO> respVOPageResult = BeanUtils.toBean(pageResult, ActivityRespVO.class);
+        
+        // 为每个活动统计已报名人数
+        for (ActivityRespVO activity : respVOPageResult.getList()) {
+            Long registeredCount = formSubmissionMapper.selectCount(
+                    Wrappers.<FormSubmissionDO>lambdaQuery()
+                            .eq(FormSubmissionDO::getBizType, "activity")
+                            .eq(FormSubmissionDO::getBizId, activity.getId())
+            );
+            activity.setRegisteredCount(registeredCount != null ? registeredCount.intValue() : 0);
+        }
+        
+        return success(respVOPageResult);
     }
 
     @GetMapping("/public/detail")

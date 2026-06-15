@@ -29,7 +29,9 @@
             <div class="tree-node-wrapper">
               <span class="tree-node">
                 <Icon :icon="data.icon" class="mr-5px" />
-                <span>{{ node.label }}</span>
+                <el-tooltip :content="node.label" placement="top" :disabled="node.label.length <= 10">
+                  <span class="tree-node-label">{{ node.label }}</span>
+                </el-tooltip>
                 <el-tag v-if="data.status !== undefined" size="small" :type="data.status === 0 ? 'success' : 'info'" class="ml-5px">
                   {{ data.status === 0 ? '启用' : '停用' }}
                 </el-tag>
@@ -147,6 +149,8 @@
                           <div class="position-status">
                             <span v-if="bed.status === BED_STATUS.VACANT" class="status-text status-available">空闲</span>
                             <span v-else-if="bed.status === BED_STATUS.OCCUPIED" class="status-text status-occupied">{{ bed.currentResidentName || '已入住' }}</span>
+                            <span v-else-if="bed.status === BED_STATUS.DIRTY" class="status-text status-dirty">脏房</span>
+                            <span v-else-if="bed.status === BED_STATUS.RESERVED" class="status-text status-reserved">已预定</span>
                             <span v-else class="status-text status-disabled">停用</span>
                           </div>
                         </div>
@@ -161,7 +165,16 @@
                           round
                           @click.stop="handleQuickCheckIn(bedGroup)"
                         >
-                          <Icon icon="ep:plus" /> 入住
+                          入住
+                        </el-button>
+                        <el-button 
+                          v-if="bedGroup.hasDirty"
+                          type="success"
+                          size="small" 
+                          round
+                          @click.stop="handleQuickMarkCleaned(bedGroup)"
+                        >
+                          打扫完成
                         </el-button>
                         <el-button 
                           :type="bedGroup.hasOccupied ? 'warning' : 'info'"
@@ -170,7 +183,7 @@
                           round
                           @click.stop="handleQuickCheckOut(bedGroup)"
                         >
-                          <Icon icon="ep:minus" /> 离开
+                          离开
                         </el-button>
                       </div>
                     </div>
@@ -221,6 +234,8 @@
                       <div class="position-status">
                         <span v-if="bed.status === BED_STATUS.VACANT" class="status-text status-available">空闲</span>
                         <span v-else-if="bed.status === BED_STATUS.OCCUPIED" class="status-text status-occupied">{{ bed.currentResidentName || '已入住' }}</span>
+                        <span v-else-if="bed.status === BED_STATUS.DIRTY" class="status-text status-dirty">脏房</span>
+                        <span v-else-if="bed.status === BED_STATUS.RESERVED" class="status-text status-reserved">已预定</span>
                         <span v-else class="status-text status-disabled">停用</span>
                       </div>
                     </div>
@@ -235,7 +250,16 @@
                       round
                       @click.stop="handleQuickCheckIn(bedGroup)"
                     >
-                      <Icon icon="ep:plus" /> 入住
+                      入住
+                    </el-button>
+                    <el-button 
+                      v-if="bedGroup.hasDirty"
+                      type="success"
+                      size="small" 
+                      round
+                      @click.stop="handleQuickMarkCleaned(bedGroup)"
+                    >
+                      打扫完成
                     </el-button>
                     <el-button 
                       :type="bedGroup.hasOccupied ? 'warning' : 'info'"
@@ -244,7 +268,7 @@
                       round
                       @click.stop="handleQuickCheckOut(bedGroup)"
                     >
-                      <Icon icon="ep:minus" /> 离开
+                      离开
                     </el-button>
                   </div>
                 </div>
@@ -271,8 +295,8 @@
             </el-table-column>
             <el-table-column label="状态" width="80" align="center">
               <template #default="{ row }">
-                <el-tag :type="row.status === BED_STATUS.VACANT ? 'success' : row.status === BED_STATUS.OCCUPIED ? 'warning' : 'info'" size="small">
-                  {{ row.status === BED_STATUS.VACANT ? '空闲' : row.status === BED_STATUS.OCCUPIED ? '已入住' : '停用' }}
+                <el-tag :type="row.status === BED_STATUS.VACANT ? 'success' : row.status === BED_STATUS.OCCUPIED ? 'warning' : row.status === BED_STATUS.DIRTY ? 'danger' : row.status === BED_STATUS.RESERVED ? 'info' : 'info'" size="small">
+                  {{ row.status === BED_STATUS.VACANT ? '空闲' : row.status === BED_STATUS.OCCUPIED ? '已入住' : row.status === BED_STATUS.DIRTY ? '脏房' : row.status === BED_STATUS.RESERVED ? '已预定' : '停用' }}
                 </el-tag>
               </template>
             </el-table-column>
@@ -293,13 +317,16 @@
             <el-table-column label="操作" width="180" fixed="right" align="center">
               <template #default="{ row }">
                 <el-button v-if="row.status === BED_STATUS.VACANT" type="success" link size="small" @click="handleBedPositionCheckIn(row)">
-                  <Icon icon="ep:plus" /> 入住
+                  入住
                 </el-button>
                 <el-button v-if="row.status === BED_STATUS.OCCUPIED" type="warning" link size="small" @click="handleBedPositionCheckOut(row)">
-                  <Icon icon="ep:switch-button" /> 离开
+                  离开
+                </el-button>
+                <el-button v-if="row.status === BED_STATUS.DIRTY" type="success" link size="small" @click="handleBedPositionMarkCleaned(row)">
+                  打扫完成
                 </el-button>
                 <el-button type="primary" link size="small" @click="handleViewOccupancyHistory(row)">
-                  <Icon icon="ep:document" /> 历史
+                  历史
                 </el-button>
               </template>
             </el-table-column>
@@ -419,8 +446,8 @@
         </el-table-column>
         <el-table-column label="状态" width="100">
           <template #default="{ row }">
-            <el-tag :type="row.status === BED_STATUS.VACANT ? 'success' : row.status === BED_STATUS.OCCUPIED ? 'warning' : 'info'" size="small">
-              {{ row.status === BED_STATUS.VACANT ? '空闲' : row.status === BED_STATUS.OCCUPIED ? '在住' : '停用' }}
+            <el-tag :type="row.status === BED_STATUS.VACANT ? 'success' : row.status === BED_STATUS.OCCUPIED ? 'warning' : row.status === BED_STATUS.DIRTY ? 'danger' : row.status === BED_STATUS.RESERVED ? 'info' : 'info'" size="small">
+              {{ row.status === BED_STATUS.VACANT ? '空闲' : row.status === BED_STATUS.OCCUPIED ? '在住' : row.status === BED_STATUS.DIRTY ? '脏房' : row.status === BED_STATUS.RESERVED ? '已预定' : '停用' }}
             </el-tag>
           </template>
         </el-table-column>
@@ -653,7 +680,7 @@ import { RoomTypeApi, RoomTypeVO } from '@/api/fabaosi/accommodation/roomtype'
 import { BuildingApi, BuildingVO } from '@/api/fabaosi/accommodation/building'
 import { UnitApi, UnitVO } from '@/api/fabaosi/accommodation/unit'
 import { RoomApi, RoomVO } from '@/api/fabaosi/accommodation/room'
-import { BedApi, BedVO } from '@/api/fabaosi/accommodation/bed'
+import { BedApi, BedVO, BED_STATUS, BED_POSITION } from '@/api/fabaosi/accommodation/bed'
 import { ResidentApi } from '@/api/fabaosi/accommodation/resident'
 import { BedOccupancyApi, BedOccupancyVO } from '@/api/fabaosi/accommodation/occupancy'
 import { ElMessage, ElMessageBox } from 'element-plus'
@@ -667,20 +694,10 @@ defineOptions({ name: 'FabaosiAccommodation' })
 
 const message = useMessage()
 
-// 床位状态枚举
-const BED_STATUS = {
-  VACANT: 'VACANT',      // 空闲
-  OCCUPIED: 'OCCUPIED',  // 已入住
-  DISABLED: 'DISABLED'   // 停用
-} as const
+// 使用统一枚举（从 bed.ts 导入）
+// BED_STATUS, BED_POSITION 已在 API 类型文件中定义
 
-// 铺位位置枚举
-const BED_POSITION = {
-  LOWER: 'LOWER',    // 下铺
-  MIDDLE: 'MIDDLE',  // 中铺
-  UPPER: 'UPPER',    // 上铺
-  DEFAULT: 'DEFAULT' // 默认
-} as const
+// 铺位位置枚举（从 bed.ts 导入）
 
 // 树形数据
 const treeLoading = ref(false)
@@ -711,17 +728,24 @@ const statistics = reactive({
   femaleCount: 0
 })
 
+// 床位分组类型
+interface BedGroupData {
+  bedNo: string
+  beds: BedVO[]
+  isFullyOccupied: boolean
+  hasOccupied: boolean
+  hasDirty: boolean
+}
+
+// 房间床位数据类型
+interface RoomBedData {
+  room: any
+  roomPath: string
+  groupedBeds: BedGroupData[]
+}
+
 // 所有房间的床位数据
-const allRoomsBedData = ref<Array<{
-  room: any,
-  roomPath: string,
-  groupedBeds: Array<{
-    bedNo: string,
-    beds: BedVO[],
-    isFullyOccupied: boolean,
-    hasOccupied: boolean
-  }>
-}>>([])
+const allRoomsBedData = ref<RoomBedData[]>([])
 
 // 入住历史相关
 const occupancyHistoryVisible = ref(false)
@@ -759,7 +783,7 @@ const addResidentRules = {
 
 // 床位分组（按床号分组）
 const groupedBedList = computed(() => {
-  const groups: Record<string, { bedNo: string; beds: BedVO[]; isFullyOccupied: boolean; hasOccupied: boolean }> = {}
+  const groups: Record<string, { bedNo: string; beds: BedVO[]; isFullyOccupied: boolean; hasOccupied: boolean; hasDirty: boolean }> = {}
   
   bedList.value.forEach(bed => {
     if (!groups[bed.bedNo!]) {
@@ -767,17 +791,18 @@ const groupedBedList = computed(() => {
         bedNo: bed.bedNo!,
         beds: [],
         isFullyOccupied: false,
-        hasOccupied: false
+        hasOccupied: false,
+        hasDirty: false
       }
     }
     groups[bed.bedNo!].beds.push(bed)
   })
   
-  // 按床号排序
+  // 按创建时间升序排序（早的在前）
   const sortedGroups = Object.values(groups).sort((a, b) => {
-    const numA = parseInt(a.bedNo) || 0
-    const numB = parseInt(b.bedNo) || 0
-    return numA - numB
+    const timeA = a.beds[0]?.createTime ? new Date(a.beds[0].createTime).getTime() : 0
+    const timeB = b.beds[0]?.createTime ? new Date(b.beds[0].createTime).getTime() : 0
+    return timeA - timeB
   })
   
   // 每个床位组内的铺位按position排序（上铺在上，下铺在下）
@@ -799,6 +824,7 @@ const groupedBedList = computed(() => {
   sortedGroups.forEach(group => {
     group.isFullyOccupied = group.beds.every(bed => bed.status === BED_STATUS.OCCUPIED)
     group.hasOccupied = group.beds.some(bed => bed.status === BED_STATUS.OCCUPIED)
+    group.hasDirty = group.beds.some(bed => bed.status === BED_STATUS.DIRTY)
   })
   
   return sortedGroups
@@ -1076,7 +1102,16 @@ const formatDateTime = (dateTime: any) => {
 const openAddResident = () => {
   // 重置表单
   addResidentForm.name = ''
-  addResidentForm.gender = 'MAN'
+  
+  // 根据当前床位的性别设置默认值
+  if (currentBed.value?.gender) {
+    // 如果床位有性别限制，使用该性别
+    addResidentForm.gender = currentBed.value.gender
+  } else {
+    // 否则默认为男
+    addResidentForm.gender = 'MAN'
+  }
+  
   addResidentForm.idCard = ''
   addResidentForm.phone = ''
   addResidentForm.nation = ''
@@ -1204,6 +1239,41 @@ const handleQuickCheckOut = (bedGroup: any) => {
   bedPositionCheckOutVisible.value = true
 }
 
+// 快捷打扫完成
+const handleQuickMarkCleaned = async (bedGroup: any) => {
+  // 过滤出脏房的铺位
+  const dirtyBeds = bedGroup.beds.filter((bed: BedVO) => bed.status === BED_STATUS.DIRTY)
+  
+  if (dirtyBeds.length === 0) {
+    ElMessage.warning('该床位没有需要打扫的铺位')
+    return
+  }
+  
+  try {
+    await ElMessageBox.confirm(
+      `确认将${dirtyBeds.length}个铺位标记为打扫完成？`,
+      '提示',
+      {
+        confirmButtonText: '确定',
+        cancelButtonText: '取消',
+        type: 'success'
+      }
+    )
+    
+    // 批量标记打扫完成
+    for (const bed of dirtyBeds) {
+      await BedApi.markCleaned(bed.id!)
+    }
+    
+    ElMessage.success('打扫完成')
+    
+    // 刷新床位列表
+    await refreshBedListAfterOperation()
+  } catch (e) {
+    // 用户取消或错误处理
+  }
+}
+
 // 删除床位组（整个床位）
 const handleDeleteBedGroup = async (bedGroup: any) => {
   // 检查是否所有铺位都空闲
@@ -1248,6 +1318,9 @@ const refreshCurrentRoomBeds = async () => {
       roomId: currentNode.value.data.id 
     })
     bedList.value = beds.list
+  } else if (currentNode.value && (currentNode.value.type === 'building' || currentNode.value.type === 'unit')) {
+    // 楼栋或单元节点：刷新所有房间床位数据
+    await loadAllRoomsBedData(currentNode.value)
   }
 }
 
@@ -1513,6 +1586,7 @@ const groupBedsByBedNo = (beds: BedVO[], roomId?: number) => {
     beds: BedVO[],
     isFullyOccupied: boolean,
     hasOccupied: boolean,
+    hasDirty: boolean,
     roomId?: number
   }> = {}
   
@@ -1523,6 +1597,7 @@ const groupBedsByBedNo = (beds: BedVO[], roomId?: number) => {
         beds: [],
         isFullyOccupied: false,
         hasOccupied: false,
+        hasDirty: false,
         roomId: roomId
       }
     }
@@ -1545,9 +1620,17 @@ const groupBedsByBedNo = (beds: BedVO[], roomId?: number) => {
     
     group.isFullyOccupied = group.beds.every(bed => bed.status === BED_STATUS.OCCUPIED)
     group.hasOccupied = group.beds.some(bed => bed.status === BED_STATUS.OCCUPIED)
+    group.hasDirty = group.beds.some(bed => bed.status === BED_STATUS.DIRTY)
   })
   
-  return Object.values(groups)
+  // 按创建时间升序排序（早的在前）
+  const sortedGroups = Object.values(groups).sort((a, b) => {
+    const timeA = a.beds[0]?.createTime ? new Date(a.beds[0].createTime).getTime() : 0
+    const timeB = b.beds[0]?.createTime ? new Date(b.beds[0].createTime).getTime() : 0
+    return timeA - timeB
+  })
+  
+  return sortedGroups
 }
 
 // 统计男女数量
@@ -1997,6 +2080,29 @@ const handleBedPositionCheckOutSubmit = async () => {
   }
 }
 
+// 床位详情页-打扫完成
+const handleBedPositionMarkCleaned = async (bed: BedVO) => {
+  try {
+    await ElMessageBox.confirm(
+      `确认将铺位标记为打扫完成？`,
+      '提示',
+      {
+        confirmButtonText: '确定',
+        cancelButtonText: '取消',
+        type: 'success'
+      }
+    )
+    
+    await BedApi.markCleaned(bed.id!)
+    ElMessage.success('打扫完成')
+    
+    // 刷新床位列表
+    await refreshBedListAfterOperation()
+  } catch (e) {
+    // 用户取消或错误处理
+  }
+}
+
 onMounted(() => {
   loadTree()
 })
@@ -2058,13 +2164,29 @@ onMounted(() => {
         display: flex;
         align-items: center;
         flex: 1;
+        min-width: 0;
+      }
+
+      .tree-node-label {
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+        max-width: 200px;
+        display: inline-block;
       }
 
       .tree-node-actions {
         display: flex;
-        gap: 4px;
+        gap: 0px;
         opacity: 0;
         transition: opacity 0.2s;
+        flex-shrink: 0;
+      }
+
+      .tree-node-actions .el-button {
+        padding: 2px 4px;
+        min-height: 20px;
+        margin-left: 0;
       }
     }
   }
@@ -2336,6 +2458,15 @@ onMounted(() => {
               .status-occupied {
                 color: #409eff; // 蓝色 - 已入住（显示姓名）
                 font-weight: 600;
+              }
+
+              .status-dirty {
+                color: #f56c6c; // 红色 - 脏房
+                font-weight: 600;
+              }
+
+              .status-reserved {
+                color: #909399; // 灰色 - 已预定
               }
 
               .status-disabled {

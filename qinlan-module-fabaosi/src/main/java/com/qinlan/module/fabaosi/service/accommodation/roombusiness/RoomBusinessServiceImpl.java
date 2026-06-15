@@ -12,6 +12,7 @@ import com.qinlan.module.fabaosi.enums.BedOccupancyStatusEnum;
 import com.qinlan.module.fabaosi.enums.BedParentTypeEnum;
 import com.qinlan.module.fabaosi.enums.BedPositionEnum;
 import com.qinlan.module.fabaosi.enums.BedStatusEnum;
+import com.qinlan.module.fabaosi.enums.GenderEnum;
 import com.qinlan.module.fabaosi.enums.RoomStatusEnum;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
@@ -81,6 +82,7 @@ public class RoomBusinessServiceImpl implements RoomBusinessService {
                 result.add(DailyStatsSummaryVO.builder()
                         .date(d)
                         .totalRooms(0).occupiedRooms(0).dirtyRooms(0).vacantRooms(0).reservedRooms(0)
+                        .totalBeds(0).occupiedBeds(0).dirtyBeds(0).vacantBeds(0).reservedBeds(0)
                         .totalPeople(0).maleMonkCount(0).femaleMonkCount(0).maleLaityCount(0).femaleLaityCount(0)
                         .build());
             }
@@ -100,21 +102,19 @@ public class RoomBusinessServiceImpl implements RoomBusinessService {
         return DailyStatsSummaryVO.builder()
                 .date(date)
                 .totalRooms(0).occupiedRooms(0).dirtyRooms(0).vacantRooms(0).reservedRooms(0)
+                .totalBeds(0).occupiedBeds(0).dirtyBeds(0).vacantBeds(0).reservedBeds(0)
                 .totalPeople(0).maleMonkCount(0).femaleMonkCount(0).maleLaityCount(0).femaleLaityCount(0)
                 .build();
     }
 
     @Override
     public List<RoomBusinessDetailVO> getRoomListByDate(LocalDate date, String status) {
-        // 实时查询所有房间
-        List<RoomDO> allRooms = roomMapper.selectList(new LambdaQueryWrapper<>());
-        if (CollUtil.isEmpty(allRooms)) {
-            return Collections.emptyList();
-        }
-
         // 查询所有床位
         List<BedDO> allBeds = bedMapper.selectList(new LambdaQueryWrapper<>());
-        Map<Long, List<BedDO>> roomBedsMap = groupBedsByRoom(allBeds);
+        log.info("[房间业务] 查询到床位总数: {}", allBeds != null ? allBeds.size() : 0);
+        if (CollUtil.isEmpty(allBeds)) {
+            return Collections.emptyList();
+        }
 
         // 查询所有在住住户信息
         Set<Long> residentIds = allBeds.stream()
@@ -127,30 +127,114 @@ public class RoomBusinessServiceImpl implements RoomBusinessService {
             residentMap = residents.stream().collect(Collectors.toMap(ResidentDO::getId, r -> r, (a, b) -> a));
         }
 
-        // 预加载层级信息用于路径计算
+        // 预加载层级信息
         List<UnitDO> allUnits = unitMapper.selectList(new LambdaQueryWrapper<>());
         Map<Long, UnitDO> unitMap = allUnits.stream().collect(Collectors.toMap(UnitDO::getId, u -> u));
         List<BuildingDO> allBuildings = buildingMapper.selectList(new LambdaQueryWrapper<>());
         Map<Long, BuildingDO> buildingMap = allBuildings.stream().collect(Collectors.toMap(BuildingDO::getId, b -> b));
+        List<RoomDO> allRooms = roomMapper.selectList(new LambdaQueryWrapper<>());
+        Map<Long, RoomDO> roomMap = allRooms.stream().collect(Collectors.toMap(RoomDO::getId, r -> r));
+
+        // 按挂载节点分组床位
+        Map<String, List<BedDO>> nodeBedsMap = groupBedsByNode(allBeds);
+        log.info("[房间业务] 挂载节点数: {}", nodeBedsMap.size());
 
         List<RoomBusinessDetailVO> result = new ArrayList<>();
-        for (RoomDO room : allRooms) {
-            List<BedDO> beds = roomBedsMap.getOrDefault(room.getId(), Collections.emptyList());
+        int skippedByStatus = 0;
+        
+        // 用于保存排序信息的列表
+        List<RoomWithSort> roomWithSortList = new ArrayList<>();
+        
+        for (Map.Entry<String, List<BedDO>> entry : nodeBedsMap.entrySet()) {
+            String nodeKey = entry.getKey();
+            List<BedDO> beds = entry.getValue();
+            
             // 排除停用的床位
             List<BedDO> activeBeds = beds.stream()
                     .filter(b -> !BedStatusEnum.isDisabled(b.getStatus()))
                     .collect(Collectors.toList());
 
             if (activeBeds.isEmpty()) {
-                continue; // 没有可用床位的房间跳过
+                continue;
             }
 
             String roomStatus = computeRoomStatusFromBeds(activeBeds);
 
             // 按状态过滤
-            if (StrUtil.isNotBlank(status) && !status.equals(roomStatus)) {
-                continue;
+            if (StrUtil.isNotBlank(status)) {
+                boolean hasMatchingBed = activeBeds.stream()
+                        .anyMatch(bed -> status.equals(bed.getStatus()));
+                if (!hasMatchingBed) {
+                    skippedByStatus++;
+                    continue;
+                }
             }
+
+            // 解析节点信息（nodeKey格式：TYPE:ID）
+            String[] parts = nodeKey.split(":");
+            String parentType = parts[0];
+            Long parentId = Long.parseLong(parts[1]);
+            
+            // 获取节点名称、性别和路径
+            String nodeName = "";
+            String nodeGender = null;
+            String fullPath = "";
+            
+            // 用于排序的字段
+            Integer buildingSort = Integer.MAX_VALUE;
+            Integer unitSort = Integer.MAX_VALUE;
+            Integer roomSort = Integer.MAX_VALUE;
+            
+            switch (parentType) {
+                case "BUILDING":
+                    BuildingDO building = buildingMap.get(parentId);
+                    log.info("[房间业务-调试] BUILDING parent_id={}, buildingMap中包含={}, building对象={}", 
+                            parentId, buildingMap.containsKey(parentId), building);
+                    if (building != null) {
+                        nodeName = building.getName();
+                        nodeGender = building.getGender();
+                        fullPath = building.getName();
+                        buildingSort = building.getSort() != null ? building.getSort() : Integer.MAX_VALUE;
+                    } else {
+                        log.warn("[房间业务-错误] 找不到BUILDING id={}", parentId);
+                    }
+                    break;
+                case "UNIT":
+                    UnitDO unit = unitMap.get(parentId);
+                    if (unit != null) {
+                        nodeName = unit.getName();
+                        nodeGender = unit.getGender();
+                        BuildingDO parentBuilding = buildingMap.get(unit.getBuildingId());
+                        fullPath = (parentBuilding != null ? parentBuilding.getName() : "") + " > " + unit.getName();
+                        buildingSort = parentBuilding != null && parentBuilding.getSort() != null ? parentBuilding.getSort() : Integer.MAX_VALUE;
+                        unitSort = unit.getSort() != null ? unit.getSort() : Integer.MAX_VALUE;
+                    }
+                    break;
+                case "ROOM":
+                    RoomDO room = roomMap.get(parentId);
+                    if (room != null) {
+                        nodeName = room.getRoomNo();
+                        nodeGender = room.getGender();
+                        fullPath = computeRoomPath(room, unitMap, buildingMap);
+                        roomSort = room.getSort() != null ? room.getSort() : Integer.MAX_VALUE;
+                        
+                        // 获取单元和楼栋的排序号
+                        if (room.getUnitId() != null) {
+                            UnitDO parentUnit = unitMap.get(room.getUnitId());
+                            if (parentUnit != null) {
+                                unitSort = parentUnit.getSort() != null ? parentUnit.getSort() : Integer.MAX_VALUE;
+                                BuildingDO parentBuilding = buildingMap.get(parentUnit.getBuildingId());
+                                if (parentBuilding != null) {
+                                    buildingSort = parentBuilding.getSort() != null ? parentBuilding.getSort() : Integer.MAX_VALUE;
+                                }
+                            }
+                        }
+                    }
+                    break;
+            }
+            
+            log.info("[房间业务] {}[{}] 性别:{} 状态:{} 床位数:{}", 
+                    parentType, nodeName, nodeGender, roomStatus, activeBeds.size());
 
             // 统计各状态床位数
             int occupied = 0, dirty = 0, vacant = 0, reserved = 0;
@@ -186,23 +270,60 @@ public class RoomBusinessServiceImpl implements RoomBusinessService {
                 bedDetails.add(bedBuilder.build());
             }
 
-            // 计算房间路径
-            String fullPath = computeRoomPath(room, unitMap, buildingMap);
-
-            result.add(RoomBusinessDetailVO.builder()
-                    .roomId(room.getId())
-                    .roomNo(room.getRoomNo())
+            RoomBusinessDetailVO.RoomBusinessDetailVOBuilder voBuilder = RoomBusinessDetailVO.builder()
+                    .roomId(parentId)
+                    .roomNo(nodeName)
                     .fullPath(fullPath)
                     .roomStatus(roomStatus)
                     .roomStatusName(RoomStatusEnum.getStatusName(roomStatus))
+                    .roomGender(nodeGender)
+                    .roomGenderName(GenderEnum.getGenderName(nodeGender))
                     .totalBeds(activeBeds.size())
                     .occupiedBeds(occupied)
                     .dirtyBeds(dirty)
                     .vacantBeds(vacant)
                     .reservedBeds(reserved)
-                    .residentCount(occupied) // 在住人数 = 在住床位数
-                    .beds(bedDetails)
-                    .build());
+                    .residentCount(occupied)
+                    .beds(bedDetails);
+            
+            // 将排序信息存储到VO中（使用扩展字段或临时方案）
+            // 这里我们使用一个临时的方式：在构建VO后添加到result，然后排序
+            RoomBusinessDetailVO vo = voBuilder.build();
+            
+            // 保存排序信息
+            roomWithSortList.add(new RoomWithSort(vo, nodeGender, buildingSort, unitSort, roomSort));
+        }
+        
+        log.info("[房间业务] 统计 - 总节点:{}, 包含节点:{}, 状态过滤跳过:{}", 
+                nodeBedsMap.size(), result.size(), skippedByStatus);
+
+        // 排序：先按性别（女->男->不限），再按楼栋排序号，再按单元排序号，最后按房间排序号
+        roomWithSortList.sort((r1, r2) -> {
+            // 1. 按性别排序：WOMAN -> MAN -> NOLIMIT
+            int genderCompare = compareGender(r1.gender, r2.gender);
+            if (genderCompare != 0) {
+                return genderCompare;
+            }
+            
+            // 2. 按楼栋排序号排序
+            int buildingCompare = compareSort(r1.buildingSort, r2.buildingSort);
+            if (buildingCompare != 0) {
+                return buildingCompare;
+            }
+            
+            // 3. 按单元排序号排序
+            int unitCompare = compareSort(r1.unitSort, r2.unitSort);
+            if (unitCompare != 0) {
+                return unitCompare;
+            }
+            
+            // 4. 按房间排序号排序
+            return compareSort(r1.roomSort, r2.roomSort);
+        });
+        
+        // 提取排序后的VO列表
+        for (RoomWithSort roomWithSort : roomWithSortList) {
+            result.add(roomWithSort.vo);
         }
 
         return result;
@@ -327,28 +448,33 @@ public class RoomBusinessServiceImpl implements RoomBusinessService {
     @Transactional(rollbackFor = Exception.class)
     public void generateDailySnapshot(LocalDate date) {
         log.info("开始生成房间每日快照: date={}", date);
-
-        // 删除已有快照
-        snapshotMapper.deleteByDate(date);
-        summaryMapper.deleteByDate(date);
-
-        // 查询所有房间
-        List<RoomDO> allRooms = roomMapper.selectList(new LambdaQueryWrapper<>());
+        // 不再需要先删除——改用 ON DUPLICATE KEY UPDATE 自动更新已有数据
+        
+        // 查询所有床位
         List<BedDO> allBeds = bedMapper.selectList(new LambdaQueryWrapper<>());
-        Map<Long, List<BedDO>> roomBedsMap = groupBedsByRoom(allBeds);
+        if (CollUtil.isEmpty(allBeds)) {
+            log.info("没有床位数据，跳过快照生成");
+            return;
+        }
 
-        int totalRooms = 0, occupiedRooms = 0, dirtyRooms = 0, vacantRooms = 0, reservedRooms = 0;
+        // 按挂载节点分组
+        Map<String, List<BedDO>> nodeBedsMap = groupBedsByNode(allBeds);
 
-        for (RoomDO room : allRooms) {
-            List<BedDO> beds = roomBedsMap.getOrDefault(room.getId(), Collections.emptyList());
+        int totalNodes = 0, occupiedNodes = 0, dirtyNodes = 0, vacantNodes = 0, reservedNodes = 0;
+        
+        // 床位统计 ✨ 新增
+        int totalBeds = 0, occupiedBeds = 0, dirtyBeds = 0, vacantBeds = 0, reservedBeds = 0;
+
+        for (Map.Entry<String, List<BedDO>> entry : nodeBedsMap.entrySet()) {
+            List<BedDO> beds = entry.getValue();
             List<BedDO> activeBeds = beds.stream()
                     .filter(b -> !BedStatusEnum.isDisabled(b.getStatus()))
                     .collect(Collectors.toList());
 
             if (activeBeds.isEmpty()) continue;
-            totalRooms++;
+            totalNodes++;
 
-            String roomStatus = computeRoomStatusFromBeds(activeBeds);
+            String nodeStatus = computeRoomStatusFromBeds(activeBeds);
             int occupied = 0, dirty = 0, vacant = 0, reserved = 0;
             for (BedDO bed : activeBeds) {
                 switch (bed.getStatus()) {
@@ -359,18 +485,29 @@ public class RoomBusinessServiceImpl implements RoomBusinessService {
                 }
             }
 
-            switch (roomStatus) {
-                case RoomStatusEnum.OCCUPIED: occupiedRooms++; break;
-                case RoomStatusEnum.DIRTY: dirtyRooms++; break;
-                case RoomStatusEnum.RESERVED: reservedRooms++; break;
-                default: vacantRooms++; break;
+            switch (nodeStatus) {
+                case RoomStatusEnum.OCCUPIED: occupiedNodes++; break;
+                case RoomStatusEnum.DIRTY: dirtyNodes++; break;
+                case RoomStatusEnum.RESERVED: reservedNodes++; break;
+                default: vacantNodes++; break;
             }
+            
+            // 累计床位统计 ✨ 新增
+            totalBeds += activeBeds.size();
+            occupiedBeds += occupied;
+            dirtyBeds += dirty;
+            vacantBeds += vacant;
+            reservedBeds += reserved;
 
-            // 写入房间快照
+            // 写入节点快照
+            String[] parts = entry.getKey().split(":");
+            String parentType = parts[0];
+            Long parentId = Long.parseLong(parts[1]);
+            
             RoomDailySnapshotDO snapshot = RoomDailySnapshotDO.builder()
                     .snapshotDate(date)
-                    .roomId(room.getId())
-                    .roomStatus(roomStatus)
+                    .roomId(parentId)
+                    .roomStatus(nodeStatus)
                     .totalBeds(activeBeds.size())
                     .occupiedBeds(occupied)
                     .dirtyBeds(dirty)
@@ -378,29 +515,35 @@ public class RoomBusinessServiceImpl implements RoomBusinessService {
                     .reservedBeds(reserved)
                     .residentCount(occupied)
                     .build();
-            snapshotMapper.insert(snapshot);
+            // 使用 upsert：存在则更新，不存在则插入
+            snapshotMapper.upsert(snapshot);
         }
 
         // 计算人数统计
         int[] peopleCounts = computePeopleCounts();
 
-        // 写入汇总
+        // 写入汇总——使用 upsert：存在则更新，不存在则插入
         DailyStatsSummaryDO summary = DailyStatsSummaryDO.builder()
                 .statsDate(date)
-                .totalRooms(totalRooms)
-                .occupiedRooms(occupiedRooms)
-                .dirtyRooms(dirtyRooms)
-                .vacantRooms(vacantRooms)
-                .reservedRooms(reservedRooms)
+                .totalRooms(totalNodes)
+                .occupiedRooms(occupiedNodes)
+                .dirtyRooms(dirtyNodes)
+                .vacantRooms(vacantNodes)
+                .reservedRooms(reservedNodes)
+                .totalBeds(totalBeds)
+                .occupiedBeds(occupiedBeds)
+                .dirtyBeds(dirtyBeds)
+                .vacantBeds(vacantBeds)
+                .reservedBeds(reservedBeds)
                 .totalPeople(peopleCounts[0])
                 .maleMonkCount(peopleCounts[1])
                 .femaleMonkCount(peopleCounts[2])
                 .maleLaityCount(peopleCounts[3])
                 .femaleLaityCount(peopleCounts[4])
                 .build();
-        summaryMapper.insert(summary);
+        summaryMapper.upsert(summary);
 
-        log.info("房间每日快照生成完成: date={}, totalRooms={}, people={}", date, totalRooms, peopleCounts[0]);
+        log.info("房间每日快照生成完成: date={}, totalNodes={}, totalBeds={}, people={}", date, totalNodes, totalBeds, peopleCounts[0]);
     }
 
     @Override
@@ -417,17 +560,47 @@ public class RoomBusinessServiceImpl implements RoomBusinessService {
     // ===================== 内部方法 =====================
 
     /**
+     * 将床位按挂载节点分组（支持BUILDING/UNIT/ROOM三种类型）
+     */
+    private Map<String, List<BedDO>> groupBedsByNode(List<BedDO> allBeds) {
+        Map<String, List<BedDO>> map = new HashMap<>();
+        for (BedDO bed : allBeds) {
+            // nodeKey格式: "TYPE:ID"
+            String nodeKey = bed.getParentType() + ":" + bed.getParentId();
+            map.computeIfAbsent(nodeKey, k -> new ArrayList<>()).add(bed);
+        }
+        return map;
+    }
+
+    /**
      * 将床位按房间ID分组
-     * 同时处理 roomId 和 parentType=ROOM/parentId 两种关联方式
+     * 处理三种关联方式：
+     * 1. roomId 直接关联
+     * 2. parentType=ROOM 的 parentId
+     * 3. parentType=UNIT/BUILDING 的床位，需要查找该层级下的所有房间
      */
     private Map<Long, List<BedDO>> groupBedsByRoom(List<BedDO> allBeds) {
         Map<Long, List<BedDO>> map = new HashMap<>();
+        
         for (BedDO bed : allBeds) {
-            Long effectiveRoomId = bed.getRoomId();
-            // 如果 roomId 为空，尝试用 parentType=ROOM 的 parentId
-            if (effectiveRoomId == null && BedParentTypeEnum.isRoom(bed.getParentType())) {
+            Long effectiveRoomId = null;
+            
+            // 优先级1: 直接使用 roomId
+            if (bed.getRoomId() != null) {
+                effectiveRoomId = bed.getRoomId();
+            }
+            // 优先级2: parentType=ROOM 的 parentId
+            else if (BedParentTypeEnum.isRoom(bed.getParentType())) {
                 effectiveRoomId = bed.getParentId();
             }
+            // 优先级3: parentType=UNIT/BUILDING 的床位，需要找到该层级下的所有房间
+            // 这种床位的gender继承自UNIT/BUILDING，应该分配给该层级下的所有房间
+            else if (BedParentTypeEnum.isUnit(bed.getParentType()) || BedParentTypeEnum.isBuilding(bed.getParentType())) {
+                // 这种床位不直接关联到某个具体房间，暂时跳过
+                // 如果需要处理，需要根据业务逻辑决定分配规则
+                continue;
+            }
+            
             if (effectiveRoomId != null) {
                 map.computeIfAbsent(effectiveRoomId, k -> new ArrayList<>()).add(bed);
             }
@@ -475,26 +648,53 @@ public class RoomBusinessServiceImpl implements RoomBusinessService {
      * 实时计算今天的统计数据
      */
     private DailyStatsSummaryVO computeRealtimeStats(LocalDate date) {
-        List<RoomDO> allRooms = roomMapper.selectList(new LambdaQueryWrapper<>());
+        // 查询所有床位
         List<BedDO> allBeds = bedMapper.selectList(new LambdaQueryWrapper<>());
-        Map<Long, List<BedDO>> roomBedsMap = groupBedsByRoom(allBeds);
+        if (CollUtil.isEmpty(allBeds)) {
+            return DailyStatsSummaryVO.builder()
+                    .date(date)
+                    .totalRooms(0).occupiedRooms(0).dirtyRooms(0).vacantRooms(0).reservedRooms(0)
+                    .totalBeds(0).occupiedBeds(0).dirtyBeds(0).vacantBeds(0).reservedBeds(0)
+                    .totalPeople(0).maleMonkCount(0).femaleMonkCount(0).maleLaityCount(0).femaleLaityCount(0)
+                    .build();
+        }
 
-        int totalRooms = 0, occupiedRooms = 0, dirtyRooms = 0, vacantRooms = 0, reservedRooms = 0;
+        // 按挂载节点分组
+        Map<String, List<BedDO>> nodeBedsMap = groupBedsByNode(allBeds);
 
-        for (RoomDO room : allRooms) {
-            List<BedDO> beds = roomBedsMap.getOrDefault(room.getId(), Collections.emptyList());
+        int totalNodes = 0, occupiedNodes = 0, dirtyNodes = 0, vacantNodes = 0, reservedNodes = 0;
+        
+        // 床位统计 ✨ 新增
+        int totalBeds = 0, occupiedBeds = 0, dirtyBeds = 0, vacantBeds = 0, reservedBeds = 0;
+
+        for (Map.Entry<String, List<BedDO>> entry : nodeBedsMap.entrySet()) {
+            List<BedDO> beds = entry.getValue();
             List<BedDO> activeBeds = beds.stream()
                     .filter(b -> !BedStatusEnum.isDisabled(b.getStatus()))
                     .collect(Collectors.toList());
             if (activeBeds.isEmpty()) continue;
-            totalRooms++;
+            totalNodes++;
 
-            String roomStatus = computeRoomStatusFromBeds(activeBeds);
-            switch (roomStatus) {
-                case RoomStatusEnum.OCCUPIED: occupiedRooms++; break;
-                case RoomStatusEnum.DIRTY: dirtyRooms++; break;
-                case RoomStatusEnum.RESERVED: reservedRooms++; break;
-                default: vacantRooms++; break;
+            String nodeStatus = computeRoomStatusFromBeds(activeBeds);
+            switch (nodeStatus) {
+                case RoomStatusEnum.OCCUPIED: occupiedNodes++; break;
+                case RoomStatusEnum.DIRTY: dirtyNodes++; break;
+                case RoomStatusEnum.RESERVED: reservedNodes++; break;
+                default: vacantNodes++; break;
+            }
+            
+            // 统计床位 ✨ 新增
+            for (BedDO bed : activeBeds) {
+                totalBeds++;
+                if (BedStatusEnum.isOccupied(bed.getStatus())) {
+                    occupiedBeds++;
+                } else if (BedStatusEnum.isDirty(bed.getStatus())) {
+                    dirtyBeds++;
+                } else if (BedStatusEnum.isVacant(bed.getStatus())) {
+                    vacantBeds++;
+                } else if (BedStatusEnum.isReserved(bed.getStatus())) {
+                    reservedBeds++;
+                }
             }
         }
 
@@ -502,11 +702,16 @@ public class RoomBusinessServiceImpl implements RoomBusinessService {
 
         return DailyStatsSummaryVO.builder()
                 .date(date)
-                .totalRooms(totalRooms)
-                .occupiedRooms(occupiedRooms)
-                .dirtyRooms(dirtyRooms)
-                .vacantRooms(vacantRooms)
-                .reservedRooms(reservedRooms)
+                .totalRooms(totalNodes)
+                .occupiedRooms(occupiedNodes)
+                .dirtyRooms(dirtyNodes)
+                .vacantRooms(vacantNodes)
+                .reservedRooms(reservedNodes)
+                .totalBeds(totalBeds)
+                .occupiedBeds(occupiedBeds)
+                .dirtyBeds(dirtyBeds)
+                .vacantBeds(vacantBeds)
+                .reservedBeds(reservedBeds)
                 .totalPeople(peopleCounts[0])
                 .maleMonkCount(peopleCounts[1])
                 .femaleMonkCount(peopleCounts[2])
@@ -579,12 +784,74 @@ public class RoomBusinessServiceImpl implements RoomBusinessService {
                 .dirtyRooms(entity.getDirtyRooms())
                 .vacantRooms(entity.getVacantRooms())
                 .reservedRooms(entity.getReservedRooms())
+                .totalBeds(entity.getTotalBeds())
+                .occupiedBeds(entity.getOccupiedBeds())
+                .dirtyBeds(entity.getDirtyBeds())
+                .vacantBeds(entity.getVacantBeds())
+                .reservedBeds(entity.getReservedBeds())
                 .totalPeople(entity.getTotalPeople())
                 .maleMonkCount(entity.getMaleMonkCount())
                 .femaleMonkCount(entity.getFemaleMonkCount())
                 .maleLaityCount(entity.getMaleLaityCount())
                 .femaleLaityCount(entity.getFemaleLaityCount())
                 .build();
+    }
+
+    /**
+     * 房间带排序信息的包装类
+     */
+    private static class RoomWithSort {
+        RoomBusinessDetailVO vo;
+        String gender;
+        Integer buildingSort;
+        Integer unitSort;
+        Integer roomSort;
+
+        RoomWithSort(RoomBusinessDetailVO vo, String gender, Integer buildingSort, Integer unitSort, Integer roomSort) {
+            this.vo = vo;
+            this.gender = gender;
+            this.buildingSort = buildingSort;
+            this.unitSort = unitSort;
+            this.roomSort = roomSort;
+        }
+    }
+
+    /**
+     * 比较性别顺序：女 -> 男 -> 不限
+     */
+    private int compareGender(String gender1, String gender2) {
+        int order1 = getGenderOrder(gender1);
+        int order2 = getGenderOrder(gender2);
+        return Integer.compare(order1, order2);
+    }
+
+    /**
+     * 获取性别的排序顺序：WOMAN=1, MAN=2, NOLIMIT=3
+     */
+    private int getGenderOrder(String gender) {
+        if (GenderEnum.isWoman(gender)) {
+            return 1;
+        } else if (GenderEnum.isMan(gender)) {
+            return 2;
+        } else {
+            return 3; // NOLIMIT 或其他
+        }
+    }
+
+    /**
+     * 比较排序号（null 值排在最后）
+     */
+    private int compareSort(Integer sort1, Integer sort2) {
+        if (sort1 == null && sort2 == null) {
+            return 0;
+        }
+        if (sort1 == null) {
+            return 1; // null 排在后面
+        }
+        if (sort2 == null) {
+            return -1;
+        }
+        return Integer.compare(sort1, sort2);
     }
 
 }

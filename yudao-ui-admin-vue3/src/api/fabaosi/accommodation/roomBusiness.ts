@@ -3,11 +3,19 @@ import request from '@/config/axios'
 // 每日统计汇总VO
 export interface DailyStatsSummaryVO {
   date: string
+  // 房间统计
   totalRooms: number
   occupiedRooms: number
   dirtyRooms: number
   vacantRooms: number
   reservedRooms: number
+  // 床位统计 ✨ 新增
+  totalBeds: number
+  occupiedBeds: number
+  dirtyBeds: number
+  vacantBeds: number
+  reservedBeds: number
+  // 人数统计
   totalPeople: number
   maleMonkCount: number
   femaleMonkCount: number
@@ -36,6 +44,8 @@ export interface RoomBusinessDetailVO {
   fullPath: string
   roomStatus: string
   roomStatusName: string
+  roomGender?: string
+  roomGenderName?: string
   totalBeds: number
   occupiedBeds: number
   dirtyBeds: number

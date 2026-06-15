@@ -16,6 +16,23 @@ export interface CourseVO {
   createTime?: string
 }
 
+export interface CourseStudyRecordVO {
+  id?: number
+  courseId?: number
+  userId?: number
+  userName?: string
+  userMobile?: string
+  studyTime?: string
+  studyNotes?: string
+  createTime?: string
+}
+
+export interface CourseStudyRecordPageReqVO {
+  pageNo: number
+  pageSize: number
+  courseId: number
+}
+
 export interface CoursePageReqVO {
   pageNo: number
   pageSize: number
@@ -55,5 +72,20 @@ export const CourseApi = {
   // 更新课程状态
   updateStatus: async (id: number, status: string) => {
     return await request.put({ url: '/fabaosi/course/update-status', params: { id, status } })
+  },
+
+  // 查询课程学习心得
+  getStudyRecords: async (courseId: number): Promise<CourseStudyRecordVO[]> => {
+    return await request.get({ url: '/fabaosi/course/study-records', params: { courseId } })
+  },
+
+  // 查询课程学习心得（分页）
+  getStudyRecordsPage: async (params: CourseStudyRecordPageReqVO) => {
+    return await request.get({ url: '/fabaosi/course/study-records/page', params })
+  },
+
+  // 导出课程学习心得
+  exportStudyRecords: async (courseId: number) => {
+    return await request.download({ url: '/fabaosi/course/study-records/export', params: { courseId } })
   }
 }
