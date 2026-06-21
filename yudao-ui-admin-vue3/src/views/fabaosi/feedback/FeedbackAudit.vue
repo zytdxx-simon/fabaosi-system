@@ -114,14 +114,14 @@
           >
             查看详情
           </el-button>
-          <el-button
+          <!-- <el-button
             v-if="scope.row.status === 0 || scope.row.status === 1"
             link
             type="success"
             @click="handleApprove(scope.row)"
           >
             通过
-          </el-button>
+          </el-button> -->
           <el-button
             v-if="scope.row.status === 0 || scope.row.status === 1"
             link
