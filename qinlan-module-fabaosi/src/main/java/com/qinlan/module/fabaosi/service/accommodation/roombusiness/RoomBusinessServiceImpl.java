@@ -2,6 +2,7 @@ package com.qinlan.module.fabaosi.service.accommodation.roombusiness;
 
 import cn.hutool.core.collection.CollUtil;
 import cn.hutool.core.util.StrUtil;
+import cn.iocoder.yudao.framework.common.util.date.DateUtils;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper;
 import com.qinlan.module.fabaosi.controller.admin.accommodation.vo.roombusiness.DailyStatsSummaryVO;
@@ -15,11 +16,17 @@ import com.qinlan.module.fabaosi.enums.BedStatusEnum;
 import com.qinlan.module.fabaosi.enums.GenderEnum;
 import com.qinlan.module.fabaosi.enums.RoomStatusEnum;
 import lombok.extern.slf4j.Slf4j;
+import org.apache.poi.ss.usermodel.*;
+import org.apache.poi.xssf.usermodel.XSSFColor;
+import org.apache.poi.xssf.usermodel.XSSFWorkbook;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.validation.annotation.Validated;
 
 import javax.annotation.Resource;
+import javax.servlet.http.HttpServletResponse;
+import java.io.IOException;
+import java.net.URLEncoder;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.YearMonth;
@@ -111,7 +118,7 @@ public class RoomBusinessServiceImpl implements RoomBusinessService {
     public List<RoomBusinessDetailVO> getRoomListByDate(LocalDate date, String status) {
         // 查询所有床位
         List<BedDO> allBeds = bedMapper.selectList(new LambdaQueryWrapper<>());
-        log.info("[房间业务] 查询到床位总数: {}", allBeds != null ? allBeds.size() : 0);
+        // log.info("[房间业务] 查询到床位总数: {}", allBeds != null ? allBeds.size() : 0);
         if (CollUtil.isEmpty(allBeds)) {
             return Collections.emptyList();
         }
@@ -134,10 +141,13 @@ public class RoomBusinessServiceImpl implements RoomBusinessService {
         Map<Long, BuildingDO> buildingMap = allBuildings.stream().collect(Collectors.toMap(BuildingDO::getId, b -> b));
         List<RoomDO> allRooms = roomMapper.selectList(new LambdaQueryWrapper<>());
         Map<Long, RoomDO> roomMap = allRooms.stream().collect(Collectors.toMap(RoomDO::getId, r -> r));
+        // 预加载住房类型信息
+        List<RoomTypeDO> allRoomTypes = roomTypeMapper.selectListAll();
+        Map<Long, RoomTypeDO> roomTypeMap = allRoomTypes.stream().collect(Collectors.toMap(RoomTypeDO::getId, rt -> rt));
 
         // 按挂载节点分组床位
         Map<String, List<BedDO>> nodeBedsMap = groupBedsByNode(allBeds);
-        log.info("[房间业务] 挂载节点数: {}", nodeBedsMap.size());
+        // log.info("[房间业务] 挂载节点数: {}", nodeBedsMap.size());
 
         List<RoomBusinessDetailVO> result = new ArrayList<>();
         int skippedByStatus = 0;
@@ -175,26 +185,29 @@ public class RoomBusinessServiceImpl implements RoomBusinessService {
             String parentType = parts[0];
             Long parentId = Long.parseLong(parts[1]);
             
-            // 获取节点名称、性别和路径
+            // 获取节点名称、性别、路径和住房类型
             String nodeName = "";
             String nodeGender = null;
             String fullPath = "";
+            String roomTypeName = "";
             
             // 用于排序的字段
             Integer buildingSort = Integer.MAX_VALUE;
             Integer unitSort = Integer.MAX_VALUE;
             Integer roomSort = Integer.MAX_VALUE;
             
+            // 用于获取该节点对应的buildingId，从而查询住房类型
+            Long effectiveBuildingId = null;
+            
             switch (parentType) {
                 case "BUILDING":
                     BuildingDO building = buildingMap.get(parentId);
-                    log.info("[房间业务-调试] BUILDING parent_id={}, buildingMap中包含={}, building对象={}", 
-                            parentId, buildingMap.containsKey(parentId), building);
                     if (building != null) {
                         nodeName = building.getName();
                         nodeGender = building.getGender();
                         fullPath = building.getName();
                         buildingSort = building.getSort() != null ? building.getSort() : Integer.MAX_VALUE;
+                        effectiveBuildingId = building.getId();
                     } else {
                         log.warn("[房间业务-错误] 找不到BUILDING id={}", parentId);
                     }
@@ -208,6 +221,7 @@ public class RoomBusinessServiceImpl implements RoomBusinessService {
                         fullPath = (parentBuilding != null ? parentBuilding.getName() : "") + " > " + unit.getName();
                         buildingSort = parentBuilding != null && parentBuilding.getSort() != null ? parentBuilding.getSort() : Integer.MAX_VALUE;
                         unitSort = unit.getSort() != null ? unit.getSort() : Integer.MAX_VALUE;
+                        effectiveBuildingId = unit.getBuildingId();
                     }
                     break;
                 case "ROOM":
@@ -226,6 +240,7 @@ public class RoomBusinessServiceImpl implements RoomBusinessService {
                                 BuildingDO parentBuilding = buildingMap.get(parentUnit.getBuildingId());
                                 if (parentBuilding != null) {
                                     buildingSort = parentBuilding.getSort() != null ? parentBuilding.getSort() : Integer.MAX_VALUE;
+                                    effectiveBuildingId = parentBuilding.getId();
                                 }
                             }
                         }
@@ -233,8 +248,19 @@ public class RoomBusinessServiceImpl implements RoomBusinessService {
                     break;
             }
             
-            log.info("[房间业务] {}[{}] 性别:{} 状态:{} 床位数:{}", 
-                    parentType, nodeName, nodeGender, roomStatus, activeBeds.size());
+            // 根据effectiveBuildingId查询住房类型名称
+            if (effectiveBuildingId != null) {
+                BuildingDO effBuilding = buildingMap.get(effectiveBuildingId);
+                if (effBuilding != null && effBuilding.getRoomTypeId() != null) {
+                    RoomTypeDO roomType = roomTypeMap.get(effBuilding.getRoomTypeId());
+                    if (roomType != null) {
+                        roomTypeName = roomType.getName();
+                    }
+                }
+            }
+            
+            // log.info("[房间业务] {}[{}] 性别:{} 状态:{} 床位数:{}", 
+            //         parentType, nodeName, nodeGender, roomStatus, activeBeds.size());
 
             // 统计各状态床位数
             int occupied = 0, dirty = 0, vacant = 0, reserved = 0;
@@ -274,6 +300,7 @@ public class RoomBusinessServiceImpl implements RoomBusinessService {
                     .roomId(parentId)
                     .roomNo(nodeName)
                     .fullPath(fullPath)
+                    .roomTypeName(roomTypeName)
                     .roomStatus(roomStatus)
                     .roomStatusName(RoomStatusEnum.getStatusName(roomStatus))
                     .roomGender(nodeGender)
@@ -294,8 +321,8 @@ public class RoomBusinessServiceImpl implements RoomBusinessService {
             roomWithSortList.add(new RoomWithSort(vo, nodeGender, buildingSort, unitSort, roomSort));
         }
         
-        log.info("[房间业务] 统计 - 总节点:{}, 包含节点:{}, 状态过滤跳过:{}", 
-                nodeBedsMap.size(), result.size(), skippedByStatus);
+        // log.info("[房间业务] 统计 - 总节点:{}, 包含节点:{}, 状态过滤跳过:{}", 
+        //         nodeBedsMap.size(), result.size(), skippedByStatus);
 
         // 排序：先按性别（女->男->不限），再按楼栋排序号，再按单元排序号，最后按房间排序号
         roomWithSortList.sort((r1, r2) -> {
@@ -852,6 +879,529 @@ public class RoomBusinessServiceImpl implements RoomBusinessService {
             return -1;
         }
         return Integer.compare(sort1, sort2);
+    }
+
+    @Override
+    public void exportAccommodationDetail(HttpServletResponse response) throws IOException {
+        // 获取今天的统计数据
+        DailyStatsSummaryVO stats = computeRealtimeStats(LocalDate.now());
+        
+        // 获取房间列表
+        List<RoomBusinessDetailVO> roomList = getRoomListByDate(LocalDate.now(), null);
+        
+        // 创建工作簿
+        Workbook workbook = new XSSFWorkbook();
+        Sheet sheet = workbook.createSheet("法宝寺安单明细表");
+        
+        // 创建边框样式
+        CellStyle borderStyle = workbook.createCellStyle();
+        borderStyle.setBorderTop(BorderStyle.THIN);
+        borderStyle.setBorderBottom(BorderStyle.THIN);
+        borderStyle.setBorderLeft(BorderStyle.THIN);
+        borderStyle.setBorderRight(BorderStyle.THIN);
+        
+        // 表头样式（带边框）
+        CellStyle headerStyle = workbook.createCellStyle();
+        Font headerFont = workbook.createFont();
+        headerFont.setBold(true);
+        headerFont.setFontHeightInPoints((short) 14);
+        headerStyle.setAlignment(HorizontalAlignment.CENTER);
+        headerStyle.setFont(headerFont);
+        headerStyle.setBorderTop(BorderStyle.THIN);
+        headerStyle.setBorderBottom(BorderStyle.THIN);
+        headerStyle.setBorderLeft(BorderStyle.THIN);
+        headerStyle.setBorderRight(BorderStyle.THIN);
+        
+        // 统计样式（带边框）
+        CellStyle statsStyle = workbook.createCellStyle();
+        Font statsFont = workbook.createFont();
+        statsFont.setBold(true);
+        statsFont.setFontHeightInPoints((short) 11);
+        statsStyle.setAlignment(HorizontalAlignment.LEFT);
+        statsStyle.setFont(statsFont);
+        statsStyle.setBorderTop(BorderStyle.THIN);
+        statsStyle.setBorderBottom(BorderStyle.THIN);
+        statsStyle.setBorderLeft(BorderStyle.THIN);
+        statsStyle.setBorderRight(BorderStyle.THIN);
+        
+        // 在住状态样式：黄色背景 + 红色字体（带边框）
+        CellStyle occupiedStyle = workbook.createCellStyle();
+        Font occupiedFont = workbook.createFont();
+        occupiedFont.setColor(IndexedColors.RED.getIndex());
+        occupiedFont.setBold(true);
+        occupiedStyle.setFont(occupiedFont);
+        occupiedStyle.setFillForegroundColor(IndexedColors.YELLOW.getIndex());
+        occupiedStyle.setFillPattern(FillPatternType.SOLID_FOREGROUND);
+        occupiedStyle.setBorderTop(BorderStyle.THIN);
+        occupiedStyle.setBorderBottom(BorderStyle.THIN);
+        occupiedStyle.setBorderLeft(BorderStyle.THIN);
+        occupiedStyle.setBorderRight(BorderStyle.THIN);
+        occupiedStyle.setAlignment(HorizontalAlignment.LEFT);
+        
+        // 待打扫状态样式：浅橙色背景（带边框）
+        CellStyle dirtyStyle = workbook.createCellStyle();
+        Font dirtyFont = workbook.createFont();
+        dirtyFont.setColor(IndexedColors.ORANGE.getIndex());
+        dirtyStyle.setFont(dirtyFont);
+        dirtyStyle.setFillForegroundColor(new XSSFColor(new java.awt.Color(253, 246, 236), null));
+        dirtyStyle.setFillPattern(FillPatternType.SOLID_FOREGROUND);
+        dirtyStyle.setBorderTop(BorderStyle.THIN);
+        dirtyStyle.setBorderBottom(BorderStyle.THIN);
+        dirtyStyle.setBorderLeft(BorderStyle.THIN);
+        dirtyStyle.setBorderRight(BorderStyle.THIN);
+        dirtyStyle.setAlignment(HorizontalAlignment.LEFT);
+        
+        // 空房状态样式：浅灰色背景（带边框）
+        CellStyle vacantStyle = workbook.createCellStyle();
+        Font vacantFont = workbook.createFont();
+        vacantFont.setColor(IndexedColors.GREY_80_PERCENT.getIndex());
+        vacantStyle.setFont(vacantFont);
+        vacantStyle.setFillForegroundColor(new XSSFColor(new java.awt.Color(244, 244, 245), null));
+        vacantStyle.setFillPattern(FillPatternType.SOLID_FOREGROUND);
+        vacantStyle.setBorderTop(BorderStyle.THIN);
+        vacantStyle.setBorderBottom(BorderStyle.THIN);
+        vacantStyle.setBorderLeft(BorderStyle.THIN);
+        vacantStyle.setBorderRight(BorderStyle.THIN);
+        vacantStyle.setAlignment(HorizontalAlignment.LEFT);
+        
+        // 已预定状态样式：浅蓝色背景（带边框）
+        CellStyle reservedStyle = workbook.createCellStyle();
+        Font reservedFont = workbook.createFont();
+        reservedFont.setColor(IndexedColors.BLUE.getIndex());
+        reservedStyle.setFont(reservedFont);
+        reservedStyle.setFillForegroundColor(new XSSFColor(new java.awt.Color(236, 245, 255), null));
+        reservedStyle.setFillPattern(FillPatternType.SOLID_FOREGROUND);
+        reservedStyle.setBorderTop(BorderStyle.THIN);
+        reservedStyle.setBorderBottom(BorderStyle.THIN);
+        reservedStyle.setBorderLeft(BorderStyle.THIN);
+        reservedStyle.setBorderRight(BorderStyle.THIN);
+        reservedStyle.setAlignment(HorizontalAlignment.LEFT);
+        
+        // 普通样式（带边框）
+        CellStyle normalStyle = workbook.createCellStyle();
+        normalStyle.setAlignment(HorizontalAlignment.LEFT);
+        normalStyle.setBorderTop(BorderStyle.THIN);
+        normalStyle.setBorderBottom(BorderStyle.THIN);
+        normalStyle.setBorderLeft(BorderStyle.THIN);
+        normalStyle.setBorderRight(BorderStyle.THIN);
+        
+        // 住房类型样式：蓝色背景 + 黑色字体（加粗）
+        CellStyle typeRowStyle = workbook.createCellStyle();
+        Font typeFont = workbook.createFont();
+        typeFont.setBold(true);
+        typeFont.setColor(IndexedColors.BLACK.getIndex());
+        typeFont.setFontHeightInPoints((short) 12);
+        typeRowStyle.setFont(typeFont);
+        typeRowStyle.setFillForegroundColor(new XSSFColor(new java.awt.Color(91, 155, 213), null));
+        typeRowStyle.setFillPattern(FillPatternType.SOLID_FOREGROUND);
+        typeRowStyle.setBorderTop(BorderStyle.THIN);
+        typeRowStyle.setBorderBottom(BorderStyle.THIN);
+        typeRowStyle.setBorderLeft(BorderStyle.THIN);
+        typeRowStyle.setBorderRight(BorderStyle.THIN);
+        typeRowStyle.setAlignment(HorizontalAlignment.LEFT);
+        
+        // 第一行：表头
+        Row titleRow = sheet.createRow(0);
+        titleRow.setHeightInPoints(30);
+        Cell titleCell = titleRow.createCell(0);
+        titleCell.setCellValue("法宝寺安单明细表");
+        titleCell.setCellStyle(headerStyle);
+        sheet.addMergedRegion(new org.apache.poi.ss.util.CellRangeAddress(0, 0, 0, 5));
+        
+        // 第二行：人数统计
+        Row peopleStatsRow = sheet.createRow(1);
+        peopleStatsRow.setHeightInPoints(25);
+        createCell(peopleStatsRow, 0, "总人数：" + stats.getTotalPeople(), statsStyle);
+        createCell(peopleStatsRow, 1, "出家男众：" + stats.getMaleMonkCount(), statsStyle);
+        createCell(peopleStatsRow, 2, "出家女众：" + stats.getFemaleMonkCount(), statsStyle);
+        createCell(peopleStatsRow, 3, "在家男众：" + stats.getMaleLaityCount(), statsStyle);
+        createCell(peopleStatsRow, 4, "在家女众：" + stats.getFemaleLaityCount(), statsStyle);
+        
+        // 第三行：房间统计
+        Row roomStatsRow = sheet.createRow(2);
+        roomStatsRow.setHeightInPoints(25);
+        createCell(roomStatsRow, 0, "在住房间：" + stats.getOccupiedRooms(), statsStyle);
+        createCell(roomStatsRow, 1, "待打扫：" + stats.getDirtyRooms(), statsStyle);
+        createCell(roomStatsRow, 2, "空房：" + stats.getVacantRooms(), statsStyle);
+        createCell(roomStatsRow, 3, "已预定：" + stats.getReservedRooms(), statsStyle);
+        
+        // 第四行：表头
+        Row headerRow = sheet.createRow(3);
+        headerRow.setHeightInPoints(25);
+        String[] headers = {"位置", "床号", "铺位", "状态", "住宿人员", "分类"};
+        for (int i = 0; i < headers.length; i++) {
+            Cell cell = headerRow.createCell(i);
+            cell.setCellValue(headers[i]);
+            cell.setCellStyle(headerStyle);
+        }
+        
+        // 按性别分组：先女后男
+        List<RoomBusinessDetailVO> femaleRooms = roomList.stream()
+                .filter(r -> "WOMAN".equals(r.getRoomGender()))
+                .sorted(Comparator.comparing(RoomBusinessDetailVO::getFullPath))
+                .collect(Collectors.toList());
+        
+        List<RoomBusinessDetailVO> maleRooms = roomList.stream()
+                .filter(r -> "MAN".equals(r.getRoomGender()))
+                .sorted(Comparator.comparing(RoomBusinessDetailVO::getFullPath))
+                .collect(Collectors.toList());
+        
+        List<RoomBusinessDetailVO> noLimitRooms = roomList.stream()
+                .filter(r -> "NOLIMIT".equals(r.getRoomGender()) || r.getRoomGender() == null)
+                .sorted(Comparator.comparing(RoomBusinessDetailVO::getFullPath))
+                .collect(Collectors.toList());
+        
+        // 合并列表：女 -> 男 -> 不限
+        List<RoomBusinessDetailVO> sortedRooms = new ArrayList<>();
+        sortedRooms.addAll(femaleRooms);
+        sortedRooms.addAll(maleRooms);
+        sortedRooms.addAll(noLimitRooms);
+        
+        // 填充数据
+        int rowIndex = 4;
+        String lastPath = null;
+        String lastTypeName = null;
+        
+        for (RoomBusinessDetailVO room : sortedRooms) {
+            for (RoomBusinessDetailVO.BedDetailVO bed : room.getBeds()) {
+                // 如果是新的住房类型，先插入一行显示类型（蓝色背景黑色字体）
+                String currentTypeName = StrUtil.blankToDefault(room.getRoomTypeName(), "");
+                if (!currentTypeName.equals(lastTypeName) && StrUtil.isNotBlank(currentTypeName)) {
+                    Row typeRow = sheet.createRow(rowIndex++);
+                    typeRow.setHeightInPoints(24);
+                    Cell typeCell = typeRow.createCell(0);
+                    typeCell.setCellValue(currentTypeName);
+                    typeCell.setCellStyle(typeRowStyle);
+                    // 合并6列
+                    sheet.addMergedRegion(new org.apache.poi.ss.util.CellRangeAddress(rowIndex - 1, rowIndex - 1, 0, 5));
+                    lastTypeName = currentTypeName;
+                }
+                
+                // 如果是新的楼栋/单元/房间，先插入一行显示全路径（在床位行之前）
+                if (!room.getFullPath().equals(lastPath)) {
+                    Row pathRow = sheet.createRow(rowIndex++);
+                    pathRow.setHeightInPoints(22);
+                    CellStyle pathStyle = workbook.createCellStyle();
+                    Font pathFont = workbook.createFont();
+                    pathFont.setBold(true);
+                    pathFont.setFontHeightInPoints((short) 11);
+                    pathStyle.setFont(pathFont);
+                    pathStyle.setAlignment(HorizontalAlignment.LEFT);
+                    pathStyle.setBorderTop(BorderStyle.THIN);
+                    pathStyle.setBorderBottom(BorderStyle.THIN);
+                    pathStyle.setBorderLeft(BorderStyle.THIN);
+                    pathStyle.setBorderRight(BorderStyle.THIN);
+                    pathStyle.setFillForegroundColor(new XSSFColor(new java.awt.Color(230, 230, 230), null));
+                    pathStyle.setFillPattern(FillPatternType.SOLID_FOREGROUND);
+                    
+                    Cell pathCell = pathRow.createCell(0);
+                    pathCell.setCellValue(room.getFullPath());
+                    pathCell.setCellStyle(pathStyle);
+                    // 合并6列
+                    sheet.addMergedRegion(new org.apache.poi.ss.util.CellRangeAddress(rowIndex - 1, rowIndex - 1, 0, 5));
+                    
+                    lastPath = room.getFullPath();
+                }
+                
+                // 床位行
+                Row row = sheet.createRow(rowIndex++);
+                row.setHeightInPoints(20);
+                
+                // 根据床位状态选择样式
+                CellStyle rowStyle = normalStyle;
+                boolean hasResident = bed.getResidentName() != null && !bed.getResidentName().equals("-");
+                
+                // 如果有住宿人员，使用在住样式（黄色背景+红色字体）
+                if (hasResident && "OCCUPIED".equals(bed.getStatus())) {
+                    rowStyle = occupiedStyle;
+                } else if ("DIRTY".equals(bed.getStatus())) {
+                    rowStyle = dirtyStyle;
+                } else if ("RESERVED".equals(bed.getStatus())) {
+                    rowStyle = reservedStyle;
+                }
+                // VACANT空闲房间使用普通样式，不设置背景色
+                
+                // 床位行：位置列留空，只显示床号和铺位
+                createCell(row, 0, "", rowStyle);
+                createCell(row, 1, bed.getBedNo(), rowStyle);
+                createCell(row, 2, bed.getPositionName() != null ? bed.getPositionName() : "-", rowStyle);
+                createCell(row, 3, bed.getStatusName(), rowStyle);
+                createCell(row, 4, bed.getResidentName() != null ? bed.getResidentName() : "-", rowStyle);
+                createCell(row, 5, bed.getResidentCategory() != null ? bed.getResidentCategory() : "-", rowStyle);
+            }
+        }
+        
+        // 设置列宽
+        sheet.setColumnWidth(0, 30 * 256); // 位置
+        sheet.setColumnWidth(1, 15 * 256); // 床号
+        sheet.setColumnWidth(2, 10 * 256); // 铺位
+        sheet.setColumnWidth(3, 12 * 256); // 状态
+        sheet.setColumnWidth(4, 15 * 256); // 住宿人员
+        sheet.setColumnWidth(5, 12 * 256); // 分类
+        
+        // 输出Excel
+        response.setContentType("application/vnd.openxmlformats-officedocument.spreadsheetml.sheet");
+        response.setCharacterEncoding("utf-8");
+        String fileName = URLEncoder.encode("法宝寺安单明细表_" + LocalDate.now(), "UTF-8").replaceAll("\\+", "%20");
+        response.setHeader("Content-disposition", "attachment;filename*=utf-8''" + fileName + ".xlsx");
+        
+        workbook.write(response.getOutputStream());
+        workbook.close();
+    }
+    
+    /**
+     * 创建单元格并设置值和样式
+     */
+    private void createCell(Row row, int column, String value, CellStyle style) {
+        Cell cell = row.createCell(column);
+        cell.setCellValue(value);
+        cell.setCellStyle(style);
+    }
+
+    @Override
+    public void exportResidents(HttpServletResponse response) throws IOException {
+        // 查询所有在住房位（status=OCCUPIED）
+        List<BedDO> occupiedBeds = bedMapper.selectList(
+            new LambdaQueryWrapper<BedDO>()
+                .eq(BedDO::getStatus, "OCCUPIED")
+                .isNotNull(BedDO::getCurrentResidentId)
+        );
+        
+        // 获取当前在住人员ID列表
+        Set<Long> residentIds = occupiedBeds.stream()
+                .map(BedDO::getCurrentResidentId)
+                .filter(id -> id != null)
+                .collect(Collectors.toSet());
+        
+        // 查询这些住户的详细信息
+        Map<Long, ResidentDO> residentMap = new HashMap<>();
+        if (!residentIds.isEmpty()) {
+            List<ResidentDO> residents = residentMapper.selectListByIds(residentIds);
+            residentMap = residents.stream().collect(Collectors.toMap(ResidentDO::getId, r -> r, (a, b) -> a));
+        }
+        
+        // 预加载层级信息，构造房间全路径
+        List<UnitDO> allUnits = unitMapper.selectList(new LambdaQueryWrapper<>());
+        Map<Long, UnitDO> unitMap = allUnits.stream().collect(Collectors.toMap(UnitDO::getId, u -> u));
+        List<BuildingDO> allBuildings = buildingMapper.selectList(new LambdaQueryWrapper<>());
+        Map<Long, BuildingDO> buildingMap = allBuildings.stream().collect(Collectors.toMap(BuildingDO::getId, b -> b));
+        List<RoomDO> allRooms = roomMapper.selectList(new LambdaQueryWrapper<>());
+        Map<Long, RoomDO> roomMap = allRooms.stream().collect(Collectors.toMap(RoomDO::getId, r -> r));
+        
+        // 构造床位-房间-人员的完整信息列表
+        List<BedResidentInfo> bedResidentList = new ArrayList<>();
+        for (BedDO bed : occupiedBeds) {
+            ResidentDO resident = residentMap.get(bed.getCurrentResidentId());
+            if (resident == null) {
+                continue;
+            }
+            
+            // 构造房间全路径
+            String roomFullPath = buildRoomFullPath(bed, roomMap, unitMap, buildingMap);
+            
+            BedResidentInfo info = new BedResidentInfo();
+            info.setResident(resident);
+            info.setRoomFullPath(roomFullPath);
+            bedResidentList.add(info);
+        }
+        
+        // 按姓名排序
+        bedResidentList.sort(Comparator.comparing(info -> info.getResident().getName()));
+        
+        LocalDate today = LocalDate.now();
+        
+        // 创建工作簿
+        Workbook workbook = new XSSFWorkbook();
+        Sheet sheet = workbook.createSheet("住宿人员明细表");
+        
+        // 创建边框样式
+        CellStyle borderStyle = workbook.createCellStyle();
+        borderStyle.setBorderTop(BorderStyle.THIN);
+        borderStyle.setBorderBottom(BorderStyle.THIN);
+        borderStyle.setBorderLeft(BorderStyle.THIN);
+        borderStyle.setBorderRight(BorderStyle.THIN);
+        
+        // 表头样式（带边框）
+        CellStyle headerStyle = workbook.createCellStyle();
+        Font headerFont = workbook.createFont();
+        headerFont.setBold(true);
+        headerFont.setFontHeightInPoints((short) 14);
+        headerStyle.setAlignment(HorizontalAlignment.CENTER);
+        headerStyle.setFont(headerFont);
+        headerStyle.setBorderTop(BorderStyle.THIN);
+        headerStyle.setBorderBottom(BorderStyle.THIN);
+        headerStyle.setBorderLeft(BorderStyle.THIN);
+        headerStyle.setBorderRight(BorderStyle.THIN);
+        
+        // 统计样式（带边框）
+        CellStyle statsStyle = workbook.createCellStyle();
+        Font statsFont = workbook.createFont();
+        statsFont.setBold(true);
+        statsFont.setFontHeightInPoints((short) 11);
+        statsStyle.setAlignment(HorizontalAlignment.LEFT);
+        statsStyle.setFont(statsFont);
+        statsStyle.setBorderTop(BorderStyle.THIN);
+        statsStyle.setBorderBottom(BorderStyle.THIN);
+        statsStyle.setBorderLeft(BorderStyle.THIN);
+        statsStyle.setBorderRight(BorderStyle.THIN);
+        
+        // 普通样式（带边框）
+        CellStyle normalStyle = workbook.createCellStyle();
+        normalStyle.setAlignment(HorizontalAlignment.LEFT);
+        normalStyle.setBorderTop(BorderStyle.THIN);
+        normalStyle.setBorderBottom(BorderStyle.THIN);
+        normalStyle.setBorderLeft(BorderStyle.THIN);
+        normalStyle.setBorderRight(BorderStyle.THIN);
+        
+        // 第一行：表头（包含日期）
+        Row titleRow = sheet.createRow(0);
+        titleRow.setHeightInPoints(30);
+        Cell titleCell = titleRow.createCell(0);
+        titleCell.setCellValue("法宝寺住宿人员明细表（" + today + "）");
+        titleCell.setCellStyle(headerStyle);
+        sheet.addMergedRegion(new org.apache.poi.ss.util.CellRangeAddress(0, 0, 0, 5));
+        
+        // 第二行：统计信息（包含日期）
+        Row statsRow = sheet.createRow(1);
+        statsRow.setHeightInPoints(25);
+        createCell(statsRow, 0, "统计日期：" + today + "  总人数：" + bedResidentList.size(), statsStyle);
+        
+        // 第三行：表头
+        Row headerRow = sheet.createRow(2);
+        headerRow.setHeightInPoints(25);
+        String[] headers = {"姓名", "身份证号", "电话", "性别", "年龄", "住宿房间"};
+        for (int i = 0; i < headers.length; i++) {
+            Cell cell = headerRow.createCell(i);
+            cell.setCellValue(headers[i]);
+            cell.setCellStyle(headerStyle);
+        }
+        
+        // 填充数据
+        int rowIndex = 3;
+        for (BedResidentInfo info : bedResidentList) {
+            ResidentDO resident = info.getResident();
+            Row row = sheet.createRow(rowIndex++);
+            row.setHeightInPoints(20);
+            
+            // 姓名
+            createCell(row, 0, StrUtil.blankToDefault(resident.getName(), "-"), normalStyle);
+            // 身份证号
+            createCell(row, 1, StrUtil.blankToDefault(resident.getIdCard(), "-"), normalStyle);
+            // 电话
+            createCell(row, 2, StrUtil.blankToDefault(resident.getPhone(), "-"), normalStyle);
+            // 性别
+            String genderName = convertGender(resident.getGender());
+            createCell(row, 3, genderName, normalStyle);
+            // 年龄
+            String ageStr = resident.getAge() != null ? String.valueOf(resident.getAge()) : "-";
+            createCell(row, 4, ageStr, normalStyle);
+            // 住宿房间
+            createCell(row, 5, StrUtil.blankToDefault(info.getRoomFullPath(), "-"), normalStyle);
+        }
+        
+        // 设置列宽
+        sheet.setColumnWidth(0, 20 * 256); // 姓名
+        sheet.setColumnWidth(1, 25 * 256); // 身份证号
+        sheet.setColumnWidth(2, 18 * 256); // 电话
+        sheet.setColumnWidth(3, 10 * 256); // 性别
+        sheet.setColumnWidth(4, 10 * 256); // 年龄
+        sheet.setColumnWidth(5, 35 * 256); // 住宿房间
+        
+        // 输出Excel
+        response.setContentType("application/vnd.openxmlformats-officedocument.spreadsheetml.sheet");
+        response.setCharacterEncoding("utf-8");
+        String fileName = URLEncoder.encode("法宝寺住宿人员明细表_" + today, "UTF-8").replaceAll("\\+", "%20");
+        response.setHeader("Content-disposition", "attachment;filename*=utf-8''" + fileName + ".xlsx");
+        
+        workbook.write(response.getOutputStream());
+        workbook.close();
+    }
+    
+    /**
+     * 构造房间全路径
+     */
+    private String buildRoomFullPath(BedDO bed, Map<Long, RoomDO> roomMap, 
+                                      Map<Long, UnitDO> unitMap, Map<Long, BuildingDO> buildingMap) {
+        try {
+            if ("ROOM".equals(bed.getParentType()) && bed.getParentId() != null) {
+                RoomDO room = roomMap.get(bed.getParentId());
+                if (room == null) return "-";
+                
+                List<String> pathParts = new ArrayList<>();
+                
+                // 通过room找到unit，再通过unit找到building
+                if (room.getUnitId() != null) {
+                    UnitDO unit = unitMap.get(room.getUnitId());
+                    if (unit != null) {
+                        // 添加楼栋
+                        if (unit.getBuildingId() != null) {
+                            BuildingDO building = buildingMap.get(unit.getBuildingId());
+                            if (building != null) {
+                                pathParts.add(building.getName());
+                            }
+                        }
+                        // 添加单元
+                        pathParts.add(unit.getName());
+                    }
+                }
+                
+                // 房间
+                pathParts.add(room.getRoomNo());
+                
+                // 床号
+                if (StrUtil.isNotBlank(bed.getBedNo())) {
+                    pathParts.add(bed.getBedNo());
+                }
+                
+                return String.join("/", pathParts);
+            }
+        } catch (Exception e) {
+            log.error("构造房间路径失败", e);
+        }
+        return "-";
+    }
+    
+    /**
+     * 床位-住户信息内部类
+     */
+    private static class BedResidentInfo {
+        private ResidentDO resident;
+        private String roomFullPath;
+        
+        public ResidentDO getResident() {
+            return resident;
+        }
+        
+        public void setResident(ResidentDO resident) {
+            this.resident = resident;
+        }
+        
+        public String getRoomFullPath() {
+            return roomFullPath;
+        }
+        
+        public void setRoomFullPath(String roomFullPath) {
+            this.roomFullPath = roomFullPath;
+        }
+    }
+    
+    /**
+     * 转换性别枚举为中文
+     */
+    private String convertGender(String gender) {
+        if (gender == null) {
+            return "-";
+        }
+        switch (gender) {
+            case "MAN":
+                return "男";
+            case "WOMAN":
+                return "女";
+            case "NOLIMIT":
+                return "不限";
+            default:
+                return gender;
+        }
     }
 
 }

@@ -1,6 +1,6 @@
 package com.qinlan.module.fabaosi.dal.dataobject.accommodation;
 
-import cn.iocoder.yudao.framework.mybatis.core.dataobject.BaseDO;
+import cn.iocoder.yudao.framework.tenant.core.db.TenantBaseDO;
 import com.baomidou.mybatisplus.annotation.TableId;
 import com.baomidou.mybatisplus.annotation.TableName;
 import lombok.AllArgsConstructor;
@@ -22,7 +22,7 @@ import java.time.LocalDate;
 @Builder
 @NoArgsConstructor
 @AllArgsConstructor
-public class RoomDailySnapshotDO extends BaseDO {
+public class RoomDailySnapshotDO extends TenantBaseDO {
 
     @TableId
     private Long id;

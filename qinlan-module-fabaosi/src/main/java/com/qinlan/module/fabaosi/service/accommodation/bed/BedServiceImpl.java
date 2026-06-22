@@ -253,7 +253,7 @@ public class BedServiceImpl implements BedService {
             throw exception(BED_NOT_OCCUPIED);
         }
         // 更新床位快照 - 使用 LambdaUpdateWrapper 强制清空 null 字段
-        // 退房后设为 DIRTY（脏房），需要打扫完成后才变为 VACANT
+        // 退房后设为 DIRTY（待打扫），需要打扫完成后才变为 VACANT
         bedMapper.update(new com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper<BedDO>()
                 .eq(BedDO::getId, bedId)
                 .set(BedDO::getCurrentResidentId, null)
@@ -268,7 +268,7 @@ public class BedServiceImpl implements BedService {
     @Transactional(rollbackFor = Exception.class)
     public void markCleaned(Long bedId) {
         BedDO bed = validateBedExists(bedId);
-        // 校验床位是否为脏房状态
+        // 校验床位是否为待打扫状态
         if (!BedStatusEnum.isDirty(bed.getStatus())) {
             throw exception(BED_STATUS_ERROR);
         }

@@ -9,7 +9,7 @@ public interface RoomStatusEnum {
     /** 在住房间：所有床位都已入住 */
     String OCCUPIED = "OCCUPIED";
 
-    /** 脏房：有任意床位处于退房未打扫状态 */
+    /** 待打扫：有任意床位处于退房未打扫状态 */
     String DIRTY = "DIRTY";
 
     /** 空房：存在未入住的空闲床位 */
@@ -29,7 +29,7 @@ public interface RoomStatusEnum {
             case OCCUPIED:
                 return "在住房间";
             case DIRTY:
-                return "脏房";
+                return "待打扫";
             case VACANT:
                 return "空房";
             case RESERVED:

@@ -278,10 +278,10 @@ const currentDate = ref<string[]>(['2000', '01', '01'])
 const minDate = new Date(1920, 0, 1)
 const maxDate = new Date()
 
-// 性别选项
+// 性别选项（value 与报名表单字段定义一致：man/woman，避免后续自动填充映射问题）
 const genderOptions = ref([
-  { text: '男', value: 'male' },
-  { text: '女', value: 'female' }
+  { text: '男', value: 'man' },
+  { text: '女', value: 'woman' }
 ])
 
 // 文化程度选项
@@ -341,16 +341,27 @@ const onRegister = async () => {
       buddhistExperience: form.buddhistExperience || undefined
     })
 
-    // 注册成功，显示待审核提示
+    // 注册成功，自动登录
     showToast({
-      message: '注册成功，请等待审核',
-      duration: 2000
+      message: '注册成功',
+      duration: 1500
     })
 
-    // 延迟跳转到登录页
+    // 保存token（注册接口已返回完整的登录信息，用户已自动登录）
+    if (result) {
+      setMobileToken(result)
+    }
+
+    // 延迟返回到之前的页面（如活动详情页）
+    // 使用 window.location.href 整页跳转，确保页面重新加载后能正确读取到本地 Token
     setTimeout(() => {
-      router.push('/mobile/user/login')
-    }, 2000)
+      const redirect = route.query.redirect as string
+      if (redirect) {
+        window.location.href = decodeURIComponent(redirect)
+      } else {
+        window.location.href = document.referrer || '/mobile/activity/list'
+      }
+    }, 1500)
   } catch (error: any) {
     let msg = '注册失败'
     

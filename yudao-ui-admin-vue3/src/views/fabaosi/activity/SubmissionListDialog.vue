@@ -65,10 +65,113 @@
           :key="field.fieldCode"
           :label="field.label"
           align="center"
-          min-width="120"
+          min-width="150"
         >
           <template #default="scope">
-            {{ formatFieldValue(field, scope.row.valueMap?.[field.fieldCode]) }}
+            <!-- 注册字段：只读显示 -->
+            <span v-if="isRegistrationField(field.fieldCode)">
+              {{ formatFieldValue(field, scope.row.valueMap?.[field.fieldCode]) }}
+            </span>
+            <!-- 其他字段：可编辑 -->
+            <template v-else>
+              <!-- 单行文本 -->
+              <el-input
+                v-if="field.widgetType === 'INPUT'"
+                v-model="scope.row.valueMap[field.fieldCode]"
+                size="small"
+                @blur="handleFieldValueChange(scope.row, field, scope.row.valueMap[field.fieldCode])"
+              />
+              <!-- 多行文本 -->
+              <el-input
+                v-else-if="field.widgetType === 'TEXTAREA'"
+                v-model="scope.row.valueMap[field.fieldCode]"
+                type="textarea"
+                :rows="2"
+                size="small"
+                @blur="handleFieldValueChange(scope.row, field, scope.row.valueMap[field.fieldCode])"
+              />
+              <!-- 数字 -->
+              <el-input-number
+                v-else-if="field.widgetType === 'NUMBER'"
+                v-model="scope.row.valueMap[field.fieldCode]"
+                size="small"
+                :controls="false"
+                @blur="handleFieldValueChange(scope.row, field, scope.row.valueMap[field.fieldCode])"
+              />
+              <!-- 单选框 -->
+              <el-select
+                v-else-if="field.widgetType === 'RADIO'"
+                v-model="scope.row.valueMap[field.fieldCode]"
+                size="small"
+                style="width: 100%"
+                @change="handleFieldValueChange(scope.row, field, scope.row.valueMap[field.fieldCode])"
+              >
+                <el-option
+                  v-for="item in parseOptions(field)"
+                  :key="item.value"
+                  :label="item.label"
+                  :value="item.value"
+                />
+              </el-select>
+              <!-- 下拉框 -->
+              <el-select
+                v-else-if="field.widgetType === 'SELECT'"
+                v-model="scope.row.valueMap[field.fieldCode]"
+                size="small"
+                style="width: 100%"
+                @change="handleFieldValueChange(scope.row, field, scope.row.valueMap[field.fieldCode])"
+              >
+                <el-option
+                  v-for="item in parseOptions(field)"
+                  :key="item.value"
+                  :label="item.label"
+                  :value="item.value"
+                />
+              </el-select>
+              <!-- 复选框 -->
+              <el-select
+                v-else-if="field.widgetType === 'CHECKBOX'"
+                v-model="scope.row.valueMap[field.fieldCode]"
+                size="small"
+                multiple
+                style="width: 100%"
+                @change="handleFieldValueChange(scope.row, field, scope.row.valueMap[field.fieldCode])"
+              >
+                <el-option
+                  v-for="item in parseOptions(field)"
+                  :key="item.value"
+                  :label="item.label"
+                  :value="item.value"
+                />
+              </el-select>
+              <!-- 日期 -->
+              <el-date-picker
+                v-else-if="field.widgetType === 'DATE'"
+                v-model="scope.row.valueMap[field.fieldCode]"
+                type="date"
+                size="small"
+                value-format="YYYY-MM-DD"
+                style="width: 100%"
+                @change="handleFieldValueChange(scope.row, field, scope.row.valueMap[field.fieldCode])"
+              />
+              <!-- 日期时间 -->
+              <el-date-picker
+                v-else-if="field.widgetType === 'DATETIME'"
+                v-model="scope.row.valueMap[field.fieldCode]"
+                type="datetime"
+                size="small"
+                value-format="YYYY-MM-DD HH:mm:ss"
+                style="width: 100%"
+                @change="handleFieldValueChange(scope.row, field, scope.row.valueMap[field.fieldCode])"
+              />
+              <!-- 默认文本输入 -->
+              <el-input
+                v-else
+                v-model="scope.row.valueMap[field.fieldCode]"
+                size="small"
+                @blur="handleFieldValueChange(scope.row, field, scope.row.valueMap[field.fieldCode])"
+              />
+            </template>
           </template>
         </el-table-column>
 
@@ -329,7 +432,28 @@ const getList = async () => {
   loading.value = true
   try {
     const data = await FormSubmissionApi.getPage(queryParams)
-    submissionList.value = data.list || []
+    const list = data.list || []
+    
+    // 处理复选框字段：将JSON字符串转为数组
+    list.forEach((row: any) => {
+      if (row.valueMap) {
+        dynamicColumns.value.forEach(field => {
+          if (field.widgetType === 'CHECKBOX' && row.valueMap[field.fieldCode]) {
+            const value = row.valueMap[field.fieldCode]
+            if (typeof value === 'string') {
+              try {
+                row.valueMap[field.fieldCode] = JSON.parse(value)
+              } catch (e) {
+                // 解析失败，保持原值
+                row.valueMap[field.fieldCode] = []
+              }
+            }
+          }
+        })
+      }
+    })
+    
+    submissionList.value = list
     total.value = data.total || 0
   } catch (error) {
     console.error('加载报名列表失败:', error)
@@ -396,6 +520,67 @@ const formatDate = (date: any) => {
     hour: '2-digit',
     minute: '2-digit'
   })
+}
+
+/** 判断是否为不可编辑字段（注册字段+额外配置的字段） */
+const isRegistrationField = (fieldCode: string): boolean => {
+  // 不可编辑的字段列表：
+  // 1. 注册时填写的字段：姓名、手机号、性别、法名、生日、学历、地址、学佛经历
+  // 2. 额外配置的字段：身份证号
+  // 详见：doc/报名列表不可编辑字段配置说明.md
+  const readOnlyFields = [
+    // 姓名相关
+    'name', 'Name', 'NAME', 'xingming', '姓名',
+    // 手机号相关
+    'mobile', 'Mobile', 'PHONE', 'shouji', '手机号', 'phone',
+    // 性别相关
+    'gender', 'Gender', 'xingbie', '性别', 'sex', 'Sex', 'SEX',
+    // 法名相关
+    'nickname', 'Nickname', 'faming', '法名',
+    // 生日相关
+    'birthday', 'Birthday', 'shengri', '生日',
+    // 学历相关
+    'education', 'Education', 'xueli', '学历',
+    // 地址相关
+    'address', 'Address', 'dizhi', '地址',
+    // 学佛经历相关
+    'buddhistExperience', 'BuddhistExperience', 'xuefojingli', '学佛经历',
+    // 身份证号（额外配置）
+    'idcard', 'IdCard', 'IDCARD', 'idCard', 'shenfenzheng', '身份证号', '身份证'
+  ]
+  return readOnlyFields.includes(fieldCode)
+}
+
+/** 处理字段值变化 */
+const handleFieldValueChange = async (row: any, field: any, newValue: any) => {
+  try {
+    // 格式化值
+    let formattedValue = newValue
+    
+    // 复选框：数组转JSON字符串
+    if (field.widgetType === 'CHECKBOX' && Array.isArray(newValue)) {
+      formattedValue = JSON.stringify(newValue)
+    }
+    
+    // 空值处理
+    if (formattedValue === undefined || formattedValue === null) {
+      formattedValue = ''
+    }
+    
+    // 调用API更新
+    await FormSubmissionApi.updateFieldValue(
+      row.id,
+      field.fieldCode,
+      String(formattedValue)
+    )
+    
+    ElMessage.success('修改成功')
+  } catch (error) {
+    console.error('更新字段值失败:', error)
+    ElMessage.error('修改失败，请重试')
+    // 失败时重新加载列表恢复数据
+    await getList()
+  }
 }
 
 /** 打印报名信息 */

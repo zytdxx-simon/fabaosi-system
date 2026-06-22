@@ -24,6 +24,7 @@ interface TokenData {
   birthday: string
   education: string
   address: string
+  buddhistExperience: string
   expiresTime: string
 }
 
@@ -69,6 +70,7 @@ export const setMobileToken = (loginData: LoginRespVO): void => {
     birthday: loginData.birthday || '',
     education: loginData.education || '',
     address: loginData.address || '',
+    buddhistExperience: loginData.buddhistExperience || '',
     expiresTime: loginData.expiresTime
   }
   

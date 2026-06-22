@@ -28,8 +28,6 @@ import static com.qinlan.module.fabaosi.enums.ErrorCodeConstants.APP_USER_DISABL
 import static com.qinlan.module.fabaosi.enums.ErrorCodeConstants.APP_USER_MOBILE_EXISTS;
 import static com.qinlan.module.fabaosi.enums.ErrorCodeConstants.APP_USER_NOT_FOUND;
 import static com.qinlan.module.fabaosi.enums.ErrorCodeConstants.APP_USER_PASSWORD_ERROR;
-import static com.qinlan.module.fabaosi.enums.ErrorCodeConstants.APP_USER_AUDIT_PENDING;
-import static com.qinlan.module.fabaosi.enums.ErrorCodeConstants.APP_USER_AUDIT_REJECTED;
 import static cn.iocoder.yudao.framework.common.exception.util.ServiceExceptionUtil.exception;
 
 /**
@@ -60,16 +58,7 @@ public class AppUserServiceImpl implements AppUserService {
             throw exception(APP_USER_NOT_FOUND);
         }
 
-        // 2. 检查审核状态
-        String auditStatus = user.getAuditStatus();
-        if (auditStatus == null || UserAuditStatusEnum.PENDING.getStatus().equals(auditStatus)) {
-            throw exception(APP_USER_AUDIT_PENDING);
-        }
-        if (UserAuditStatusEnum.REJECTED.getStatus().equals(auditStatus)) {
-            throw exception(APP_USER_AUDIT_REJECTED);
-        }
-
-        // 3. 检查用户状态
+        // 2. 检查用户状态
         if (user.getStatus() != null && user.getStatus() == 1) {
             throw exception(APP_USER_DISABLED, user.getMobile());
         }
@@ -98,7 +87,7 @@ public class AppUserServiceImpl implements AppUserService {
             throw exception(APP_USER_MOBILE_EXISTS);
         }
 
-        // 2. 创建用户（审核状态为待审核）
+        // 2. 创建用户（审核状态为已通过）
         AppUserDO user = AppUserDO.builder()
                 .name(reqVO.getName())
                 .mobile(reqVO.getMobile())
@@ -109,7 +98,7 @@ public class AppUserServiceImpl implements AppUserService {
                 .address(reqVO.getAddress())
                 .buddhistExperience(reqVO.getBuddhistExperience())
                 .status(0) // 正常
-                .auditStatus(UserAuditStatusEnum.PENDING.getStatus()) // 待审核
+                .auditStatus(UserAuditStatusEnum.APPROVED.getStatus()) // 已通过
                 .registerSource("mobile")
                 .registerTime(LocalDateTime.now())
                 .lastLoginTime(LocalDateTime.now())
@@ -119,19 +108,8 @@ public class AppUserServiceImpl implements AppUserService {
         log.info("[AppUser] 新用户注册, id={}, mobile={}, name={}, auditStatus={}", 
                 user.getId(), user.getMobile(), user.getName(), user.getAuditStatus());
 
-        // 3. 返回用户信息（不生成Token，需要审核通过后才能登录）
-        return AppUserLoginRespVO.builder()
-                .token(null) // 不返回Token
-                .userId(user.getId())
-                .name(user.getName())
-                .mobile(user.getMobile())
-                .nickname(user.getNickname())
-                .gender(user.getGender())
-                .birthday(user.getBirthday() != null ? user.getBirthday().toString() : null)
-                .education(user.getEducation())
-                .address(user.getAddress())
-                .expiresTime(null)
-                .build();
+        // 3. 生成Token并返回登录信息
+        return generateToken(user);
     }
 
     @Override
@@ -251,6 +229,7 @@ public class AppUserServiceImpl implements AppUserService {
                 .birthday(user.getBirthday() != null ? user.getBirthday().toString() : null)
                 .education(user.getEducation())
                 .address(user.getAddress())
+                .buddhistExperience(user.getBuddhistExperience())
                 .expiresTime(expiresTime)
                 .build();
     }

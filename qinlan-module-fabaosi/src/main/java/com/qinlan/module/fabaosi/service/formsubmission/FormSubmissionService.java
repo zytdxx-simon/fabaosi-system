@@ -103,4 +103,13 @@ public interface FormSubmissionService {
      */
     AppSubmissionStatusRespVO getSubmissionStatus(String bizType, Long bizId);
 
+    /**
+     * 更新报名字段值
+     *
+     * @param submissionId 报名ID
+     * @param fieldCode 字段编码
+     * @param value 字段值
+     */
+    void updateSubmissionFieldValue(Long submissionId, String fieldCode, String value);
+
 }

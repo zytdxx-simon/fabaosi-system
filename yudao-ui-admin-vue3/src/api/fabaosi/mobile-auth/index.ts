@@ -51,6 +51,7 @@ export interface LoginRespVO {
   birthday: string
   education: string
   address: string
+  buddhistExperience: string
   expiresTime: string
 }
 

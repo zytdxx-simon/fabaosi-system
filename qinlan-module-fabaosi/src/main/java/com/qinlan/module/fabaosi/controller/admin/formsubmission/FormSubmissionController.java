@@ -178,13 +178,24 @@ public class FormSubmissionController {
     }
 
     @PostMapping("/import-excel")
-    @Operation(summary = "导入 Excel 报名数据（默认审核通过）")
+    @Operation(summary = "导入 Excel 报名数据(默认审核通过)")
     @PreAuthorize("@ss.hasPermission('fabaosi:form:submission:create')")
     public CommonResult<Integer> importExcel(@RequestParam("file") MultipartFile file,
                                               @RequestParam("formId") Long formId,
                                               @RequestParam("bizType") String bizType,
                                               @RequestParam("bizId") Long bizId) throws IOException {
         return success(submissionService.importExcel(file, formId, bizType, bizId));
+    }
+
+    @PutMapping("/update-field-value")
+    @Operation(summary = "更新报名字段值")
+    @PreAuthorize("@ss.hasPermission('fabaosi:form:submission:update')")
+    public CommonResult<Boolean> updateFieldValue(
+            @RequestParam("submissionId") Long submissionId,
+            @RequestParam("fieldCode") String fieldCode,
+            @RequestParam("value") String value) {
+        submissionService.updateSubmissionFieldValue(submissionId, fieldCode, value);
+        return success(true);
     }
 
 }

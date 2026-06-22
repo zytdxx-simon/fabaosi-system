@@ -36,7 +36,7 @@ public class DailyStatsSummaryDO extends BaseDO {
     /** 在住房间数 */
     private Integer occupiedRooms;
 
-    /** 脏房数 */
+    /** 待打扫房间数 */
     private Integer dirtyRooms;
 
     /** 空房数 */
@@ -51,7 +51,7 @@ public class DailyStatsSummaryDO extends BaseDO {
     /** 在住房床位数 */
     private Integer occupiedBeds;
 
-    /** 脏房床位数 */
+    /** 待打扫床位数 */
     private Integer dirtyBeds;
 
     /** 空闲床位数 */

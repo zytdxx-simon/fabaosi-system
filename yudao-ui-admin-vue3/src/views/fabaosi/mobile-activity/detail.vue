@@ -75,23 +75,11 @@
         </div>
 
         <!-- 报名成功后显示友好提示 -->
-        <div v-if="hasRegistered" class="registration-success">
+        <div v-if="hasRegistered && !accommodationSubmitted" class="registration-success">
           <van-icon name="checked" size="48" color="#07c160" />
           <h3 class="success-title">报名成功</h3>
           <p class="success-message">您已成功报名本次活动</p>
           <p class="success-tip">请准时参加活动，如有疑问请联系客服</p>
-          <div class="continue-btn-wrapper">
-            <van-button round block @click="continueRegistration" class="continue-btn">
-              继续报名
-            </van-button>
-          </div>
-          <!-- 如果活动允许住宿，显示申请住宿按钮 -->
-          <div v-if="activity.needAccommodation && activity.accommodationFormId" class="accommodation-btn-wrapper">
-            <button class="accommodation-btn" type="button" @click="openAccommodationForm">
-              <span>申请住宿</span>
-              <van-icon name="arrow-down" />
-            </button>
-          </div>
         </div>
 
         <!-- 住宿申请成功后显示友好提示 -->
@@ -100,11 +88,6 @@
           <h3 class="success-title">住宿申请已提交</h3>
           <p class="success-message">您已经提交住宿申请</p>
           <p class="success-tip">请等待审核后，在我的中查看</p>
-          <div class="continue-btn-wrapper">
-            <van-button round block @click="continueAccommodation" class="continue-btn">
-              继续申请
-            </van-button>
-          </div>
         </div>
 
         <!-- 住宿申请重复提交警告 -->
@@ -241,6 +224,111 @@
                 :placeholder="field.placeholder || '请输入' + field.label"
                 :required="field.required"
               />
+            </div>
+
+            <!-- 住宿checkbox - 仅在活动允许住宿时显示 -->
+            <div v-if="activity.needAccommodation && activity.accommodationFormId" class="accommodation-checkbox-wrapper">
+              <van-checkbox v-model="needAccommodation" shape="square" class="accommodation-checkbox">
+                我要住宿
+              </van-checkbox>
+            </div>
+
+            <!-- 住宿表单 - 勾选"我要住宿"后展开 -->
+            <div v-if="needAccommodation && accommodationForm" class="accommodation-section">
+              <div v-for="field in accommodationForm.fields" :key="field.id" class="form-field">
+                <!-- 判断是否是重复字段，如果是则隐藏 -->
+                <template v-if="!isDuplicateField(field.fieldCode)">
+                  <van-field
+                    v-if="field.widgetType === 'INPUT'"
+                    v-model="accommodationFormData['field_' + field.fieldCode]"
+                    :label="field.label"
+                    :label-class="field.required ? 'required-label' : ''"
+                    :placeholder="field.placeholder || '请输入' + field.label"
+                    :required="field.required"
+                    :maxlength="field.maxLength"
+                  />
+
+                  <van-field
+                    v-else-if="field.widgetType === 'TEXTAREA'"
+                    v-model="accommodationFormData['field_' + field.fieldCode]"
+                    :label="field.label"
+                    type="textarea"
+                    :rows="4"
+                    autosize
+                    :placeholder="field.placeholder || '请输入' + field.label"
+                    :required="field.required"
+                    :maxlength="field.maxLength"
+                  />
+
+                  <van-field
+                    v-else-if="field.widgetType === 'NUMBER'"
+                    v-model="accommodationFormData['field_' + field.fieldCode]"
+                    :label="field.label"
+                    type="number"
+                    :placeholder="field.placeholder || '请输入' + field.label"
+                    :required="field.required"
+                  />
+
+                  <van-field
+                    v-else-if="field.widgetType === 'DATE'"
+                    v-model="accommodationFormData['field_' + field.fieldCode]"
+                    :label="field.label"
+                    :placeholder="field.placeholder || '请选择日期'"
+                    :required="field.required"
+                    is-link
+                    readonly
+                    @click="openAccommodationDatePicker(field)"
+                  />
+
+                  <van-field
+                    v-else-if="field.widgetType === 'SELECT'"
+                    v-model="accommodationFormData['field_' + field.fieldCode]"
+                    :label="field.label"
+                    :placeholder="field.placeholder || '请选择' + field.label"
+                    :required="field.required"
+                    is-link
+                    readonly
+                  />
+
+                  <van-field
+                    v-else-if="field.widgetType === 'RADIO'"
+                    v-model="accommodationFormData['field_' + field.fieldCode]"
+                    :label="field.label"
+                    :required="field.required"
+                  >
+                    <template #input>
+                      <van-radio-group v-model="accommodationFormData['field_' + field.fieldCode]" direction="horizontal">
+                        <van-radio
+                          v-for="option in parseOptions(field)"
+                          :key="option.value"
+                          :name="option.value"
+                        >
+                          {{ option.label }}
+                        </van-radio>
+                      </van-radio-group>
+                    </template>
+                  </van-field>
+
+                  <van-field
+                    v-else-if="field.widgetType === 'CHECKBOX'"
+                    v-model="accommodationFormData['field_' + field.fieldCode]"
+                    :label="field.label"
+                    :required="field.required"
+                  >
+                    <template #input>
+                      <van-checkbox-group v-model="accommodationFormData['field_' + field.fieldCode]">
+                        <van-checkbox
+                          v-for="option in parseOptions(field)"
+                          :key="option.value"
+                          :name="option.value"
+                        >
+                          {{ option.label }}
+                        </van-checkbox>
+                      </van-checkbox-group>
+                    </template>
+                  </van-field>
+                </template>
+              </div>
             </div>
 
             <div class="submit-btn-wrapper">
@@ -470,6 +558,8 @@ const accommodationSubmitLoading = ref(false)
 const accommodationSubmitted = ref(false) // 住宿申请是否已提交
 const accommodationWarning = ref<{ title: string; message: string } | null>(null) // 住宿申请警告信息
 const accommodationError = ref<{ title: string; message: string } | null>(null) // 住宿申请错误信息
+const needAccommodation = ref(false) // 是否需要住宿
+const accommodationLoaded = ref(false) // 住宿表单是否已加载
 
 // 住宿表单日期选择器
 const accommodationDatePickerVisible = ref(false)
@@ -571,11 +661,14 @@ const loadActivity = async (id: number) => {
     // 重置报名相关状态
     hasRegistered.value = false
     continueMode.value = false
+    needAccommodation.value = false
+    accommodationLoaded.value = false
     nameErrorMap.name = ''
     Object.keys(dictOptionsCache).forEach(key => delete dictOptionsCache[key])
     registrationVisible.value = false
     registrationForm.value = null
     Object.keys(formData).forEach((key) => delete formData[key])
+    Object.keys(accommodationFormData).forEach((key) => delete accommodationFormData[key])
 
     await nextTick()
     scrollRef.value?.scrollTo({ top: 0, behavior: 'auto' })
@@ -647,6 +740,73 @@ const initFormData = (formDetail: FormDetailVO) => {
   // 获取登录用户信息，使用统一映射配置自动填充
   const currentUser = getCurrentUser()
   autoFillFormFields(formDetail.fields, currentUser, formData)
+}
+
+/**
+ * 判断住宿表单字段是否是报名表单的重复字段
+ * 只有字段代码完全相同时才判断为重复
+ */
+const isDuplicateField = (fieldCode: string): boolean => {
+  if (!registrationForm.value) return false
+  
+  const lowerFieldCode = fieldCode.toLowerCase()
+  
+  // 检查是否在报名表单中存在完全相同的字段代码
+  for (const regField of registrationForm.value.fields) {
+    const regFieldCode = regField.fieldCode.toLowerCase()
+    
+    // 只有完全匹配才判断为重复字段
+    if (regFieldCode === lowerFieldCode) {
+      return true
+    }
+  }
+  
+  return false
+}
+
+/**
+ * 加载住宿表单并自动填充重复字段
+ */
+const loadAccommodationForm = async () => {
+  if (accommodationLoaded.value || !activity.value.accommodationFormId) return
+  
+  formLoading.value = true
+  try {
+    const formDetail = await MobileFormSubmissionApi.getFormDetail(activity.value.accommodationFormId)
+    accommodationForm.value = formDetail
+    
+    // 清空住宿表单数据
+    Object.keys(accommodationFormData).forEach((key) => delete accommodationFormData[key])
+    
+    // 自动填充重复字段（只有字段代码完全相同时才填充）
+    if (registrationForm.value && formDetail.fields) {
+      for (const accField of formDetail.fields) {
+        const accFieldKey = 'field_' + accField.fieldCode
+        const accFieldCode = accField.fieldCode.toLowerCase()
+        
+        // 查找报名表单中的对应字段
+        for (const regField of registrationForm.value.fields) {
+          const regFieldKey = 'field_' + regField.fieldCode
+          const regFieldCode = regField.fieldCode.toLowerCase()
+          
+          // 只有字段代码完全相同时才复制值
+          if (regFieldCode === accFieldCode) {
+            if (formData[regFieldKey]) {
+              accommodationFormData[accFieldKey] = formData[regFieldKey]
+            }
+            break
+          }
+        }
+      }
+    }
+    
+    accommodationLoaded.value = true
+  } catch (error) {
+    console.error('加载住宿表单失败:', error)
+    showToast('加载住宿表单失败')
+  } finally {
+    formLoading.value = false
+  }
 }
 
 const loadRegistrationForm = async () => {
@@ -911,6 +1071,11 @@ const onSubmit = async () => {
     registrationVisible.value = false
     registrationForm.value = null
     Object.keys(formData).forEach((key) => delete formData[key])
+    
+    // 如果勾选了住宿，则提交住宿信息
+    if (needAccommodation.value && activity.value.accommodationFormId) {
+      await submitAccommodation()
+    }
   } catch (error: any) {
     console.error('报名失败:', error)
     const errorCode = error?.code || error?.response?.data?.code
@@ -1031,13 +1196,33 @@ const continueAccommodation = async () => {
 const onAccommodationSubmit = async () => {
   if (!accommodationForm.value || !activity.value.id) return
   
+  await submitAccommodation()
+}
+
+/**
+ * 提交住宿信息（内部方法）
+ */
+const submitAccommodation = async () => {
+  if (!accommodationForm.value || !activity.value.id) {
+    // 如果住宿表单未加载，先加载
+    await loadAccommodationForm()
+  }
+  
+  if (!accommodationForm.value) {
+    showToast('住宿表单加载失败')
+    return
+  }
+  
   // 验证必填字段
   for (const field of accommodationForm.value.fields) {
+    // 跳过重复字段（已隐藏）
+    if (isDuplicateField(field.fieldCode)) continue
+    
     if (field.required) {
       const value = accommodationFormData['field_' + field.fieldCode]
       if (!value || (typeof value === 'string' && value.trim() === '')) {
         showToast(`请填写${field.label}`)
-        return
+        throw new Error(`请填写${field.label}`)
       }
     }
   }
@@ -1045,42 +1230,26 @@ const onAccommodationSubmit = async () => {
   // 验证手机号格式
   const phoneRegex = /^1[3-9]\d{9}$/
   for (const field of accommodationForm.value.fields) {
+    if (isDuplicateField(field.fieldCode)) continue
+    
     const fieldCode = field.fieldCode.toLowerCase()
     if (fieldCode.includes('phone') || fieldCode.includes('mobile')) {
       const fieldKey = 'field_' + field.fieldCode
       const value = accommodationFormData[fieldKey]
       if (value && !phoneRegex.test(value)) {
         showToast('请输入正确的11位手机号')
-        return
+        throw new Error('请输入正确的11位手机号')
       }
     }
   }
   
-  // 提取姓名和手机号，用于前端重复检测提示
-  let nameValue = ''
-  let mobileValue = ''
-  for (const field of accommodationForm.value.fields) {
-    const fieldCode = field.fieldCode.toLowerCase()
-    const fieldKey = 'field_' + field.fieldCode
-    const value = accommodationFormData[fieldKey]
-    
-    // 匹配住宿人姓名字段 (zhusuname, name, 姓名等)
-    if (fieldCode === 'zhusuname' || fieldCode.includes('name') || fieldCode.includes('姓名') || fieldCode.includes('xingming')) {
-      nameValue = value || ''
-    }
-    // 匹配手机号字段
-    if (fieldCode.includes('phone') || fieldCode.includes('mobile') || fieldCode.includes('手机')) {
-      mobileValue = value || ''
-    }
-  }
-  
-  accommodationSubmitLoading.value = true
-  
   try {
-    const values = accommodationForm.value.fields.map(field => ({
-      fieldCode: field.fieldCode,
-      value: String(accommodationFormData['field_' + field.fieldCode] || '')
-    }))
+    const values = accommodationForm.value.fields
+      .filter(field => !isDuplicateField(field.fieldCode)) // 过滤掉重复字段
+      .map(field => ({
+        fieldCode: field.fieldCode,
+        value: String(accommodationFormData['field_' + field.fieldCode] || '')
+      }))
     
     await MobileFormSubmissionApi.submit({
       formId: activity.value.accommodationFormId!,
@@ -1089,56 +1258,14 @@ const onAccommodationSubmit = async () => {
       values
     })
     
-    // 移除Toast提示,显示在绿色区域
-    // showSuccessToast('住宿申请成功')
     accommodationSubmitted.value = true
     accommodationVisible.value = false
     accommodationForm.value = null
     Object.keys(accommodationFormData).forEach((key) => delete accommodationFormData[key])
+    accommodationLoaded.value = false // 重置加载状态
   } catch (error: any) {
     console.error('住宿申请失败:', error)
-    const errorCode = error?.code || error?.response?.data?.code
-    const errorStr = error?.errorCode || error?.response?.data?.errorCode || ''
-    const errorMsg = error?.message || error?.response?.data?.msg || ''
-    
-    // 检查字符串错误码 - 重复申请
-    if (errorStr === 'FORM_SUBMISSION_DUPLICATE' || errorCode === 1200004003) {
-      // 提取姓名，显示淡黄色警告
-      const match = errorMsg.match(/\[(.+?)\]/)
-      const name = match ? match[1] : (nameValue || '您')
-      accommodationWarning.value = {
-        title: `${name}已提交本次活动住宿请求`,
-        message: '请勿重复提交'
-      }
-      accommodationError.value = null
-      accommodationVisible.value = false
-      accommodationSubmitted.value = false
-      return
-    }
-    
-    // 网络异常或超时错误 - 使用红色错误卡片显示
-    if (error?.message?.includes('timeout') || error?.message?.includes('Network Error') || !errorMsg) {
-      accommodationError.value = { 
-        title: '网络异常', 
-        message: error?.message?.includes('timeout') ? '请求超时，请检查网络后重试' : '网络连接失败，请检查网络后重试' 
-      }
-      accommodationWarning.value = null
-      accommodationVisible.value = false
-      accommodationSubmitted.value = false
-      return
-    }
-    
-    // 其他服务器异常 - 使用红色错误卡片显示
-    accommodationError.value = { 
-      title: '系统提示', 
-      message: errorMsg || '服务器异常，请稍后重试' 
-    }
-    accommodationWarning.value = null
-    accommodationVisible.value = false
-    accommodationSubmitted.value = false
-    return
-  } finally {
-    accommodationSubmitLoading.value = false
+    throw error
   }
 }
 
@@ -1152,6 +1279,13 @@ watch(
     loadActivity(Number(id))
   }
 )
+
+// 监听住宿checkbox，勾选时加载住宿表单
+watch(needAccommodation, async (val) => {
+  if (val && activity.value.accommodationFormId) {
+    await loadAccommodationForm()
+  }
+})
 </script>
 
 <style scoped lang="scss">
@@ -1617,6 +1751,33 @@ watch(
 .form-card {
   overflow: hidden;
   background: transparent;
+}
+
+// 住宿checkbox样式
+.accommodation-checkbox-wrapper {
+  margin: 20px 0;
+  padding: 16px;
+  background: #f8f9fa;
+  border-radius: 8px;
+  border: 1px solid #e9ecef;
+
+  .accommodation-checkbox {
+    :deep(.van-checkbox__label) {
+      font-size: 15px;
+      font-weight: 500;
+      color: #333;
+    }
+
+    :deep(.van-checkbox__icon) {
+      font-size: 20px;
+    }
+  }
+}
+
+// 住宿表单区域样式
+.accommodation-section {
+  margin-top: 20px;
+  padding: 0 0 10px;
 }
 
 .form-header {

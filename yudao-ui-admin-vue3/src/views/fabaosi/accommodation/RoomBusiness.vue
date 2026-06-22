@@ -10,6 +10,12 @@
           <el-icon><Calendar /></el-icon>
           日历
         </el-button>
+        <el-button size="small" round type="primary" @click="handleExportExcel">
+          房态导出
+        </el-button>
+        <el-button size="small" round type="warning" @click="handleExportResidents">
+          住宿人员导出
+        </el-button>
         <el-button size="small" round type="success" :loading="snapshotLoading" :disabled="snapshotLoading"
           @click="handleGenerateSnapshot">
           <el-icon v-if="snapshotLoading"><Loading /></el-icon>
@@ -56,7 +62,7 @@
           </div>
           <div class="stat-card card-room card-dirty">
             <span class="sc-val">{{ todayStats.dirtyRooms || 0 }}</span>
-            <span class="sc-lbl">脏房</span>
+            <span class="sc-lbl">待打扫</span>
           </div>
           <div class="stat-card card-room card-vacant">
             <span class="sc-val">{{ todayStats.vacantRooms || 0 }}</span>
@@ -77,7 +83,7 @@
         <span class="pill pill-occ" :class="{ active: filterStatus === BED_STATUS.OCCUPIED }"
           @click="setFilter(BED_STATUS.OCCUPIED)">在住</span>
         <span class="pill pill-dirty" :class="{ active: filterStatus === BED_STATUS.DIRTY }"
-          @click="setFilter(BED_STATUS.DIRTY)">脏房</span>
+          @click="setFilter(BED_STATUS.DIRTY)">待打扫</span>
         <span class="pill pill-vac" :class="{ active: filterStatus === BED_STATUS.VACANT }"
           @click="setFilter(BED_STATUS.VACANT)">空房</span>
         <span class="pill pill-res" :class="{ active: filterStatus === BED_STATUS.RESERVED }"
@@ -94,7 +100,7 @@
             </div>
             <div class="rh-beds">
               <span class="bed-count" v-if="room.occupiedBeds">住{{ room.occupiedBeds }}</span>
-              <span class="bed-count bc-dirty" v-if="room.dirtyBeds">脏{{ room.dirtyBeds }}</span>
+              <span class="bed-count bc-dirty" v-if="room.dirtyBeds">待{{ room.dirtyBeds }}</span>
               <span class="bed-count bc-vac" v-if="room.vacantBeds">空{{ room.vacantBeds }}</span>
               <span class="bed-count bc-res" v-if="room.reservedBeds">订{{ room.reservedBeds }}</span>
             </div>
@@ -161,10 +167,10 @@
             <span class="day-num">{{ cell.day }}</span>
           </div>
           <div class="cal-info" v-if="cell.isCurrentMonth && cell.stats && cell.stats.totalBeds > 0">
-            <!-- 第一行：空闲x, 脏房y -->
+            <!-- 第一行：空闲x, 待打扫y -->
             <div class="cal-row cal-bed-row-line">
               <span class="cal-tag cal-vacant">空闲{{ cell.stats.vacantBeds }}</span>
-              <span class="cal-tag cal-dirty">脏房{{ cell.stats.dirtyBeds }}</span>
+              <span class="cal-tag cal-dirty">待打扫{{ cell.stats.dirtyBeds }}</span>
             </div>
             <!-- 第二行：预定z, 在住a -->
             <div class="cal-row cal-bed-row-line">
@@ -355,12 +361,13 @@
 
 <script setup lang="ts">
 import { ref, computed, onMounted, reactive } from 'vue'
-import { ArrowLeft, ArrowRight, Loading, Calendar } from '@element-plus/icons-vue'
+import { ArrowLeft, ArrowRight, Loading, Calendar, Download } from '@element-plus/icons-vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { RoomBusinessApi, type DailyStatsSummaryVO, type RoomBusinessDetailVO } from '@/api/fabaosi/accommodation/roomBusiness'
 import { BED_STATUS } from '@/api/fabaosi/accommodation/bed'
 import { AccommodationAuditApi, type AccommodationAuditVO } from '@/api/fabaosi/accommodation/audit'
 import { ResidentApi } from '@/api/fabaosi/accommodation/resident'
+import download from '@/utils/download'
 
 defineOptions({ name: 'RoomBusiness' })
 
@@ -602,6 +609,42 @@ async function handleGenerateSnapshot() {
   }
 }
 
+// 房态导出Excel
+async function handleExportExcel() {
+  try {
+    const data = await RoomBusinessApi.exportAccommodationDetail()
+    // console.log('[导出] 返回数据类型:', typeof data)
+    // console.log('[导出] 返回数据:', data)
+    // console.log('[导出] 是否为Blob:', data instanceof Blob)
+    // console.log('[导出] 数据大小:', data.size)
+    // console.log('[导出] 数据类型:', data.type)
+    
+    // 生成带时间戳的文件名
+    const now = new Date()
+    const timestamp = `${now.getFullYear()}${String(now.getMonth() + 1).padStart(2, '0')}${String(now.getDate()).padStart(2, '0')}${String(now.getHours()).padStart(2, '0')}${String(now.getMinutes()).padStart(2, '0')}${String(now.getSeconds()).padStart(2, '0')}`
+    const fileName = `法宝寺安单明细表-${timestamp}.xlsx`
+    download.excel(data, fileName)
+  } catch (e) {
+    // console.error('[导出] 错误:', e)
+    ElMessage.error('导出失败，请稍后重试')
+  }
+}
+
+// 住宿人员导出Excel
+async function handleExportResidents() {
+  try {
+    const data = await RoomBusinessApi.exportResidents()
+    
+    // 生成带时间戳的文件名
+    const now = new Date()
+    const timestamp = `${now.getFullYear()}${String(now.getMonth() + 1).padStart(2, '0')}${String(now.getDate()).padStart(2, '0')}${String(now.getHours()).padStart(2, '0')}${String(now.getMinutes()).padStart(2, '0')}${String(now.getSeconds()).padStart(2, '0')}`
+    const fileName = `法宝寺住宿人员明细表-${timestamp}.xlsx`
+    download.excel(data, fileName)
+  } catch (e) {
+    ElMessage.error('导出失败，请稍后重试')
+  }
+}
+
 // 加载今日数据
 async function loadTodayData() {
   loading.value = true
@@ -663,7 +706,7 @@ function getBedTagType(status: string): 'success' | 'warning' | 'info' | 'primar
 
 // 操作：退房
 async function handleCheckOut(bedId: number) {
-  await ElMessageBox.confirm('确认办理退房？退房后床位状态变为"脏房"', '退房确认')
+  await ElMessageBox.confirm('确认办理退房？退房后床位状态变为"待打扫"', '退房确认')
   await RoomBusinessApi.checkOut(bedId)
   ElMessage.success('退房成功')
   await loadRoomList()

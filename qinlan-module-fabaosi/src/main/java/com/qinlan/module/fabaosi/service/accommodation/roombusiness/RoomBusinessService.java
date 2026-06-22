@@ -3,6 +3,8 @@ package com.qinlan.module.fabaosi.service.accommodation.roombusiness;
 import com.qinlan.module.fabaosi.controller.admin.accommodation.vo.roombusiness.DailyStatsSummaryVO;
 import com.qinlan.module.fabaosi.controller.admin.accommodation.vo.roombusiness.RoomBusinessDetailVO;
 
+import javax.servlet.http.HttpServletResponse;
+import java.io.IOException;
 import java.time.LocalDate;
 import java.util.List;
 
@@ -40,5 +42,13 @@ public interface RoomBusinessService {
 
     /** 计算实时房间状态（基于床位聚合） */
     String computeRoomStatus(Long roomId);
+
+    /** 实时导出住宿明细Excel */
+    void exportAccommodationDetail(HttpServletResponse response) throws IOException;
+
+    /**
+     * 导出住宿人员Excel
+     */
+    void exportResidents(HttpServletResponse response) throws IOException;
 
 }

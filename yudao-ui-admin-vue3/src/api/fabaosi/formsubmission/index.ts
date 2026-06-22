@@ -105,5 +105,13 @@ export const FormSubmissionApi = {
     formData.append('bizType', bizType)
     formData.append('bizId', String(bizId))
     return await request.post({ url: '/fabaosi/form-submission/import-excel', data: formData, headers: { 'Content-Type': 'multipart/form-data' } })
+  },
+
+  // 更新报名字段值
+  updateFieldValue: async (submissionId: number, fieldCode: string, value: string) => {
+    return await request.put({ 
+      url: '/fabaosi/form-submission/update-field-value',
+      params: { submissionId, fieldCode, value }
+    })
   }
 }

@@ -29,7 +29,7 @@ public class DailyStatsSummaryVO {
     @Schema(description = "在住房间数")
     private Integer occupiedRooms;
 
-    @Schema(description = "脏房数")
+    @Schema(description = "待打扫房间数")
     private Integer dirtyRooms;
 
     @Schema(description = "空房数")
@@ -44,7 +44,7 @@ public class DailyStatsSummaryVO {
     @Schema(description = "在住房床位数")
     private Integer occupiedBeds;
 
-    @Schema(description = "脏房床位数")
+    @Schema(description = "待打扫床位数")
     private Integer dirtyBeds;
 
     @Schema(description = "空闲床位数")

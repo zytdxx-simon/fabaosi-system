@@ -43,6 +43,9 @@ public class AppUserLoginRespVO {
     @Schema(description = "地址", example = "北京市朝阳区XX路XX号")
     private String address;
 
+    @Schema(description = "学佛经历", example = "归依弟子，修学净土法门5年")
+    private String buddhistExperience;
+
     @Schema(description = "Token过期时间", requiredMode = Schema.RequiredMode.REQUIRED)
     private LocalDateTime expiresTime;
 }

@@ -49,7 +49,7 @@ public interface BedService {
     void checkOut(Long bedId, LocalDateTime checkOutTime, String remark);
 
     /**
-     * 标记打扫完成：将脏房状态改为空闲
+     * 标记打扫完成：将待打扫状态改为空闲
      *
      * @param bedId 床位编号
      */

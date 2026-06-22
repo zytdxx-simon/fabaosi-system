@@ -2248,4 +2248,54 @@ public class FormSubmissionServiceImpl implements FormSubmissionService {
         resp.setRemark(submission.getRemark() != null ? submission.getRemark() : "");
         return resp;
     }
+
+    @Override
+    @Transactional(rollbackFor = Exception.class)
+    public void updateSubmissionFieldValue(Long submissionId, String fieldCode, String value) {
+        // 1. 验证报名记录存在
+        FormSubmissionDO submission = submissionMapper.selectById(submissionId);
+        if (submission == null) {
+            throw exception(FORM_SUBMISSION_NOT_EXISTS);
+        }
+
+        // 2. 查询该报名的所有字段值
+        List<FormSubmissionValueDO> values = valueMapper.selectList(
+                Wrappers.<FormSubmissionValueDO>lambdaQuery()
+                        .eq(FormSubmissionValueDO::getSubmissionId, submissionId)
+                        .eq(FormSubmissionValueDO::getFieldCode, fieldCode)
+        );
+
+        if (CollUtil.isEmpty(values)) {
+            throw new ServiceException(FORM_SUBMISSION_FIELD_NOT_EXISTS.getCode(), "字段不存在：" + fieldCode);
+        }
+
+        // 3. 更新字段值（通常只有一个，但以防万一）
+        for (FormSubmissionValueDO fieldValue : values) {
+            // 根据dataType更新对应的值字段
+            String dataType = fieldValue.getDataType();
+            if ("STRING".equals(dataType) || "TEXT".equals(dataType)) {
+                fieldValue.setValueString(value);
+            } else if ("NUMBER".equals(dataType)) {
+                try {
+                    fieldValue.setValueNumber(new BigDecimal(value));
+                } catch (Exception e) {
+                    throw new ServiceException(FORM_SUBMISSION_FIELD_VALUE_INVALID.getCode(), "数字格式错误：" + value);
+                }
+            } else if ("DATE".equals(dataType)) {
+                try {
+                    // 支持多种日期格式
+                    if (value.contains(" ")) {
+                        fieldValue.setValueDate(LocalDateTime.parse(value, DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss")));
+                    } else {
+                        fieldValue.setValueDate(LocalDate.parse(value, DateTimeFormatter.ofPattern("yyyy-MM-dd")).atStartOfDay());
+                    }
+                } catch (Exception e) {
+                    throw new ServiceException(FORM_SUBMISSION_FIELD_VALUE_INVALID.getCode(), "日期格式错误：" + value);
+                }
+            }
+            valueMapper.updateById(fieldValue);
+        }
+
+        log.info("更新报名字段值: submissionId={}, fieldCode={}, value={}", submissionId, fieldCode, value);
+    }
 }

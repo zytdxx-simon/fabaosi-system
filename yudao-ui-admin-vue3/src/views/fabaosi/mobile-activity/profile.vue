@@ -1247,7 +1247,7 @@ const viewSubmissionDetailFromList = async (item: MySubmissionVO) => {
     // 转换状态显示
     const statusMap: Record<string, { label: string; type: string }> = {
       'PENDING': { label: '待确认', type: 'pending' },
-      'APPROVED': { label: '已确认', type: 'confirmed' },
+      'APPROVED': { label: '已通过', type: 'confirmed' },
       'REJECTED': { label: '已拒绝', type: 'rejected' }
     }
     const statusInfo = statusMap[detail.status] || { label: detail.status, type: 'pending' }
@@ -1278,7 +1278,7 @@ const viewSubmissionDetail = async (item: RegistrationDisplay) => {
     // 转换状态显示
     const statusMap: Record<string, { label: string; type: string }> = {
       'PENDING': { label: '待确认', type: 'pending' },
-      'APPROVED': { label: '已确认', type: 'confirmed' },
+      'APPROVED': { label: '已通过', type: 'confirmed' },
       'REJECTED': { label: '已拒绝', type: 'rejected' }
     }
     const statusInfo = statusMap[detail.status] || { label: detail.status, type: 'pending' }

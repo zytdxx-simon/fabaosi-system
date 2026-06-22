@@ -14,6 +14,8 @@ import org.springframework.validation.annotation.Validated;
 import org.springframework.web.bind.annotation.*;
 
 import javax.annotation.Resource;
+import javax.servlet.http.HttpServletResponse;
+import java.io.IOException;
 import java.time.LocalDate;
 import java.util.List;
 
@@ -117,6 +119,20 @@ public class RoomBusinessController {
     public CommonResult<Boolean> generateSnapshot() {
         roomBusinessService.generateDailySnapshot(LocalDate.now());
         return success(true);
+    }
+
+    @GetMapping("/export-excel")
+    @Operation(summary = "实时导出住宿明细Excel")
+    @PreAuthorize("@ss.hasPermission('fabaosi:accommodation:room-business:query')")
+    public void exportAccommodationDetail(HttpServletResponse response) throws IOException {
+        roomBusinessService.exportAccommodationDetail(response);
+    }
+
+    @GetMapping("/export-residents")
+    @Operation(summary = "导出住宿人员Excel")
+    @PreAuthorize("@ss.hasPermission('fabaosi:accommodation:room-business:query')")
+    public void exportResidents(HttpServletResponse response) throws IOException {
+        roomBusinessService.exportResidents(response);
     }
 
 }

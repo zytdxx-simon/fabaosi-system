@@ -442,3 +442,93 @@ fc-list :lang=zh
 数据库迁移：执行 alter_resource_file_add_video_cache_path.sql
 安装 FFmpeg：生产服务器安装 FFmpeg（apt install ffmpeg / yum install ffmpeg），Windows 开发机可下载放入 C:\ffmpeg\bin\ 并配置 fabaosi.ffmpeg-path
 重启后端服务
+
+vsftpd /etc/vsftpd.conf
+
+
+vsftpd -t /etc/vsftpd.conf
+vsftpd -t /etc/vsftpd.conf
+sudo vsftpd -olisten=NO -v /etc/vsftpd.conf
+
+
+sudo locale-gen zh_CN.UTF-8
+sudo update-locale
+source /etc/default/locale
+# 校验输出全部为zh_CN.UTF-8
+locale
+source /etc/default/locale
+
+
+# -M 不创建/home/ftpuser；-s /usr/sbin/nologin 禁止ssh远程登录
+sudo useradd -M -s /usr/sbin/nologin ftpuser
+# 设置FTP登录密码，执行后输入两次密码
+sudo passwd ftpuser
+
+user_config_dir=/etc/vsftpd/user_conf
+
+sudo update-locale LANG=zh_CN.UTF-8 LANGUAGE=zh_CN:zh LC_ALL=zh_CN.UTF-8
+
+# 放行自定义FTP控制端口2121
+sudo ufw allow 6821/tcp
+# 放行被动数据端口段不变
+sudo ufw allow 40000:41000/tcp
+# 重载防火墙规则生效
+sudo ufw reload
+# 查看放行端口确认
+sudo ufw status
+
+
+# 校验无OOPS报错
+sudo vsftpd -olisten=NO /etc/vsftpd.conf
+# 重启vsftpd
+sudo systemctl restart vsftpd
+# 查看监听端口是否变为2121
+ss -tlnp | grep vsftpd
+
+sudo vi /etc/vsftpd.conf
+sudo usermod -s /bin/bash ftpuser
+
+# 创建家目录
+sudo mkdir /home/ftpuser
+# 归属匹配ftpuser
+sudo chown ftpuser:ftpuser /home/ftpuser
+# 权限规范
+sudo chmod 755 /home/ftpuser
+
+
+
+# 顶层/data
+sudo chmod 755 /data
+# 子目录/data/ziliao
+sudo chmod 755 /data/ziliao
+# 上传根目录
+sudo chmod 755 /data/ziliao/upload
+# 归属全部给到ftpuser
+sudo chown -R ftpuser:ftpuser /data/ziliao/upload
+
+sudo cat /etc/vsftpd/user_conf/ftpuser
+
+
+# 校验无OOPS报错
+sudo vsftpd -olisten=NO /etc/vsftpd.conf
+# 重启服务
+sudo systemctl restart vsftpd
+
+
+java -Dfile.encoding=UTF-8 -jar target/directory-scanner-1.0.0.jar
+
+
+
+java -Dfile.encoding=UTF-8 -jar target/video-converter-1.0.0.jar
+
+java -Dfile.encoding=UTF-8 -jar target/yudao-server.jar
+
+
+新增制度，发布人，发布时间，直接用当前登录人和当前时间，列表中去掉创建时间字段，另外时间的值需要格式化，不能显示1781851997000这种
+
+tools目录下的那个工具，导出excel的时候，对于讲法法师字段，应该是在文件夹或者文件名，即这个文件的全路径里面，提取“法师”二字，然后搜索前面，如果遇到数字，空格，符号等即可以停止中间的即这个法师的名字，如图“2019-Q-024-028德开法师分享”则提取到“德开法师”。      对于资料编号字段，提取例如”2019-Q-006-006智随法师德阳开示“则提取 2019-Q-006-006就是资料编号，”2019-T-002-012《禅宗与净土》“2019-T-002-012就是资料编号。  规则是： 4位年份-1位字母-3位编号-3位编号。  其中1位字母是 J --表示经典类， Z 表示祖典类，T 表示专题类，Q 表示其他类。这个写到”资料类型“字段，其中J 就是这个数据字典的值。
+
+尊敬的智随法师，宗谛法师，宏悟法师，现在外网的：学习班功能，住宿，助念等功能开发完成。
+内网的，资料库功能，管理制度，物资管理和会议管理基本开发完成。
+申请能否明天周日（6-21日）进行培训现有功能，将外网功能用起来。
+内网功能开始测试，并整理上传现有资料。

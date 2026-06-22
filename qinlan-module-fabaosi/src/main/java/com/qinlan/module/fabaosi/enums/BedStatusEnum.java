@@ -12,7 +12,7 @@ public interface BedStatusEnum {
     /** 已入住 */
     String OCCUPIED = "OCCUPIED";
     
-    /** 脏房（退房未打扫） */
+    /** 待打扫（退房未打扫） */
     String DIRTY = "DIRTY";
     
     /** 已预定 */
@@ -34,7 +34,7 @@ public interface BedStatusEnum {
             case OCCUPIED:
                 return "已入住";
             case DIRTY:
-                return "脏房";
+                return "待打扫";
             case RESERVED:
                 return "已预定";
             case DISABLED:
@@ -59,7 +59,7 @@ public interface BedStatusEnum {
     }
     
     /**
-     * 判断是否为脏房状态
+     * 判断是否为待打扫状态
      */
     static boolean isDirty(String status) {
         return DIRTY.equals(status);

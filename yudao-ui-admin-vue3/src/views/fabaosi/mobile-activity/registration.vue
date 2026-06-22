@@ -32,6 +32,18 @@
             <p class="form-tip">请确认信息准确，带星号字段为必填。</p>
           </div>
 
+          <!-- 调试信息：显示当前用户的学佛经历 -->
+          <div class="debug-info" style="background: #fff3cd; padding: 10px; margin-bottom: 15px; border-radius: 8px; font-size: 12px;">
+            <strong>调试信息：</strong><br>
+            用户学佛经历: {{ currentUser?.buddhistExperience || '(空)' }}<br>
+            <button @click="showDebugDetails = !showDebugDetails" style="margin-top: 5px; padding: 4px 8px; background: #007bff; color: white; border: none; border-radius: 4px; cursor: pointer;">
+              {{ showDebugDetails ? '隐藏' : '显示' }}详细信息
+            </button>
+            <div v-if="showDebugDetails" style="margin-top: 8px; background: white; padding: 8px; border-radius: 4px;">
+              <pre style="margin: 0; font-size: 11px; overflow-x: auto;">{{ JSON.stringify(currentUser, null, 2) }}</pre>
+            </div>
+          </div>
+
           <van-form @submit="onSubmit" class="registration-form">
             <div v-for="field in registrationForm.fields" :key="field.id" class="form-field">
               <van-field
@@ -213,6 +225,10 @@ const submitLoading = ref(false)
 const activity = ref<MobileActivityVO>({} as MobileActivityVO)
 const registrationForm = ref<FormDetailVO | null>(null)
 const formData = reactive<Record<string, any>>({})
+const showDebugDetails = ref(false)
+
+// 获取当前用户信息用于调试
+const currentUser = computed(() => getCurrentUser())
 
 // 选择器相关
 const showPicker = ref(false)
@@ -242,16 +258,33 @@ onMounted(async () => {
       const formDetail = await FormApi.detail(activity.value.registrationFormId)
       registrationForm.value = formDetail
       
-      // 初始化表单数据（使用统一映射配置自动填充用户信息）
+      // 初始化表单数据(使用统一映射配置自动填充用户信息)
       const currentUser = getCurrentUser()
       console.log('🔍=== 活动报名调试信息 ===')
       console.log('🔍 当前用户信息:', currentUser)
       console.log(' 用户education字段:', currentUser?.education)
+      console.log(' 用户buddhistExperience字段:', currentUser?.buddhistExperience)
       console.log('🔍 表单字段列表:', formDetail.fields)
       console.log('🔍 填充前formData:', JSON.stringify(formData))
       autoFillFormFields(formDetail.fields, currentUser, formData)
       console.log('✅ 填充后formData:', JSON.stringify(formData))
       console.log('✅ field_education的值:', formData['field_education'])
+      console.log('✅ field_xuefojingli的值:', formData['field_xuefojingli'])
+      console.log('✅ field_buddhistExperience的值:', formData['field_buddhistExperience'])
+            
+      // 查找学佛经历字段
+      const buddhistField = formDetail.fields.find(f => 
+        f.fieldCode.toLowerCase().includes('xuefo') || 
+        f.fieldCode.toLowerCase().includes('buddhist') ||
+        f.label.includes('学佛')
+      )
+      if (buddhistField) {
+        console.log('🎯 找到学佛经历字段:', buddhistField)
+        console.log('  字段代码:', buddhistField.fieldCode)
+        console.log('  填充后的值:', formData['field_' + buddhistField.fieldCode])
+      } else {
+        console.log('⚠️ 未找到学佛经历字段')
+      }
       console.log('🔍========================')
 
       // 预加载所有字典选项（使用移动端API）

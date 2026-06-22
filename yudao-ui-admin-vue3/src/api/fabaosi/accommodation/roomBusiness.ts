@@ -99,5 +99,15 @@ export const RoomBusinessApi = {
   // 手动执行快照刷新
   generateSnapshot: async () => {
     return await request.put({ url: '/fabaosi/accommodation/room-business/generate-snapshot' })
+  },
+
+  // 实时导出住宿明细Excel
+  exportAccommodationDetail: async () => {
+    return await request.download({ url: '/fabaosi/accommodation/room-business/export-excel' })
+  },
+
+  // 导出住宿人员Excel
+  exportResidents: async () => {
+    return await request.download({ url: '/fabaosi/accommodation/room-business/export-residents' })
   }
 }

@@ -27,6 +27,9 @@ public class RoomBusinessDetailVO {
     @Schema(description = "房间完整路径（楼栋/单元/房号）")
     private String fullPath;
 
+    @Schema(description = "住房类型名称（女众居士寮房等）")
+    private String roomTypeName;
+
     @Schema(description = "房间状态：OCCUPIED/DIRTY/VACANT/RESERVED")
     private String roomStatus;
 
