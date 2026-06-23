@@ -32,19 +32,41 @@
       <!-- 视频播放器（视频类型，置顶显示） -->
       <section v-if="course.courseType === 'VIDEO' && course.content" class="video-section video-top">
         <div class="video-wrapper">
-          <video
-            ref="videoRef"
-            class="course-video"
-            :src="extractFirstVideoUrl(course.content)"
-            controls
-            controlslist="nodownload"
-            playsinline
-            preload="metadata"
-            poster=""
-            @play="handleVideoPlay"
-          >
-            您的浏览器不支持视频播放
-          </video>
+          <!-- 视频内容区域（点击切换控制条） -->
+          <div class="video-content-area" @click="handleVideoAreaClick">
+            <video
+              ref="videoRef"
+              class="course-video"
+              :src="extractFirstVideoUrl(course.content)"
+              controlslist="nodownload"
+              playsinline
+              preload="metadata"
+              poster=""
+              @play="handleVideoPlay"
+              @pause="handleVideoPause"
+              @ended="handleVideoEnded"
+              @timeupdate="handleVideoTimeUpdate"
+              @loadedmetadata="handleVideoLoadedMetadata"
+            >
+              您的浏览器不支持视频播放
+            </video>
+          </div>
+          
+          <!-- 自定义视频控制条 -->
+          <div v-show="showVideoControls" class="video-controls-overlay">
+            <button class="video-play-btn" type="button" @click.stop="toggleVideoPlay">
+              <van-icon :name="isVideoPlaying ? 'pause' : 'play'" size="32" />
+            </button>
+            <div class="video-progress-section">
+              <span class="video-time">{{ formatVideoTime(videoCurrentTime) }}</span>
+              <div class="video-progress-bar" @click.stop="seekVideo">
+                <div class="video-progress-fill" :style="{ width: `${videoProgress}%` }">
+                  <div class="video-progress-thumb"></div>
+                </div>
+              </div>
+              <span class="video-time">{{ formatVideoTime(videoDuration) }}</span>
+            </div>
+          </div>
         </div>
         <!-- 视频类型的标题 -->
         <h1 class="video-title">{{ course.title }}</h1>
@@ -192,10 +214,19 @@ const audioProgress = computed(() => {
   return (currentTime.value / duration.value) * 100
 })
 
-// 音频事件防抖
-let lastPlayEventTime = 0
-let lastPauseEventTime = 0
-const AUDIO_EVENT_DEBOUNCE_MS = 500 // 500毫秒内的事件视为重复触发
+// 视频控制
+const isVideoPlaying = ref(false)
+const videoCurrentTime = ref(0)
+const videoDuration = ref(0)
+const videoProgress = computed(() => {
+  if (videoDuration.value === 0) return 0
+  return (videoCurrentTime.value / videoDuration.value) * 100
+})
+
+// 视频控制条显示控制
+const showVideoControls = ref(true)
+let videoControlsTimer: number | null = null
+const VIDEO_CONTROLS_AUTO_HIDE_DELAY = 5000 // 5秒后自动隐藏
 
 // 课程类型映射
 const courseTypeMap: Record<string, string> = {
@@ -315,27 +346,124 @@ const loadCourse = async () => {
 }
 
 const handleVideoPlay = () => {
-  // 视频播放时可以增加点击计数等操作
+  isVideoPlaying.value = true
+  // 播放后启动自动隐藏计时器
+  startVideoControlsHideTimer()
+  console.log('视频开始播放')
+}
+
+const handleVideoPause = () => {
+  isVideoPlaying.value = false
+  // 暂停时清除计时器，保持控制条显示
+  clearVideoControlsHideTimer()
+  showVideoControls.value = true
+  console.log('视频已暂停')
+}
+
+const handleVideoEnded = () => {
+  isVideoPlaying.value = false
+  videoCurrentTime.value = 0
+  console.log('视频播放结束')
+}
+
+const handleVideoTimeUpdate = (e: Event) => {
+  const video = e.target as HTMLVideoElement
+  videoCurrentTime.value = video.currentTime
+  if (!videoDuration.value && video.duration) {
+    videoDuration.value = video.duration
+  }
+}
+
+const handleVideoLoadedMetadata = (e: Event) => {
+  const video = e.target as HTMLVideoElement
+  if (video.duration && !isNaN(video.duration)) {
+    videoDuration.value = video.duration
+    console.log('视频时长已加载:', formatVideoTime(video.duration))
+  }
+}
+
+// 切换视频播放/暂停
+const toggleVideoPlay = () => {
+  const video = videoRef.value
+  if (!video) return
+  
+  // 显示控制条并重置计时器
+  showVideoControls.value = true
+  clearVideoControlsHideTimer()
+  
+  if (isVideoPlaying.value) {
+    video.pause()
+  } else {
+    video.play().catch(err => {
+      console.error('播放失败:', err)
+    })
+  }
+}
+
+// 启动控制条自动隐藏计时器
+const startVideoControlsHideTimer = () => {
+  clearVideoControlsHideTimer()
+  videoControlsTimer = window.setTimeout(() => {
+    if (isVideoPlaying.value) {
+      showVideoControls.value = false
+    }
+  }, VIDEO_CONTROLS_AUTO_HIDE_DELAY)
+}
+
+// 清除控制条自动隐藏计时器
+const clearVideoControlsHideTimer = () => {
+  if (videoControlsTimer) {
+    clearTimeout(videoControlsTimer)
+    videoControlsTimer = null
+  }
+}
+
+// 点击视频区域切换控制条显示/隐藏
+const handleVideoAreaClick = () => {
+  if (isVideoPlaying.value) {
+    showVideoControls.value = !showVideoControls.value
+    if (showVideoControls.value) {
+      startVideoControlsHideTimer()
+    } else {
+      clearVideoControlsHideTimer()
+    }
+  }
+}
+
+// 格式化视频时间
+const formatVideoTime = (seconds: number): string => {
+  if (!seconds || isNaN(seconds)) return '00:00'
+  const mins = Math.floor(seconds / 60)
+  const secs = Math.floor(seconds % 60)
+  return `${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')}`
+}
+
+// 跳转视频进度
+const seekVideo = (e: MouseEvent) => {
+  const video = videoRef.value
+  if (!video || !videoDuration.value) return
+  
+  // 操控后重新显示并重置计时器
+  showVideoControls.value = true
+  clearVideoControlsHideTimer()
+  if (isVideoPlaying.value) {
+    startVideoControlsHideTimer()
+  }
+  
+  const progressBar = e.currentTarget as HTMLElement
+  const rect = progressBar.getBoundingClientRect()
+  const clickX = e.clientX - rect.left
+  const progress = clickX / rect.width
+  
+  video.currentTime = progress * videoDuration.value
 }
 
 const handleAudioPlay = () => {
-  const now = Date.now()
-  if (now - lastPlayEventTime < AUDIO_EVENT_DEBOUNCE_MS) {
-    console.log('[音频防抖] 忽略过快的play事件')
-    return
-  }
-  lastPlayEventTime = now
   isAudioPlaying.value = true
   console.log('音频开始播放')
 }
 
 const handleAudioPause = () => {
-  const now = Date.now()
-  if (now - lastPauseEventTime < AUDIO_EVENT_DEBOUNCE_MS) {
-    console.log('[音频防抖] 忽略过快的pause事件')
-    return
-  }
-  lastPauseEventTime = now
   isAudioPlaying.value = false
   console.log('音频已暂停')
 }
@@ -455,6 +583,9 @@ onMounted(async () => {
 // 组件卸载时清理计时器并保存浏览记录
 onUnmounted(() => {
   stopStudyTimer()
+  
+  // 清理视频控制条计时器
+  clearVideoControlsHideTimer()
   
   // 保存浏览记录
   if (viewRecordId.value && studySeconds.value > 0) {
@@ -712,12 +843,130 @@ if (typeof window !== 'undefined') {
   border-radius: 12px;
   overflow: hidden;
   aspect-ratio: 16 / 9;
+  position: relative;
+
+  .video-content-area {
+    width: 100%;
+    height: 100%;
+    position: relative;
+  }
 
   .course-video {
     width: 100%;
     height: 100%;
     object-fit: contain;
   }
+}
+
+// 视频控制条覆盖层
+.video-controls-overlay {
+  position: absolute;
+  bottom: 0;
+  left: 0;
+  right: 0;
+  padding: 12px 16px;
+  background: linear-gradient(transparent, rgba(0, 0, 0, 0.7));
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  transition: opacity 0.3s ease;
+}
+
+.video-play-btn {
+  width: 40px;
+  height: 40px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: #d4a24e;
+  border: 2px solid #b98023;
+  border-radius: 50%;
+  color: #fff;
+  cursor: pointer;
+  flex-shrink: 0;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.15);
+  transition: all 0.2s ease;
+  position: relative;
+  
+  &:hover {
+    background: #e5b35e;
+    transform: scale(1.05);
+    box-shadow: 0 3px 8px rgba(0, 0, 0, 0.2);
+  }
+  
+  &:active {
+    transform: scale(0.95);
+    box-shadow: 0 1px 3px rgba(0, 0, 0, 0.15);
+  }
+  
+  :deep(.van-icon) {
+    position: relative;
+    z-index: 1;
+    color: #fff !important;
+    filter: drop-shadow(0 1px 2px rgba(0, 0, 0, 0.3));
+  }
+}
+
+.video-progress-section {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.video-time {
+  font-size: 11px;
+  color: #fff;
+  font-family: 'SF Mono', 'Monaco', 'Inconsolata', monospace;
+  font-weight: 500;
+  flex-shrink: 0;
+  min-width: 38px;
+  text-align: center;
+  letter-spacing: 0.5px;
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.5);
+}
+
+.video-progress-bar {
+  flex: 1;
+  height: 6px;
+  background: rgba(255, 255, 255, 0.3);
+  border-radius: 3px;
+  overflow: visible;
+  cursor: pointer;
+  position: relative;
+  transition: height 0.2s;
+  
+  &:hover {
+    height: 8px;
+  }
+  
+  &:hover .video-progress-thumb {
+    transform: translateY(-50%) scale(1.2);
+    box-shadow: 0 2px 4px rgba(0, 0, 0, 0.3);
+  }
+}
+
+.video-progress-fill {
+  height: 100%;
+  background: #d4a24e;
+  border-radius: 3px;
+  transition: width 0.1s linear;
+  position: relative;
+}
+
+.video-progress-thumb {
+  position: absolute;
+  right: -6px;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 12px;
+  height: 12px;
+  background: #fff;
+  border: 2px solid #d4a24e;
+  border-radius: 50%;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.2);
+  transition: all 0.2s ease;
+  pointer-events: none;
 }
 
 // 音频区域
