@@ -1,14 +1,14 @@
 -- ============================================
--- 培训报名表单初始化脚本
--- 执行完成后,移动端培训页面即可正常报名
+-- 学修报名表单初始化脚本
+-- 执行完成后,移动端学修页面即可正常报名
 -- ============================================
 
 -- 方式1: 推荐 - 在后台"表单管理"中创建表单
 -- 1. 登录后台管理系统
 -- 2. 进入"活动管理" -> "表单管理"
 -- 3. 点击"新增表单"
--- 4. 填写表单名称:"培训报名表单"
--- 5. 表单类型选择:"培训表" (training)
+-- 4. 填写表单名称:"学修报名表单"
+-- 5. 表单类型选择:"学修表" (training)
 -- 6. 保存后,点击"设计表单"
 -- 7. 添加需要的字段:姓名、性别、手机号、身份证等
 -- 8. 发布表单
@@ -35,9 +35,9 @@ VALUES
 ('address', '地址', 'INPUT', 'STRING', 'admin', NOW(), 'admin', NOW(), b'0');
 */
 
--- 步骤2: 创建培训报名表
+-- 步骤2: 创建学修报名表
 INSERT INTO fabaosi_form (name, form_type, remark, status, creator, create_time, updater, update_time, deleted)
-VALUES ('培训报名表单', 'training', '用于移动端培训课程报名', 0, 'admin', NOW(), 'admin', NOW(), b'0');
+VALUES ('学修报名表单', 'training', '用于移动端学修课程报名', 0, 'admin', NOW(), 'admin', NOW(), b'0');
 
 -- 步骤3: 获取表单ID
 SET @form_id = LAST_INSERT_ID();
@@ -98,4 +98,4 @@ FROM fabaosi_form_field ff
 WHERE ff.form_id = @form_id AND ff.deleted = b'0'
 ORDER BY ff.sort;
 
-SELECT '培训报名表单初始化完成!请刷新移动端页面后重试。' AS message;
+SELECT '学修报名表单初始化完成!请刷新移动端页面后重试。' AS message;

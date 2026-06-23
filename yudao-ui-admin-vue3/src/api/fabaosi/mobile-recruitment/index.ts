@@ -91,7 +91,7 @@ export interface MobileVolunteerRecruitVO {
   volunteerType?: string
 }
 
-// 培训课程VO
+// 学修课程VO
 export interface MobileTrainingVO {
   id: number
   title: string
@@ -191,18 +191,18 @@ export const MobileRecruitmentApi = {
     return await appRequest.get('/fabaosi/mobile-volunteer-recruit/get', { params: { id } })
   },
 
-  // ===== 培训课程 =====
-  // 获取公开培训课程列表（无需登录）
+  // ===== 学修课程 =====
+  // 获取公开学修课程列表（无需登录）
   getTrainingPublicList: async (): Promise<MobileTrainingVO[]> => {
     return await appRequest.get('/fabaosi/mobile-training/public/list')
   },
 
-  // 获取培训课程详情（无需登录）
+  // 获取学修课程详情（无需登录）
   getTrainingDetail: async (id: number): Promise<MobileTrainingVO> => {
     return await appRequest.get('/fabaosi/mobile-training/public/get', { params: { id } })
   },
 
-  // 获取培训报名表单（公开接口，按form_type='training'查找）
+  // 获取学修报名表单（公开接口，按form_type='training'查找）
   getTrainingForm: async (): Promise<FormDetailVO> => {
     return await appRequest.get('/fabaosi/mobile-form-submission/training-form')
   },

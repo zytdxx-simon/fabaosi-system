@@ -10,6 +10,7 @@ export interface CourseVO {
   publishTime?: number | string
   coverImage?: string
   audioFile?: string
+  courseDuration?: number
   content?: string
   clickCount?: number
   status?: string

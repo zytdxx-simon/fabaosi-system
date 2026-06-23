@@ -4,9 +4,13 @@ import cn.iocoder.yudao.framework.common.pojo.PageResult;
 import com.qinlan.module.fabaosi.controller.admin.course.vo.CoursePageReqVO;
 import com.qinlan.module.fabaosi.controller.admin.course.vo.CourseSaveReqVO;
 import com.qinlan.module.fabaosi.dal.dataobject.course.CourseDO;
+import com.qinlan.module.fabaosi.dal.dataobject.course.CourseViewRecordDO;
 import com.qinlan.module.fabaosi.dal.mysql.course.CourseMapper;
+import com.qinlan.module.fabaosi.dal.mysql.course.CourseViewRecordMapper;
 import org.springframework.stereotype.Service;
 import org.springframework.validation.annotation.Validated;
+
+import java.time.LocalDateTime;
 
 import javax.annotation.Resource;
 
@@ -25,6 +29,9 @@ public class CourseServiceImpl implements CourseService {
     @Resource
     private CourseMapper courseMapper;
 
+    @Resource
+    private CourseViewRecordMapper courseViewRecordMapper;
+
     @Override
     public Long createCourse(CourseSaveReqVO createReqVO) {
         CourseDO course = new CourseDO();
@@ -35,6 +42,7 @@ public class CourseServiceImpl implements CourseService {
         course.setPublishTime(createReqVO.getPublishTime());
         course.setCoverImage(createReqVO.getCoverImage());
         course.setAudioFile(createReqVO.getAudioFile());
+        course.setCourseDuration(createReqVO.getCourseDuration());
         course.setContent(createReqVO.getContent());
         course.setClickCount(0);
         course.setStatus("ENABLE");
@@ -56,6 +64,7 @@ public class CourseServiceImpl implements CourseService {
         updateObj.setPublishTime(updateReqVO.getPublishTime());
         updateObj.setCoverImage(updateReqVO.getCoverImage());
         updateObj.setAudioFile(updateReqVO.getAudioFile());
+        updateObj.setCourseDuration(updateReqVO.getCourseDuration());
         updateObj.setContent(updateReqVO.getContent());
 
         courseMapper.updateById(updateObj);
@@ -86,10 +95,52 @@ public class CourseServiceImpl implements CourseService {
         courseMapper.updateById(updateObj);
     }
 
+    @Override
+    public void incrementViewCount(Long id) {
+        // 查询当前课程
+        CourseDO course = courseMapper.selectById(id);
+        if (course == null) {
+            return;
+        }
+        // 增加浏览人次
+        CourseDO updateObj = new CourseDO();
+        updateObj.setId(id);
+        updateObj.setViewCount(course.getViewCount() == null ? 1 : course.getViewCount() + 1);
+        courseMapper.updateById(updateObj);
+    }
+
     private void validateCourseExists(Long id) {
         if (courseMapper.selectById(id) == null) {
             throw exception(COURSE_NOT_EXISTS);
         }
+    }
+
+    @Override
+    public Long createViewRecord(Long courseId, Long userId, String userName, String userMobile, String ipAddress) {
+        CourseViewRecordDO record = CourseViewRecordDO.builder()
+                .courseId(courseId)
+                .userId(userId)
+                .userName(userName)
+                .userMobile(userMobile)
+                .ipAddress(ipAddress)
+                .enterTime(LocalDateTime.now())
+                .viewSeconds(0)
+                .build();
+        courseViewRecordMapper.insert(record);
+        return record.getId();
+    }
+
+    @Override
+    public void updateViewRecord(Long recordId, Integer viewSeconds) {
+        CourseViewRecordDO record = courseViewRecordMapper.selectById(recordId);
+        if (record == null) {
+            return;
+        }
+        CourseViewRecordDO updateObj = new CourseViewRecordDO();
+        updateObj.setId(recordId);
+        updateObj.setLeaveTime(LocalDateTime.now());
+        updateObj.setViewSeconds(viewSeconds);
+        courseViewRecordMapper.updateById(updateObj);
     }
 
 }

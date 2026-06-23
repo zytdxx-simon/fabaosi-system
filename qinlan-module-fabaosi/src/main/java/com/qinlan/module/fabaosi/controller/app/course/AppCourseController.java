@@ -14,6 +14,7 @@ import org.springframework.web.bind.annotation.*;
 
 import javax.annotation.Resource;
 import javax.annotation.security.PermitAll;
+import javax.servlet.http.HttpServletRequest;
 import java.util.Collections;
 import java.util.List;
 import java.util.stream.Collectors;
@@ -39,8 +40,8 @@ public class AppCourseController {
     private TrainingMapper trainingMapper;
 
     @GetMapping("/public/list")
-    @Operation(summary = "获取公开课程列表（无需登录，仅返回已启用的，支持按培训班过滤）")
-    @Parameter(name = "trainingId", description = "培训班ID")
+    @Operation(summary = "获取公开课程列表（无需登录，仅返回已启用的，支持按学修班过滤）")
+    @Parameter(name = "trainingId", description = "学修班ID")
     public CommonResult<List<AppCourseRespVO>> getPublicCourseList(
             @RequestParam(value = "trainingId", required = false) Long trainingId) {
         // 使用分页查询（最大200条），仅返回已启用的课程
@@ -63,6 +64,37 @@ public class AppCourseController {
         return success(convertToRespVO(course));
     }
 
+    @PutMapping("/increment-view-count")
+    @Operation(summary = "增加课程浏览人次（无需登录）")
+    @Parameter(name = "id", description = "课程编号", required = true)
+    public CommonResult<Boolean> incrementViewCount(@RequestParam("id") Long id) {
+        courseService.incrementViewCount(id);
+        return success(true);
+    }
+
+    @PostMapping("/view-record/create")
+    @Operation(summary = "创建课程浏览记录（进入页面时调用）")
+    public CommonResult<Long> createViewRecord(
+            HttpServletRequest request,
+            @RequestParam("courseId") Long courseId,
+            @RequestParam(value = "userId", required = false) Long userId,
+            @RequestParam(value = "userName", required = false) String userName,
+            @RequestParam(value = "userMobile", required = false) String userMobile) {
+        // 从请求中获取IP地址
+        String ipAddress = getClientIp(request);
+        Long recordId = courseService.createViewRecord(courseId, userId, userName, userMobile, ipAddress);
+        return success(recordId);
+    }
+
+    @PutMapping("/view-record/update")
+    @Operation(summary = "更新课程浏览记录（离开页面时调用）")
+    public CommonResult<Boolean> updateViewRecord(
+            @RequestParam("recordId") Long recordId,
+            @RequestParam("viewSeconds") Integer viewSeconds) {
+        courseService.updateViewRecord(recordId, viewSeconds);
+        return success(true);
+    }
+
     private AppCourseRespVO convertToRespVO(CourseDO course) {
         if (course == null) {
             return null;
@@ -78,10 +110,11 @@ public class AppCourseController {
         respVO.setAudioFile(course.getAudioFile());
         respVO.setContent(course.getContent());
         respVO.setClickCount(course.getClickCount());
+        respVO.setViewCount(course.getViewCount());
         respVO.setStatus(course.getStatus());
         respVO.setCreateTime(course.getCreateTime());
 
-        // 查询培训班名称
+        // 查询学修班名称
         if (course.getTrainingId() != null) {
             TrainingDO training = trainingMapper.selectById(course.getTrainingId());
             if (training != null) {
@@ -97,6 +130,30 @@ public class AppCourseController {
             return Collections.emptyList();
         }
         return list.stream().map(this::convertToRespVO).collect(Collectors.toList());
+    }
+
+    /**
+     * 获取客户端IP地址
+     */
+    private String getClientIp(HttpServletRequest request) {
+        String ip = request.getHeader("X-Forwarded-For");
+        if (ip == null || ip.isEmpty() || "unknown".equalsIgnoreCase(ip)) {
+            ip = request.getHeader("X-Real-IP");
+        }
+        if (ip == null || ip.isEmpty() || "unknown".equalsIgnoreCase(ip)) {
+            ip = request.getHeader("Proxy-Client-IP");
+        }
+        if (ip == null || ip.isEmpty() || "unknown".equalsIgnoreCase(ip)) {
+            ip = request.getHeader("WL-Proxy-Client-IP");
+        }
+        if (ip == null || ip.isEmpty() || "unknown".equalsIgnoreCase(ip)) {
+            ip = request.getRemoteAddr();
+        }
+        // 对于通过多个代理的情况，第一个IP为客户端真实IP
+        if (ip != null && ip.contains(",")) {
+            ip = ip.split(",")[0].trim();
+        }
+        return ip;
     }
 
 }

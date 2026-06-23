@@ -98,7 +98,7 @@ const finished = ref(false)
 const refreshing = ref(false)
 let hasLoaded = false
 
-// 获取培训班ID参数
+// 获取学修班ID参数
 const trainingId = computed(() => {
   const tid = route.params.trainingId || route.query.trainingId
   return tid ? Number(tid) : undefined

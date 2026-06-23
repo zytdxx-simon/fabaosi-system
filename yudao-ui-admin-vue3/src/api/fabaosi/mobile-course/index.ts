@@ -46,6 +46,7 @@ export interface MobileCourseVO {
   audioFile?: string
   content?: string
   clickCount?: number
+  viewCount?: number
   status?: string
   createTime?: string
 }
@@ -57,7 +58,7 @@ export interface StudyRecordCreateVO {
 }
 
 export const MobileCourseApi = {
-  // 获取课程列表（按培训班过滤）
+  // 获取课程列表（按学修班过滤）
   getPublicList: async (trainingId?: number): Promise<MobileCourseVO[]> => {
     return await appRequest.get('/fabaosi/course/public/list', { params: { trainingId } })
   },
@@ -65,5 +66,27 @@ export const MobileCourseApi = {
   // 获取课程详情
   getPublicDetail: async (id: number): Promise<MobileCourseVO> => {
     return await appRequest.get('/fabaosi/course/public/detail', { params: { id } })
+  },
+
+  // 增加课程浏览人次
+  incrementViewCount: async (id: number): Promise<boolean> => {
+    return await appRequest.put('/fabaosi/course/increment-view-count', null, { params: { id } })
+  },
+
+  // 创建课程浏览记录（进入页面时调用）
+  createViewRecord: async (params: {
+    courseId: number
+    userId?: number
+    userName?: string
+    userMobile?: string
+  }): Promise<number> => {
+    return await appRequest.post('/fabaosi/course/view-record/create', null, { params })
+  },
+
+  // 更新课程浏览记录（离开页面时调用）
+  updateViewRecord: async (recordId: number, viewSeconds: number): Promise<boolean> => {
+    return await appRequest.put('/fabaosi/course/view-record/update', null, { 
+      params: { recordId, viewSeconds } 
+    })
   }
 }

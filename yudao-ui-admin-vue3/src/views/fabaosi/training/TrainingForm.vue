@@ -10,7 +10,7 @@
       <el-row :gutter="16">
         <el-col :span="12">
           <el-form-item label="标题" prop="title">
-            <el-input v-model="formData.title" placeholder="请输入培训标题" />
+            <el-input v-model="formData.title" placeholder="请输入学修标题" />
           </el-form-item>
         </el-col>
         <el-col :span="12">
@@ -26,12 +26,12 @@
 
       <el-row :gutter="16">
         <el-col :span="8">
-          <el-form-item label="培训时长" prop="duration">
+          <el-form-item label="学修时长" prop="duration">
             <el-input v-model="formData.duration" placeholder="如：3个月" />
           </el-form-item>
         </el-col>
         <el-col :span="8">
-          <el-form-item label="培训周期" prop="schedule">
+          <el-form-item label="学修周期" prop="schedule">
             <el-input v-model="formData.schedule" placeholder="如：每周日 9:00-11:30" />
           </el-form-item>
         </el-col>
@@ -86,6 +86,13 @@
           />
         </el-select>
       </el-form-item>
+
+      <el-form-item label="是否开放报名" prop="openRegistration">
+        <el-radio-group v-model="formData.openRegistration">
+          <el-radio label="OPEN">是</el-radio>
+          <el-radio label="CLOSED">否</el-radio>
+        </el-radio-group>
+      </el-form-item>
     </el-form>
     <template #footer>
       <el-button :loading="formLoading" type="primary" @click="submitForm">确定</el-button>
@@ -120,7 +127,8 @@ const formData = ref<TrainingVO>({
   level: '',
   theme: 'green',
   sort: 0,
-  formId: undefined
+  formId: undefined,
+  openRegistration: 'OPEN'
 })
 
 const formRules = reactive({
@@ -147,7 +155,11 @@ const open = async (type: string, id?: number) => {
     formLoading.value = true
     try {
       const data = await TrainingApi.getTraining(id)
-      formData.value = data
+      // 确保 openRegistration 有默认值
+      formData.value = {
+        ...data,
+        openRegistration: data.openRegistration || 'OPEN'
+      }
     } finally {
       formLoading.value = false
     }
@@ -187,7 +199,8 @@ const resetForm = () => {
     level: '',
     theme: 'green',
     sort: 0,
-    formId: undefined
+    formId: undefined,
+    openRegistration: 'OPEN'
   }
   formRef.value?.resetFields()
 }

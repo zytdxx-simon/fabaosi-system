@@ -5,14 +5,14 @@ import lombok.Data;
 
 import javax.validation.constraints.NotEmpty;
 
-@Schema(description = "管理后台 - 培训课程保存 Request VO")
+@Schema(description = "管理后台 - 学修课程保存 Request VO")
 @Data
 public class TrainingSaveReqVO {
 
     @Schema(description = "编号", example = "1")
     private Long id;
 
-    @Schema(description = "标题", requiredMode = Schema.RequiredMode.REQUIRED, example = "净缘培训班")
+    @Schema(description = "标题", requiredMode = Schema.RequiredMode.REQUIRED, example = "净缘学修班")
     @NotEmpty(message = "标题不能为空")
     private String title;
 
@@ -22,10 +22,10 @@ public class TrainingSaveReqVO {
     @Schema(description = "详细介绍/内容")
     private String description;
 
-    @Schema(description = "培训时长", example = "3个月")
+    @Schema(description = "学修时长", example = "3个月")
     private String duration;
 
-    @Schema(description = "培训周期/时间", example = "每周日 9:00-11:30")
+    @Schema(description = "学修周期/时间", example = "每周日 9:00-11:30")
     private String schedule;
 
     @Schema(description = "人数限制", example = "50")
@@ -42,5 +42,8 @@ public class TrainingSaveReqVO {
 
     @Schema(description = "关联报名表单编号", example = "1")
     private Long formId;
+
+    @Schema(description = "是否开放报名（OPEN-开放 / CLOSED-关闭）", example = "OPEN")
+    private String openRegistration;
 
 }

@@ -18,10 +18,10 @@ public class CourseRespVO {
     @Schema(description = "作者")
     private String author;
 
-    @Schema(description = "所属培训班ID")
+    @Schema(description = "所属学修班ID")
     private Long trainingId;
 
-    @Schema(description = "所属培训班名称")
+    @Schema(description = "所属学修班名称")
     private String trainingName;
 
     @Schema(description = "课程类型")
@@ -35,6 +35,9 @@ public class CourseRespVO {
 
     @Schema(description = "音频文件URL")
     private String audioFile;
+
+    @Schema(description = "课程时长（秒）")
+    private Integer courseDuration;
 
     @Schema(description = "图文内容（富文本）")
     private String content;

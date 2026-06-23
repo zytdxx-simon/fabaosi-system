@@ -7,7 +7,7 @@ import com.baomidou.mybatisplus.annotation.TableName;
 import lombok.*;
 
 /**
- * 培训课程 DO
+ * 学修课程 DO
  *
  * @author fabaosi
  */
@@ -43,12 +43,12 @@ public class TrainingDO extends BaseDO {
     private String description;
 
     /**
-     * 培训时长（如3个月）
+     * 学修时长（如3个月）
      */
     private String duration;
 
     /**
-     * 培训周期/时间（如每周日 9:00-11:30）
+     * 学修周期/时间（如每周日 9:00-11:30）
      */
     private String schedule;
 
@@ -86,5 +86,10 @@ public class TrainingDO extends BaseDO {
      * 状态（ENABLE-启用 / DISABLE-停用）
      */
     private String status;
+
+    /**
+     * 是否开放报名（OPEN-开放 / CLOSED-关闭）
+     */
+    private String openRegistration;
 
 }

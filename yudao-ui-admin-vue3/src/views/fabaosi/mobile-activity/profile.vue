@@ -32,7 +32,7 @@
           </div>
           <div class="stat-item">
             <span class="stat-num">{{ displayStats.trainingCount }}</span>
-            <span class="stat-label">参与培训</span>
+            <span class="stat-label">参与学修</span>
           </div>
           <div class="stat-item">
             <span class="stat-num">{{ displayStats.accommodationCount }}</span>
@@ -73,10 +73,10 @@
         <button
           class="feature-item"
           type="button"
-          @click="onFeatureClick({ label: '信息上报', icon: '', className: '' })"
+          @click="onFeatureClick({ label: '寺务上报', icon: '', className: '' })"
         >
           <van-icon class="feature-icon clipboard" name="edit" />
-          <span class="feature-label">信息上报</span>
+          <span class="feature-label">寺务上报</span>
         </button>
       </section>
       <section class="content-card">
@@ -127,15 +127,15 @@
         </div>
       </section>
 
-      <!-- 培训反馈已隐藏 -->
+      <!-- 学修反馈已隐藏 -->
       <!--
       <section class="content-card feedback-card">
         <div class="section-header">
-          <h2 class="section-title">培训反馈</h2>
+          <h2 class="section-title">学修反馈</h2>
         </div>
         <div class="feedback-panel">
           <div class="feedback-top">
-            <strong class="record-title">净缘培训班</strong>
+            <strong class="record-title">净缘学修班</strong>
             <span class="status-group">
               <span class="status-pill excellent">优秀</span>
               <span class="status-pill finished">已结业</span>
@@ -529,7 +529,7 @@
       />
     </van-popup>
 
-    <!-- 信息上报弹层 -->
+    <!-- 寺务上报弹层 -->
     <van-popup
       v-model:show="feedbackVisible"
       class="accommodation-popup-shell"
@@ -540,7 +540,7 @@
     >
       <div class="accommodation-popup">
         <div class="popup-header">
-          <h2 class="popup-title">信息上报</h2>
+          <h2 class="popup-title">寺务上报</h2>
           <button class="popup-close" type="button" @click="onFeedbackCancel" :disabled="feedbackSubmitLoading">
             <van-icon name="cross" size="20" />
           </button>
@@ -549,7 +549,7 @@
         <div class="popup-body" v-if="!feedbackSubmitted">
           <div v-if="formLoading" class="form-loading">
             <van-loading size="24" color="#a64d08" />
-            <span>加载信息上报表单...</span>
+            <span>加载寺务上报表单...</span>
           </div>
           
           <div v-else-if="feedbackForm && feedbackForm.fields">
@@ -636,7 +636,7 @@
         
         <div v-else class="form-success">
           <van-icon name="checked" size="48" color="#07c160" />
-          <p>信息上报已提交!</p>
+          <p>寺务上报已提交!</p>
         </div>
         
         <div class="popup-footer" v-if="feedbackForm && !feedbackSubmitted">
@@ -650,7 +650,7 @@
       </div>
     </van-popup>
 
-    <!-- 信息上报选择器 -->
+    <!-- 寺务上报选择器 -->
     <van-popup v-model:show="feedbackPickerVisible" position="bottom" round>
       <van-picker
         :columns="feedbackPickerOptions"
@@ -659,7 +659,7 @@
       />
     </van-popup>
 
-    <!-- 信息上报日期选择器 -->
+    <!-- 寺务上报日期选择器 -->
     <van-popup v-model:show="feedbackDatePickerVisible" position="bottom" round>
       <van-date-picker
         v-model="feedbackSelectedDate"
@@ -941,18 +941,18 @@ const zhunianDatePickerVisible = ref(false)
 const zhunianCurrentDateField = ref('')
 const zhunianSelectedDate = ref<string[]>([])
 
-// 信息上报弹层相关
+// 寺务上报弹层相关
 const feedbackVisible = ref(false)
 const feedbackSubmitted = ref(false)
 const feedbackSubmitLoading = ref(false)
 const feedbackError = ref('')
 const feedbackForm = ref<FormDetailVO | null>(null)
 const feedbackFormData = reactive<Record<string, any>>({})
-// 信息上报选择器
+// 寺务上报选择器
 const feedbackPickerVisible = ref(false)
 const feedbackCurrentPickerField = ref('')
 const feedbackPickerOptions = ref<{ text: string; value: string }[]>([])
-// 信息上报日期选择器
+// 寺务上报日期选择器
 const feedbackDatePickerVisible = ref(false)
 const feedbackCurrentDateField = ref('')
 const feedbackSelectedDate = ref<string[]>([])
@@ -1182,7 +1182,7 @@ const onFeatureClick = (item: FeatureItem) => {
     return
   }
 
-  if (item.label === '信息上报') {
+  if (item.label === '寺务上报') {
     openFeedbackForm()
     return
   }
@@ -1729,7 +1729,7 @@ const onZhunianSubmit = async () => {
   }
 }
 
-// ========== 信息上报相关 ==========
+// ========== 寺务上报相关 ==========
 
 const openFeedbackForm = async () => {
   feedbackSubmitted.value = false
@@ -1784,8 +1784,8 @@ const openFeedbackForm = async () => {
       console.log('法名填充:', feedbackFormData['field_faming'], feedbackFormData['field_法名'], getCurrentUser()?.nickname)
     }
   } catch (error) {
-    console.error('加载信息上报表单失败:', error)
-    showToast('加载信息上报表单失败')
+    console.error('加载寺务上报表单失败:', error)
+    showToast('加载寺务上报表单失败')
     feedbackVisible.value = false
   } finally {
     formLoading.value = false
@@ -1905,7 +1905,7 @@ const onFeedbackSubmit = async () => {
 
     feedbackSubmitted.value = true
   } catch (error: any) {
-    console.error('信息上报失败:', error)
+    console.error('寺务上报失败:', error)
     const errorMsg = error?.message || error?.response?.data?.msg || ''
     feedbackError.value = errorMsg || '上报失败，请重试'
   } finally {

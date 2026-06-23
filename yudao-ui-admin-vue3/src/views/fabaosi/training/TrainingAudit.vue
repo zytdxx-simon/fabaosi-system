@@ -8,7 +8,7 @@
       <el-form-item label="手机号" prop="phone">
         <el-input v-model="queryParams.phone" placeholder="请输入手机号" clearable class="!w-200px" @keyup.enter="handleQuery" />
       </el-form-item>
-      <el-form-item label="培训课程" prop="bizId">
+      <el-form-item label="学修课程" prop="bizId">
         <el-select v-model="queryParams.bizId" placeholder="请选择" clearable class="!w-200px">
           <el-option v-for="course in trainingList" :key="course.id" :label="course.title" :value="course.id" />
         </el-select>
@@ -55,7 +55,7 @@
           <span v-else class="text-gray-400">-</span>
         </template>
       </el-table-column>
-      <el-table-column label="培训课程" align="center" width="130">
+      <el-table-column label="学修课程" align="center" width="130">
         <template #default="scope">
           <span>{{ getTrainingTitle(scope.row.bizId) }}</span>
         </template>
@@ -97,7 +97,7 @@
   </ContentWrap>
 
   <!-- 详情对话框 -->
-  <el-dialog v-model="detailVisible" title="培训报名详情" width="800px" :close-on-click-modal="false">
+  <el-dialog v-model="detailVisible" title="学修报名详情" width="800px" :close-on-click-modal="false">
     <el-descriptions :column="2" border class="mb-20px">
       <el-descriptions-item label="姓名">
         <span v-if="detailData.valueMap && detailData.valueMap.name">{{ detailData.valueMap.name }}</span>
@@ -107,7 +107,7 @@
         <span v-if="detailData.valueMap && detailData.valueMap.mobile">{{ String(detailData.valueMap.mobile).split('.')[0] }}</span>
         <span v-else>-</span>
       </el-descriptions-item>
-      <el-descriptions-item label="培训课程">{{ getTrainingTitle(detailData.bizId) }}</el-descriptions-item>
+      <el-descriptions-item label="学修课程">{{ getTrainingTitle(detailData.bizId) }}</el-descriptions-item>
       <el-descriptions-item label="提交时间">{{ formatDate(detailData.submitTime) }}</el-descriptions-item>
       <el-descriptions-item label="状态">
         <el-tag :type="detailData.status === 1 ? 'success' : detailData.status === 2 ? 'danger' : 'info'">
@@ -193,13 +193,13 @@ const getDisplayLabel = (fieldCode: string, value: any): string => {
   return String(value)
 }
 
-// 加载培训课程列表（用于下拉和显示）
+// 加载学修课程列表（用于下拉和显示）
 const loadTrainingList = async () => {
   try {
     const data = await TrainingApi.getTrainingPage({ pageNo: 1, pageSize: 200 })
     trainingList.value = data.list || []
   } catch (error) {
-    console.error('加载培训课程列表失败:', error)
+    console.error('加载学修课程列表失败:', error)
   }
 }
 
@@ -219,7 +219,7 @@ const getList = async () => {
     auditList.value = data.list || []
     total.value = data.total || 0
   } catch (error) {
-    console.error('获取培训报名列表失败:', error)
+    console.error('获取学修报名列表失败:', error)
     ElMessage.error('获取列表失败')
   } finally {
     loading.value = false
@@ -289,7 +289,7 @@ const currentAuditId = ref<number | null>(null)
 
 const handleApprove = async (row: any) => {
   try {
-    await ElMessageBox.confirm('确定要通过该培训报名吗？', '提示', { type: 'warning' })
+    await ElMessageBox.confirm('确定要通过该学修报名吗？', '提示', { type: 'warning' })
     auditLoading.value = true
     await FormSubmissionApi.updateStatus({ id: row.id, status: 1 })
     ElMessage.success('通过成功')

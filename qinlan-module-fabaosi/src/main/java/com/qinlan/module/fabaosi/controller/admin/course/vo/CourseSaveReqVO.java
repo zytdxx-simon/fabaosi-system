@@ -21,8 +21,8 @@ public class CourseSaveReqVO {
     @Schema(description = "作者", example = "张老师")
     private String author;
 
-    @Schema(description = "所属培训班ID", requiredMode = Schema.RequiredMode.REQUIRED, example = "1")
-    @NotNull(message = "所属培训班不能为空")
+    @Schema(description = "所属学修班ID", requiredMode = Schema.RequiredMode.REQUIRED, example = "1")
+    @NotNull(message = "所属学修班不能为空")
     private Long trainingId;
 
     @Schema(description = "课程类型", requiredMode = Schema.RequiredMode.REQUIRED, example = "LECTURE")
@@ -37,6 +37,9 @@ public class CourseSaveReqVO {
 
     @Schema(description = "音频文件URL（仅音频类型课程使用）")
     private String audioFile;
+
+    @Schema(description = "课程时长（秒）", example = "1800")
+    private Integer courseDuration;
 
     @Schema(description = "图文内容（富文本）")
     private String content;

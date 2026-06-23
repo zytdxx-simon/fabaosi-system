@@ -15,7 +15,7 @@ public class CoursePageReqVO extends PageParam {
     @Schema(description = "标题", example = "净缘课程")
     private String title;
 
-    @Schema(description = "所属培训班ID", example = "1")
+    @Schema(description = "所属学修班ID", example = "1")
     private Long trainingId;
 
     @Schema(description = "课程类型", example = "LECTURE")

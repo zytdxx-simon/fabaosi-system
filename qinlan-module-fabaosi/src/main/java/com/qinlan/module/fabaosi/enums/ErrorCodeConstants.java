@@ -96,7 +96,7 @@ public interface ErrorCodeConstants {
     ErrorCode VOLUNTEER_RECRUIT_NOT_EXISTS = new ErrorCode(1_200_013_000, "志工招募信息不存在");
 
     // ========== Training 1-200-014-000 ==========
-    ErrorCode TRAINING_NOT_EXISTS = new ErrorCode(1_200_014_000, "培训课程不存在");
+    ErrorCode TRAINING_NOT_EXISTS = new ErrorCode(1_200_014_000, "学修课程不存在");
 
     // ========== Course 1-200-015-000 ==========
     ErrorCode COURSE_NOT_EXISTS = new ErrorCode(1_200_015_000, "课程不存在");

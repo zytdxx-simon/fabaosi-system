@@ -18,11 +18,11 @@ import java.util.List;
 import static cn.iocoder.yudao.framework.common.pojo.CommonResult.success;
 
 /**
- * 移动端 - 培训课程（公开接口，无需登录）
+ * 移动端 - 学修课程（公开接口，无需登录）
  *
  * @author fabaosi
  */
-@Tag(name = "移动端 - 培训课程（公开）")
+@Tag(name = "移动端 - 学修课程（公开）")
 @RestController
 @RequestMapping("/fabaosi/mobile-training")
 @Validated
@@ -33,13 +33,13 @@ public class MobileTrainingController {
     private TrainingService trainingService;
 
     @GetMapping("/public/list")
-    @Operation(summary = "获取公开培训列表（无需登录，仅返回已启用的）")
+    @Operation(summary = "获取公开学修列表（无需登录，仅返回已启用的）")
     public CommonResult<List<TrainingDO>> getPublicTrainingList() {
         return success(trainingService.getPublicTrainingList());
     }
 
     @GetMapping("/public/get")
-    @Operation(summary = "获取培训课程详情（无需登录）")
+    @Operation(summary = "获取学修课程详情（无需登录）")
     public CommonResult<TrainingDO> getTraining(@RequestParam("id") Long id) {
         return success(trainingService.getTraining(id));
     }

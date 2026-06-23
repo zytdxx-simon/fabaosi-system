@@ -10,8 +10,8 @@
     </header>
 
     <main class="scroll-container" v-loading="loading">
-      <!-- 封面背景区域 -->
-      <section class="hero-section">
+      <!-- 封面背景区域（非视频类型显示） -->
+      <section v-if="course.courseType !== 'VIDEO'" class="hero-section">
         <div class="hero-cover">
           <van-image
             v-if="course.coverImage"
@@ -29,33 +29,8 @@
         <h1 class="hero-title">{{ course.title }}</h1>
       </section>
 
-      <!-- 课程信息卡片 -->
-      <section class="info-card">
-        <div v-if="course.author" class="info-item">
-          <van-icon name="user-o" class="info-icon" />
-          <div class="info-content">
-            <span class="info-label">作者</span>
-            <span class="info-value">{{ course.author }}</span>
-          </div>
-        </div>
-        <div v-if="course.trainingName" class="info-item">
-          <van-icon name="label-o" class="info-icon" />
-          <div class="info-content">
-            <span class="info-label">所属培训班</span>
-            <span class="info-value">{{ course.trainingName }}</span>
-          </div>
-        </div>
-        <div class="info-item">
-          <van-icon name="eye-o" class="info-icon" />
-          <div class="info-content">
-            <span class="info-label">学习人次</span>
-            <span class="info-value">{{ course.clickCount || 0 }}</span>
-          </div>
-        </div>
-      </section>
-
-      <!-- 视频播放器（视频类型） -->
-      <section v-if="course.courseType === 'VIDEO' && course.content" class="video-section">
+      <!-- 视频播放器（视频类型，置顶显示） -->
+      <section v-if="course.courseType === 'VIDEO' && course.content" class="video-section video-top">
         <div class="video-wrapper">
           <video
             ref="videoRef"
@@ -71,25 +46,69 @@
             您的浏览器不支持视频播放
           </video>
         </div>
+        <!-- 视频类型的标题 -->
+        <h1 class="video-title">{{ course.title }}</h1>
       </section>
 
       <!-- 音频播放器（音频类型） -->
       <section v-if="course.courseType === 'AUDIO' && course.audioFile" class="audio-section">
-        <div class="audio-player-wrapper">
-          <div class="audio-icon">
-            <van-icon name="music-o" size="28" />
+        <!-- 隐藏原生音频控件 -->
+        <audio
+          ref="audioRef"
+          :src="course.audioFile"
+          preload="auto"
+          @play="handleAudioPlay"
+          @pause="handleAudioPause"
+          @ended="handleAudioEnded"
+          @timeupdate="handleAudioTimeUpdate"
+          @loadedmetadata="handleAudioLoadedMetadata"
+          style="display: none;"
+        >
+          您的浏览器不支持音频播放
+        </audio>
+        
+        <!-- 自定义音频控制条 -->
+        <div class="audio-controls">
+          <button class="audio-play-btn" type="button" @click="toggleAudioPlay">
+            <van-icon :name="isAudioPlaying ? 'pause' : 'play'" size="32" />
+          </button>
+          <div class="audio-progress-section">
+            <span class="audio-time">{{ formatAudioTime(currentTime) }}</span>
+            <div class="audio-progress-bar" @click="seekAudio">
+              <div class="audio-progress-fill" :style="{ width: `${audioProgress}%` }">
+                <div class="progress-thumb"></div>
+              </div>
+            </div>
+            <span class="audio-time">{{ formatAudioTime(duration) }}</span>
           </div>
-          <audio
-            ref="audioRef"
-            class="course-audio"
-            :src="course.audioFile"
-            controls
-            controlslist="nodownload"
-            preload="metadata"
-            @play="handleAudioPlay"
-          >
-            您的浏览器不支持音频播放
-          </audio>
+        </div>
+      </section>
+
+      <!-- 课程信息卡片 -->
+      <section class="info-card">
+        <div class="info-row">
+          <span v-if="course.author" class="info-inline-item">
+            <van-icon name="user-o" class="info-inline-icon" />
+            <span class="info-label">作者：</span>
+            <span class="info-inline-text">{{ course.author }}</span>
+          </span>
+          <span v-if="course.trainingName" class="info-inline-item">
+            <van-icon name="label-o" class="info-inline-icon" />
+            <span class="info-label">学修班：</span>
+            <span class="info-inline-text">{{ course.trainingName }}</span>
+          </span>
+        </div>
+        <div class="info-row">
+          <span class="info-inline-item">
+            <van-icon name="clock-o" class="info-inline-icon" />
+            <span class="info-label">已浏览：</span>
+            <span class="info-inline-text study-time">{{ studyTimeText }}</span>
+          </span>
+          <span class="info-inline-item">
+            <van-icon name="eye-o" class="info-inline-icon" />
+            <span class="info-label">共浏览：</span>
+            <span class="info-inline-text">{{ course.clickCount || 0 }}人次</span>
+          </span>
         </div>
       </section>
 
@@ -138,11 +157,11 @@
 </template>
 
 <script setup lang="ts">
-import { ref, onMounted, computed } from 'vue'
+import { ref, onMounted, onUnmounted, computed } from 'vue'
 import { useRouter, useRoute } from 'vue-router'
 import { showToast } from 'vant'
 import { MobileCourseApi, MobileCourseVO } from '@/api/fabaosi/mobile-course'
-import { getMobileToken, checkAndRedirectToLogin } from '@/utils/mobile-auth'
+import { getMobileToken, checkAndRedirectToLogin, getCurrentUser } from '@/utils/mobile-auth'
 
 defineOptions({ name: 'MobileCourseDetail' })
 
@@ -156,6 +175,27 @@ const checkinExpanded = ref(false)
 const studyNotes = ref('')
 const videoRef = ref<HTMLVideoElement | null>(null)
 const audioRef = ref<HTMLAudioElement | null>(null)
+
+// 浏览时长计时
+const studySeconds = ref(0)
+let studyTimer: number | null = null
+
+// 浏览记录ID
+const viewRecordId = ref<number | null>(null)
+
+// 音频控制
+const isAudioPlaying = ref(false)
+const currentTime = ref(0)
+const duration = ref(0)
+const audioProgress = computed(() => {
+  if (duration.value === 0) return 0
+  return (currentTime.value / duration.value) * 100
+})
+
+// 音频事件防抖
+let lastPlayEventTime = 0
+let lastPauseEventTime = 0
+const AUDIO_EVENT_DEBOUNCE_MS = 500 // 500毫秒内的事件视为重复触发
 
 // 课程类型映射
 const courseTypeMap: Record<string, string> = {
@@ -177,6 +217,39 @@ const displayContent = computed(() => {
   }
   return content
 })
+
+// 浏览时长文本格式化
+const studyTimeText = computed(() => {
+  const seconds = studySeconds.value
+  if (seconds < 60) {
+    return `${seconds}秒`
+  } else if (seconds < 3600) {
+    const minutes = Math.floor(seconds / 60)
+    const secs = seconds % 60
+    return `${minutes}分${secs}秒`
+  } else {
+    const hours = Math.floor(seconds / 3600)
+    const minutes = Math.floor((seconds % 3600) / 60)
+    const secs = seconds % 60
+    return `${hours}小时${minutes}分${secs}秒`
+  }
+})
+
+// 开始计时
+const startStudyTimer = () => {
+  if (studyTimer) return
+  studyTimer = window.setInterval(() => {
+    studySeconds.value++
+  }, 1000)
+}
+
+// 停止计时
+const stopStudyTimer = () => {
+  if (studyTimer) {
+    clearInterval(studyTimer)
+    studyTimer = null
+  }
+}
 
 const getCourseTypeLabel = (value?: string): string => {
   if (!value) return ''
@@ -210,6 +283,29 @@ const loadCourse = async () => {
   try {
     const data = await MobileCourseApi.getPublicDetail(id)
     course.value = data
+    
+    // 增加浏览人次（异步，不阻塞页面加载）
+    MobileCourseApi.incrementViewCount(id).catch(err => {
+      console.error('增加浏览人次失败:', err)
+    })
+    
+    // 创建浏览记录（IP地址由后端获取）
+    const currentUser = getCurrentUser()
+    const userId = currentUser?.userId || null
+    const userName = currentUser?.name || null
+    const userMobile = currentUser?.mobile || null
+    
+    try {
+      const recordId = await MobileCourseApi.createViewRecord({
+        courseId: id,
+        userId: userId || undefined,
+        userName: userName || undefined,
+        userMobile: userMobile || undefined
+      })
+      viewRecordId.value = recordId
+    } catch (error) {
+      console.error('创建浏览记录失败:', error)
+    }
   } catch (error) {
     console.error('加载课程详情失败:', error)
     showToast('加载课程详情失败')
@@ -223,7 +319,82 @@ const handleVideoPlay = () => {
 }
 
 const handleAudioPlay = () => {
-  // 音频播放时可以增加点击计数等操作
+  const now = Date.now()
+  if (now - lastPlayEventTime < AUDIO_EVENT_DEBOUNCE_MS) {
+    console.log('[音频防抖] 忽略过快的play事件')
+    return
+  }
+  lastPlayEventTime = now
+  isAudioPlaying.value = true
+  console.log('音频开始播放')
+}
+
+const handleAudioPause = () => {
+  const now = Date.now()
+  if (now - lastPauseEventTime < AUDIO_EVENT_DEBOUNCE_MS) {
+    console.log('[音频防抖] 忽略过快的pause事件')
+    return
+  }
+  lastPauseEventTime = now
+  isAudioPlaying.value = false
+  console.log('音频已暂停')
+}
+
+const handleAudioEnded = () => {
+  isAudioPlaying.value = false
+  currentTime.value = 0
+  console.log('音频播放结束')
+}
+
+const handleAudioTimeUpdate = (e: Event) => {
+  const audio = e.target as HTMLAudioElement
+  currentTime.value = audio.currentTime
+  if (!duration.value && audio.duration) {
+    duration.value = audio.duration
+  }
+}
+
+const handleAudioLoadedMetadata = (e: Event) => {
+  const audio = e.target as HTMLAudioElement
+  if (audio.duration && !isNaN(audio.duration)) {
+    duration.value = audio.duration
+    console.log('音频时长已加载:', formatAudioTime(audio.duration))
+  }
+}
+
+// 切换播放/暂停
+const toggleAudioPlay = () => {
+  const audio = audioRef.value
+  if (!audio) return
+  
+  if (isAudioPlaying.value) {
+    audio.pause()
+  } else {
+    audio.play().catch(err => {
+      console.error('播放失败:', err)
+    })
+  }
+}
+
+// 格式化音频时间
+const formatAudioTime = (seconds: number): string => {
+  if (!seconds || isNaN(seconds)) return '00:00'
+  const mins = Math.floor(seconds / 60)
+  const secs = Math.floor(seconds % 60)
+  return `${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')}`
+}
+
+// 跳转音频进度
+const seekAudio = (e: MouseEvent) => {
+  const audio = audioRef.value
+  if (!audio || !duration.value) return
+  
+  const progressBar = e.currentTarget as HTMLElement
+  const rect = progressBar.getBoundingClientRect()
+  const clickX = e.clientX - rect.left
+  const progress = clickX / rect.width
+  
+  audio.currentTime = progress * duration.value
 }
 
 // 切换打卡区域展开/收起
@@ -276,8 +447,64 @@ onMounted(async () => {
   const isLoggedIn = await checkAndRedirectToLogin(route.fullPath)
   if (!isLoggedIn) return
 
-  loadCourse()
+  await loadCourse()
+  // 开始浏览时长计时
+  startStudyTimer()
 })
+
+// 组件卸载时清理计时器并保存浏览记录
+onUnmounted(() => {
+  stopStudyTimer()
+  
+  // 保存浏览记录
+  if (viewRecordId.value && studySeconds.value > 0) {
+    MobileCourseApi.updateViewRecord(viewRecordId.value, studySeconds.value).catch(err => {
+      console.error('更新浏览记录失败:', err)
+    })
+  }
+  
+  // 移除事件监听
+  if (typeof document !== 'undefined') {
+    document.removeEventListener('visibilitychange', handleVisibilityChange)
+  }
+  if (typeof window !== 'undefined') {
+    window.removeEventListener('beforeunload', handleBeforeUnload)
+  }
+})
+
+// 监听页面可见性变化（用户切换标签页或最小化浏览器）
+const handleVisibilityChange = () => {
+  if (document.hidden) {
+    // 页面隐藏，停止计时并保存记录
+    stopStudyTimer()
+    if (viewRecordId.value && studySeconds.value > 0) {
+      MobileCourseApi.updateViewRecord(viewRecordId.value, studySeconds.value).catch(err => {
+        console.error('更新浏览记录失败:', err)
+      })
+    }
+  } else {
+    // 页面重新可见，继续计时
+    startStudyTimer()
+  }
+}
+
+// 监听页面卸载（关闭标签页、导航到其他页面）
+const handleBeforeUnload = () => {
+  if (viewRecordId.value && studySeconds.value > 0) {
+    // 使用sendBeacon确保请求能发送出去（即使页面关闭）
+    const baseUrl = import.meta.env.VITE_BASE_URL
+    const url = `${baseUrl}/app-api/fabaosi/course/view-record/update?recordId=${viewRecordId.value}&viewSeconds=${studySeconds.value}`
+    navigator.sendBeacon(url)
+  }
+}
+
+// 注册事件监听
+if (typeof document !== 'undefined') {
+  document.addEventListener('visibilitychange', handleVisibilityChange)
+}
+if (typeof window !== 'undefined') {
+  window.addEventListener('beforeunload', handleBeforeUnload)
+}
 </script>
 
 <style scoped lang="scss">
@@ -398,53 +625,86 @@ onMounted(async () => {
 
 // 信息卡片
 .info-card {
-  margin: -16px 12px 0;
+  margin: 0 12px;
   background: #fff;
   border-radius: 12px;
-  padding: 16px;
+  padding: 14px 16px;
   box-shadow: 0 2px 12px rgba(139, 119, 90, 0.1);
   position: relative;
   z-index: 3;
 }
 
-.info-item {
+.info-row {
   display: flex;
-  align-items: flex-start;
-  padding: 8px 0;
-
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  
   & + & {
+    margin-top: 10px;
+    padding-top: 10px;
     border-top: 1px solid #f2ede3;
   }
 }
 
-.info-icon {
-  margin-top: 2px;
-  margin-right: 10px;
-  color: #8b775a;
-  font-size: 18px;
-  flex-shrink: 0;
-}
-
-.info-content {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
+.info-inline-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 13px;
+  color: #5c4a3a;
+  white-space: nowrap;
+  flex-shrink: 1;
+  min-width: 0;
+  overflow: hidden;
+  flex: 1;
 }
 
 .info-label {
-  font-size: 12px;
   color: #b0a08a;
+  font-size: 12px;
+  flex-shrink: 0;
 }
 
-.info-value {
-  font-size: 14px;
-  color: #3d3226;
-  line-height: 20px;
+.info-inline-icon {
+  color: #8b775a;
+  font-size: 15px;
+  flex-shrink: 0;
+}
+
+.info-inline-text {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  
+  &.study-time {
+    color: #d4a24e;
+    font-weight: 600;
+  }
 }
 
 // 视频区域
 .video-section {
-  margin: 16px 12px 0;
+  margin: 0;
+  
+  &.video-top {
+    background: #000;
+    
+    .video-wrapper {
+      margin: 0;
+      border-radius: 0;
+    }
+  }
+}
+
+.video-title {
+  padding: 12px 16px;
+  margin: 0;
+  font-size: 18px;
+  font-weight: 700;
+  color: #3d3226;
+  line-height: 26px;
+  background: #fff;
 }
 
 .video-wrapper {
@@ -462,33 +722,114 @@ onMounted(async () => {
 
 // 音频区域
 .audio-section {
-  margin: 16px 12px 0;
+  margin: 0;
+  background: #faf7f1;
+  padding: 12px 16px;
+  border-bottom: 1px solid #e8ddcf;
 }
 
-.audio-player-wrapper {
+// 自定义音频控制条
+.audio-controls {
   display: flex;
   align-items: center;
   gap: 12px;
-  background: linear-gradient(135deg, #f5f0e6, #ebe0cd);
-  border-radius: 12px;
-  padding: 16px;
 }
 
-.audio-icon {
-  width: 48px;
-  height: 48px;
+.audio-play-btn {
+  width: 40px;
+  height: 40px;
   display: flex;
   align-items: center;
   justify-content: center;
-  background: #d4c5a9;
+  background: #d4a24e;
+  border: 2px solid #b98023;
   border-radius: 50%;
   color: #fff;
+  cursor: pointer;
   flex-shrink: 0;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.15);
+  transition: all 0.2s ease;
+  position: relative;
+  
+  &:hover {
+    background: #e5b35e;
+    transform: scale(1.05);
+    box-shadow: 0 3px 8px rgba(0, 0, 0, 0.2);
+  }
+  
+  &:active {
+    transform: scale(0.95);
+    box-shadow: 0 1px 3px rgba(0, 0, 0, 0.15);
+  }
+  
+  :deep(.van-icon) {
+    position: relative;
+    z-index: 1;
+    color: #fff !important;
+    filter: drop-shadow(0 1px 2px rgba(0, 0, 0, 0.3));
+  }
 }
 
-.course-audio {
+.audio-progress-section {
   flex: 1;
-  height: 36px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.audio-time {
+  font-size: 11px;
+  color: #8b775a;
+  font-family: 'SF Mono', 'Monaco', 'Inconsolata', monospace;
+  font-weight: 500;
+  flex-shrink: 0;
+  min-width: 38px;
+  text-align: center;
+  letter-spacing: 0.5px;
+}
+
+.audio-progress-bar {
+  flex: 1;
+  height: 6px;
+  background: #e5d5b8;
+  border-radius: 3px;
+  overflow: visible;
+  cursor: pointer;
+  position: relative;
+  box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.1);
+  transition: height 0.2s;
+  
+  &:hover {
+    height: 8px;
+  }
+  
+  &:hover .progress-thumb {
+    transform: translateY(-50%) scale(1.2);
+    box-shadow: 0 2px 4px rgba(0, 0, 0, 0.2);
+  }
+}
+
+.audio-progress-fill {
+  height: 100%;
+  background: #d4a24e;
+  border-radius: 3px;
+  transition: width 0.1s linear;
+  position: relative;
+}
+
+.progress-thumb {
+  position: absolute;
+  right: -6px;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 12px;
+  height: 12px;
+  background: #fff;
+  border: 2px solid #d4a24e;
+  border-radius: 50%;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.2);
+  transition: all 0.2s ease;
+  pointer-events: none;
 }
 
 // 内容区域
@@ -538,13 +879,13 @@ onMounted(async () => {
 
 .empty-content {
   text-align: center;
-  padding: 40px 0;
+  padding: 20px 0;
   color: #b0a08a;
   font-size: 14px;
 }
 
 .bottom-spacer {
-  height: 80px;
+  height: 20px;
 }
 
 // 底部固定打卡区域

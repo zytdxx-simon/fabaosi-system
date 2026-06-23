@@ -144,7 +144,7 @@ public class MobileFormSubmissionController {
     }
 
     @GetMapping("/training-form")
-    @Operation(summary = "获取培训报名表单（公开接口，用于移动端培训报名）")
+    @Operation(summary = "获取学修报名表单（公开接口，用于移动端学修报名）")
     public CommonResult<FormDetailRespVO> getTrainingForm() {
         // 根据form_type='TrainingType'动态查找表单，不需要写死ID
         return success(formService.getFormDetailByType("TrainingType"));

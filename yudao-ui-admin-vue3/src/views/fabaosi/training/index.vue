@@ -18,6 +18,12 @@
           <el-option label="停用" value="DISABLE" />
         </el-select>
       </el-form-item>
+      <el-form-item label="报名状态" prop="openRegistration">
+        <el-select v-model="queryParams.openRegistration" class="!w-200px" clearable placeholder="请选择">
+          <el-option label="开放报名" value="OPEN" />
+          <el-option label="关闭报名" value="CLOSED" />
+        </el-select>
+      </el-form-item>
       <el-form-item>
         <el-button @click="handleQuery"><Icon class="mr-5px" icon="ep:search" />搜索</el-button>
         <el-button @click="resetQuery"><Icon class="mr-5px" icon="ep:refresh" />重置</el-button>
@@ -37,8 +43,8 @@
       <el-table-column align="center" label="标题" prop="title" min-width="140" />
       <el-table-column align="center" label="副标题" prop="subtitle" min-width="120" />
       <el-table-column align="center" label="级别" prop="level" width="90" />
-      <el-table-column align="center" label="培训时长" prop="duration" width="100" />
-      <el-table-column align="center" label="培训周期" prop="schedule" width="150" />
+      <el-table-column align="center" label="学修时长" prop="duration" width="100" />
+      <el-table-column align="center" label="学修周期" prop="schedule" width="150" />
       <el-table-column align="center" label="人数限制" prop="maxParticipants" width="90" />
       <el-table-column align="center" label="已报名" prop="currentParticipants" width="80" />
       <el-table-column align="center" label="主题色" prop="theme" width="80">
@@ -57,6 +63,12 @@
         <template #default="scope">
           <el-tag v-if="scope.row.status === 'ENABLE'" type="success">启用</el-tag>
           <el-tag v-else-if="scope.row.status === 'DISABLE'" type="danger">停用</el-tag>
+        </template>
+      </el-table-column>
+      <el-table-column align="center" label="报名状态" width="100">
+        <template #default="scope">
+          <el-tag v-if="scope.row.openRegistration === 'OPEN'" type="success">开放报名</el-tag>
+          <el-tag v-else-if="scope.row.openRegistration === 'CLOSED'" type="info">关闭报名</el-tag>
         </template>
       </el-table-column>
       <el-table-column align="center" label="创建时间" prop="createTime" width="160" :formatter="dateFormatter" />
@@ -98,7 +110,8 @@ const queryParams = reactive({
   pageSize: 10,
   title: undefined as string | undefined,
   level: undefined as string | undefined,
-  status: undefined as string | undefined
+  status: undefined as string | undefined,
+  openRegistration: undefined as string | undefined
 })
 
 const getList = async () => {
@@ -126,14 +139,14 @@ const formRef = ref()
 const openForm = (type: string, id?: number) => formRef.value.open(type, id)
 
 const submissionListDialogRef = ref()
-const openSubmissionList = (row: TrainingVO) => {
+  const openSubmissionList = (row: TrainingVO) => {
   submissionListDialogRef.value?.open(row, 'training', '报名')
 }
 
 const handleUpdateStatus = async (id: number, status: string) => {
   const statusText = status === 'ENABLE' ? '启用' : '停用'
   try {
-    await ElMessageBox.confirm(`确认${statusText}该培训课程？`, '提示', {
+    await ElMessageBox.confirm(`确认${statusText}该学修课程？`, '提示', {
       confirmButtonText: '确定',
       cancelButtonText: '取消',
       type: 'warning'

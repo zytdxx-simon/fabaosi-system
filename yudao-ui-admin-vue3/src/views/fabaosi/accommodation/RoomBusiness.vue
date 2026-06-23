@@ -70,7 +70,7 @@
           </div>
           <div class="stat-card card-room card-reserved">
             <span class="sc-val">{{ todayStats.reservedRooms || 0 }}</span>
-            <span class="sc-lbl">已预定</span>
+            <span class="sc-lbl">已预订</span>
           </div>
         </div>
       </div>
@@ -87,7 +87,7 @@
         <span class="pill pill-vac" :class="{ active: filterStatus === BED_STATUS.VACANT }"
           @click="setFilter(BED_STATUS.VACANT)">空房</span>
         <span class="pill pill-res" :class="{ active: filterStatus === BED_STATUS.RESERVED }"
-          @click="setFilter(BED_STATUS.RESERVED)">已预定</span>
+          @click="setFilter(BED_STATUS.RESERVED)">已预订</span>
       </div>
 
       <div class="room-list">
@@ -172,9 +172,9 @@
               <span class="cal-tag cal-vacant">空闲{{ cell.stats.vacantBeds }}</span>
               <span class="cal-tag cal-dirty">待打扫{{ cell.stats.dirtyBeds }}</span>
             </div>
-            <!-- 第二行：预定z, 在住a -->
+            <!-- 第二行：预订z, 在住a -->
             <div class="cal-row cal-bed-row-line">
-              <span class="cal-tag cal-reserved">预定{{ cell.stats.reservedBeds }}</span>
+              <span class="cal-tag cal-reserved">预订{{ cell.stats.reservedBeds }}</span>
               <span class="cal-tag cal-occupied">在住{{ cell.stats.occupiedBeds }}</span>
             </div>
             <!-- 人数统计 -->
@@ -594,16 +594,16 @@ async function openCalendar() {
   await loadMonthlyStats()
 }
 
-// 手动执行快照刷新
+// 手动执行刷新 - 直接刷新当前页面数据
 async function handleGenerateSnapshot() {
   snapshotLoading.value = true
   try {
-    await RoomBusinessApi.generateSnapshot()
-    ElMessage.success('刷新完成')
+    // 直接刷新当前选中日期的所有数据
     await loadTodayData()
     await loadMonthlyStats()
+    ElMessage.success('刷新完成')
   } catch (e) {
-    ElMessage.error('执行失败，请稍后重试')
+    ElMessage.error('刷新失败，请稍后重试')
   } finally {
     snapshotLoading.value = false
   }
@@ -858,7 +858,7 @@ const handleAddResident = async () => {
 
 // 操作：退订
 async function handleCancelReservation(bedId: number) {
-  await ElMessageBox.confirm('确认退订该预定？', '退订确认')
+  await ElMessageBox.confirm('确认退订该预订？', '退订确认')
   await RoomBusinessApi.cancelReservation(bedId)
   ElMessage.success('退订成功')
   await loadRoomList()
@@ -867,7 +867,7 @@ async function handleCancelReservation(bedId: number) {
 
 // 操作：已预订入住
 async function handleReservedCheckIn(bedId: number) {
-  await ElMessageBox.confirm('确认将预定床位转为入住？', '入住确认')
+  await ElMessageBox.confirm('确认将预订床位转为入住？', '入住确认')
   await RoomBusinessApi.reservedCheckIn(bedId)
   ElMessage.success('入住成功')
   await loadRoomList()

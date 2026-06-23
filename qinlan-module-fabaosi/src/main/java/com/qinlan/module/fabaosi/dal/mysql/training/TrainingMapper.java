@@ -8,7 +8,7 @@ import com.qinlan.module.fabaosi.dal.dataobject.training.TrainingDO;
 import org.apache.ibatis.annotations.Mapper;
 
 /**
- * 培训课程 Mapper
+ * 学修课程 Mapper
  *
  * @author fabaosi
  */

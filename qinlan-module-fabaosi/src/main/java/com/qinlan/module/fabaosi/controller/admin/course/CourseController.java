@@ -231,12 +231,13 @@ public class CourseController {
         respVO.setPublishTime(course.getPublishTime());
         respVO.setCoverImage(course.getCoverImage());
         respVO.setAudioFile(course.getAudioFile());
+        respVO.setCourseDuration(course.getCourseDuration());
         respVO.setContent(course.getContent());
         respVO.setClickCount(course.getClickCount());
         respVO.setStatus(course.getStatus());
         respVO.setCreateTime(course.getCreateTime());
 
-        // 查询培训班名称
+        // 查询学修班名称
         if (course.getTrainingId() != null) {
             TrainingDO training = trainingMapper.selectById(course.getTrainingId());
             if (training != null) {
@@ -252,7 +253,7 @@ public class CourseController {
             return java.util.Collections.emptyList();
         }
 
-        // 批量查询培训班信息
+        // 批量查询学修班信息
         List<Long> trainingIds = list.stream()
                 .map(CourseDO::getTrainingId)
                 .filter(id -> id != null)

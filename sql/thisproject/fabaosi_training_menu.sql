@@ -1,5 +1,5 @@
 -- ----------------------------
--- 培训管理菜单权限配置
+-- 学修管理菜单权限配置
 -- ----------------------------
 
 -- 获取父菜单ID(活动管理目录，ID=5986)
@@ -9,7 +9,7 @@ SET @parent_menu_id = 5986;
 SELECT IF(@parent_menu_id IS NULL, 'ERROR: 活动管理菜单不存在', 'OK: 找到活动管理菜单') AS result;
 
 -- ----------------------------
--- 1. 创建培训管理菜单
+-- 1. 创建学修管理菜单
 -- ----------------------------
 INSERT INTO system_menu (
     name, permission, type, sort, parent_id, 
@@ -17,16 +17,16 @@ INSERT INTO system_menu (
     visible, keep_alive, always_show, 
     creator, create_time, updater, update_time, deleted
 )
-SELECT '培训管理', '', 2, 10, @parent_menu_id,
+SELECT '学修管理', '', 2, 10, @parent_menu_id,
        'training', 'ep:reading', 'fabaosi/training/index', 0, 'FabaosiTraining',
        b'1', b'1', b'0',
        'admin', NOW(), 'admin', NOW(), b'0'
 WHERE NOT EXISTS (
-    SELECT 1 FROM system_menu WHERE name = '培训管理' AND parent_id = @parent_menu_id AND deleted = b'0'
+    SELECT 1 FROM system_menu WHERE name = '学修管理' AND parent_id = @parent_menu_id AND deleted = b'0'
 );
 
 -- 获取刚创建的菜单ID
-SET @menu_id = (SELECT id FROM system_menu WHERE name = '培训管理' AND parent_id = @parent_menu_id AND deleted = b'0' LIMIT 1);
+SET @menu_id = (SELECT id FROM system_menu WHERE name = '学修管理' AND parent_id = @parent_menu_id AND deleted = b'0' LIMIT 1);
 
 -- ----------------------------
 -- 2. 创建按钮权限
@@ -39,7 +39,7 @@ INSERT INTO system_menu (
     visible, keep_alive, always_show, 
     creator, create_time, updater, update_time, deleted
 )
-SELECT '培训管理查询', 'fabaosi:training:query', 3, 1, @menu_id,
+SELECT '学修管理查询', 'fabaosi:training:query', 3, 1, @menu_id,
        '', '', '', 0, '',
        b'1', b'1', b'0',
        'admin', NOW(), 'admin', NOW(), b'0'
@@ -54,7 +54,7 @@ INSERT INTO system_menu (
     visible, keep_alive, always_show, 
     creator, create_time, updater, update_time, deleted
 )
-SELECT '培训管理新增', 'fabaosi:training:create', 3, 2, @menu_id,
+SELECT '学修管理新增', 'fabaosi:training:create', 3, 2, @menu_id,
        '', '', '', 0, '',
        b'1', b'1', b'0',
        'admin', NOW(), 'admin', NOW(), b'0'
@@ -69,7 +69,7 @@ INSERT INTO system_menu (
     visible, keep_alive, always_show, 
     creator, create_time, updater, update_time, deleted
 )
-SELECT '培训管理修改', 'fabaosi:training:update', 3, 3, @menu_id,
+SELECT '学修管理修改', 'fabaosi:training:update', 3, 3, @menu_id,
        '', '', '', 0, '',
        b'1', b'1', b'0',
        'admin', NOW(), 'admin', NOW(), b'0'
@@ -84,7 +84,7 @@ INSERT INTO system_menu (
     visible, keep_alive, always_show, 
     creator, create_time, updater, update_time, deleted
 )
-SELECT '培训管理删除', 'fabaosi:training:delete', 3, 4, @menu_id,
+SELECT '学修管理删除', 'fabaosi:training:delete', 3, 4, @menu_id,
        '', '', '', 0, '',
        b'1', b'1', b'0',
        'admin', NOW(), 'admin', NOW(), b'0'
@@ -142,4 +142,4 @@ WHERE rm.role_id = @super_admin_role_id
   AND m.deleted = b'0'
 ORDER BY m.type, m.sort;
 
-SELECT '培训管理菜单权限配置完成！请退出后台重新登录以刷新权限缓存。' AS message;
+SELECT '学修管理菜单权限配置完成！请退出后台重新登录以刷新权限缓存。' AS message;

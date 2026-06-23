@@ -11,7 +11,7 @@
         <div class="path-steps">
           <template v-for="(step, index) in studyPath" :key="step.name">
             <div class="path-step">
-              <span class="step-dot" :class="{ active: index === 0 }">{{ step.index }}</span>
+              <span class="step-dot">{{ step.index }}</span>
               <span class="step-name">{{ step.name }}</span>
             </div>
             <van-icon v-if="index < studyPath.length - 1" class="step-arrow" name="arrow" />
@@ -64,12 +64,12 @@
           </div>
         </article>
 
-        <div v-if="!loading && courses.length === 0" class="empty-tip">暂无培训课程</div>
+        <div v-if="!loading && courses.length === 0" class="empty-tip">暂无学修课程</div>
       </section>
 
       <section class="notice-card">
         <strong>报名须知：</strong>
-        <span>培训班实行阶梯制学习，建议从净缘班开始。特殊情况可联系客堂咨询。</span>
+        <span>学修班实行阶梯制学习，建议从净缘班开始。特殊情况可联系客堂咨询。</span>
       </section>
     </main>
 
@@ -101,10 +101,12 @@ const studyPath = [
 // 加载课程列表
 const loadCourses = async () => {
   loading.value = true
+  // 清空报名状态，避免缓存导致的状态错误
+  Object.keys(submittedMap).forEach(key => delete submittedMap[Number(key)])
   try {
     courses.value = await MobileRecruitmentApi.getTrainingPublicList()
   } catch (error) {
-    console.error('加载培训课程失败:', error)
+    console.error('加载学修课程失败:', error)
   } finally {
     loading.value = false
   }
@@ -190,7 +192,6 @@ onMounted(async () => {
   font-size: 14px; font-weight: 700; line-height: 1;
   color: #6f5f52; background: #f2ede5; border-radius: 50%;
   align-items: center; justify-content: center;
-  &.active { color: #fff; background: #a54d04; }
 }
 
 .step-name  { margin-top: 9px; font-size: 12px; line-height: 16px; color: #6c5b4d; }

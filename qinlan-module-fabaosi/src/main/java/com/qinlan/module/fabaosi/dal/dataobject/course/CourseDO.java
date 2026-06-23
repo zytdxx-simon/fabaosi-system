@@ -40,7 +40,7 @@ public class CourseDO extends BaseDO {
     private String author;
 
     /**
-     * 所属培训班ID
+     * 所属学修班ID
      */
     private Long trainingId;
 
@@ -65,6 +65,11 @@ public class CourseDO extends BaseDO {
     private String audioFile;
 
     /**
+     * 课程时长（秒）
+     */
+    private Integer courseDuration;
+
+    /**
      * 图文内容（富文本）
      */
     private String content;
@@ -73,6 +78,11 @@ public class CourseDO extends BaseDO {
      * 点击数
      */
     private Integer clickCount;
+
+    /**
+     * 浏览人次
+     */
+    private Integer viewCount;
 
     /**
      * 状态（ENABLE-启用 / DISABLE-停用）

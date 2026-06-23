@@ -32,7 +32,7 @@ const props = defineProps({
   directory: propTypes.string.def('editor-default')
 })
 
-const emit = defineEmits(['change', 'update:modelValue'])
+const emit = defineEmits(['change', 'update:modelValue', 'video-duration-change'])
 
 // 使用项目的上传方法，实现逐个文件上传
 const { httpRequest: imageHttpRequest } = useUpload(`${props.directory}-image`)
@@ -56,6 +56,23 @@ const stopUploading = () => {
   if (uploadingTimer) {
     clearInterval(uploadingTimer)
     uploadingTimer = null
+  }
+}
+
+// 计算视频时长（秒）
+const calculateVideoDuration = (url: string) => {
+  const video = document.createElement('video')
+  video.preload = 'metadata'
+  video.crossOrigin = 'anonymous'
+  video.src = url
+  video.onloadedmetadata = () => {
+    const durationInSeconds = video.duration
+    if (durationInSeconds && isFinite(durationInSeconds)) {
+      emit('video-duration-change', Math.ceil(durationInSeconds))
+    }
+  }
+  video.onerror = () => {
+    console.error('视频文件加载失败，无法计算时长')
   }
 }
 
@@ -192,6 +209,9 @@ const editorConfig = computed((): IEditorConfig => {
               const url = (res as any).data?.data || (res as any).data
               insertFn(url, 'mp4', url)
               ElMessage.success('视频上传成功')
+              
+              // 计算视频时长
+              calculateVideoDuration(url)
             } catch (error: any) {
               ElMessage.error(error.msg || '视频上传失败')
               console.error('Upload error:', error)

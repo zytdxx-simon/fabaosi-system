@@ -150,7 +150,7 @@
                             <span v-if="bed.status === BED_STATUS.VACANT" class="status-text status-available">空闲</span>
                             <span v-else-if="bed.status === BED_STATUS.OCCUPIED" class="status-text status-occupied">{{ bed.currentResidentName || '已入住' }}</span>
                             <span v-else-if="bed.status === BED_STATUS.DIRTY" class="status-text status-dirty">待打扫</span>
-                            <span v-else-if="bed.status === BED_STATUS.RESERVED" class="status-text status-reserved">已预定</span>
+                            <span v-else-if="bed.status === BED_STATUS.RESERVED" class="status-text status-reserved">已预订</span>
                             <span v-else class="status-text status-disabled">停用</span>
                           </div>
                         </div>
@@ -235,7 +235,7 @@
                         <span v-if="bed.status === BED_STATUS.VACANT" class="status-text status-available">空闲</span>
                         <span v-else-if="bed.status === BED_STATUS.OCCUPIED" class="status-text status-occupied">{{ bed.currentResidentName || '已入住' }}</span>
                         <span v-else-if="bed.status === BED_STATUS.DIRTY" class="status-text status-dirty">待打扫</span>
-                        <span v-else-if="bed.status === BED_STATUS.RESERVED" class="status-text status-reserved">已预定</span>
+                        <span v-else-if="bed.status === BED_STATUS.RESERVED" class="status-text status-reserved">已预订</span>
                         <span v-else class="status-text status-disabled">停用</span>
                       </div>
                     </div>
@@ -296,7 +296,7 @@
             <el-table-column label="状态" width="80" align="center">
               <template #default="{ row }">
                 <el-tag :type="row.status === BED_STATUS.VACANT ? 'success' : row.status === BED_STATUS.OCCUPIED ? 'warning' : row.status === BED_STATUS.DIRTY ? 'danger' : row.status === BED_STATUS.RESERVED ? 'info' : 'info'" size="small">
-                  {{ row.status === BED_STATUS.VACANT ? '空闲' : row.status === BED_STATUS.OCCUPIED ? '已入住' : row.status === BED_STATUS.DIRTY ? '待打扫' : row.status === BED_STATUS.RESERVED ? '已预定' : '停用' }}
+                  {{ row.status === BED_STATUS.VACANT ? '空闲' : row.status === BED_STATUS.OCCUPIED ? '已入住' : row.status === BED_STATUS.DIRTY ? '待打扫' : row.status === BED_STATUS.RESERVED ? '已预订' : '停用' }}
                 </el-tag>
               </template>
             </el-table-column>
@@ -447,7 +447,7 @@
         <el-table-column label="状态" width="100">
           <template #default="{ row }">
             <el-tag :type="row.status === BED_STATUS.VACANT ? 'success' : row.status === BED_STATUS.OCCUPIED ? 'warning' : row.status === BED_STATUS.DIRTY ? 'danger' : row.status === BED_STATUS.RESERVED ? 'info' : 'info'" size="small">
-              {{ row.status === BED_STATUS.VACANT ? '空闲' : row.status === BED_STATUS.OCCUPIED ? '在住' : row.status === BED_STATUS.DIRTY ? '待打扫' : row.status === BED_STATUS.RESERVED ? '已预定' : '停用' }}
+              {{ row.status === BED_STATUS.VACANT ? '空闲' : row.status === BED_STATUS.OCCUPIED ? '在住' : row.status === BED_STATUS.DIRTY ? '待打扫' : row.status === BED_STATUS.RESERVED ? '已预订' : '停用' }}
             </el-tag>
           </template>
         </el-table-column>
@@ -2466,7 +2466,7 @@ onMounted(() => {
               }
 
               .status-reserved {
-                color: #909399; // 灰色 - 已预定
+                color: #909399; // 灰色 - 已预订
               }
 
               .status-disabled {

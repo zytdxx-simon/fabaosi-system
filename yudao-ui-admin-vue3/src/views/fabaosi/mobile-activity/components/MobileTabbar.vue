@@ -2,7 +2,7 @@
   <van-tabbar :model-value="active" :placeholder="false" active-color="#a64d08" inactive-color="#6f5f52" @change="onChange">
     <van-tabbar-item icon="calendar-o" name="/mobile/activity/list">活动</van-tabbar-item>
     <van-tabbar-item icon="fire-o" name="/mobile/buddhism">佛事</van-tabbar-item>
-    <van-tabbar-item icon="bookmark-o" name="/mobile/training">培训</van-tabbar-item>
+    <van-tabbar-item icon="bookmark-o" name="/mobile/training">学修</van-tabbar-item>
     <van-tabbar-item icon="friends-o" name="/mobile/recruit">招聘</van-tabbar-item>
     <van-tabbar-item icon="contact" name="/mobile/profile">我的</van-tabbar-item>
   </van-tabbar>

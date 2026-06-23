@@ -9,44 +9,44 @@ import javax.validation.Valid;
 import java.util.List;
 
 /**
- * 培训课程 Service 接口
+ * 学修课程 Service 接口
  *
  * @author fabaosi
  */
 public interface TrainingService {
 
     /**
-     * 创建培训课程
+     * 创建学修课程
      */
     Long createTraining(@Valid TrainingSaveReqVO createReqVO);
 
     /**
-     * 更新培训课程
+     * 更新学修课程
      */
     void updateTraining(@Valid TrainingSaveReqVO updateReqVO);
 
     /**
-     * 删除培训课程
+     * 删除学修课程
      */
     void deleteTraining(Long id);
 
     /**
-     * 获得培训课程
+     * 获得学修课程
      */
     TrainingDO getTraining(Long id);
 
     /**
-     * 获得培训课程分页
+     * 获得学修课程分页
      */
     PageResult<TrainingDO> getTrainingPage(TrainingPageReqVO pageReqVO);
 
     /**
-     * 更新培训课程状态（启用/停用）
+     * 更新学修课程状态（启用/停用）
      */
     void updateTrainingStatus(Long id, String status);
 
     /**
-     * 获取公开培训列表（仅启用，按排序号排序）
+     * 获取公开学修列表（仅启用，按排序号排序）
      */
     List<TrainingDO> getPublicTrainingList();
 

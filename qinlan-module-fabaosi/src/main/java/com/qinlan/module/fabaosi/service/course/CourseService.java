@@ -41,4 +41,19 @@ public interface CourseService {
      * 更新课程状态
      */
     void updateCourseStatus(Long id, String status);
+
+    /**
+     * 增加课程浏览人次
+     */
+    void incrementViewCount(Long id);
+
+    /**
+     * 创建课程浏览记录
+     */
+    Long createViewRecord(Long courseId, Long userId, String userName, String userMobile, String ipAddress);
+
+    /**
+     * 更新课程浏览记录（离开时调用）
+     */
+    void updateViewRecord(Long recordId, Integer viewSeconds);
 }

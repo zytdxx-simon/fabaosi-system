@@ -15,6 +15,7 @@ export interface TrainingVO {
   formId?: number
   formName?: string
   status?: string
+  openRegistration?: string
   createTime?: string
 }
 
@@ -26,34 +27,34 @@ export interface TrainingPageReqVO {
   status?: string
 }
 
-// 培训课程 API
+// 学修课程 API
 export const TrainingApi = {
-  // 查询培训课程分页
+  // 查询学修课程分页
   getTrainingPage: async (params: TrainingPageReqVO) => {
     return await request.get({ url: '/fabaosi/training/page', params })
   },
 
-  // 查询培训课程详情
+  // 查询学修课程详情
   getTraining: async (id: number) => {
     return await request.get({ url: `/fabaosi/training/get?id=${id}` })
   },
 
-  // 新增培训课程
+  // 新增学修课程
   createTraining: async (data: TrainingVO) => {
     return await request.post({ url: '/fabaosi/training/create', data })
   },
 
-  // 修改培训课程
+  // 修改学修课程
   updateTraining: async (data: TrainingVO) => {
     return await request.put({ url: '/fabaosi/training/update', data })
   },
 
-  // 删除培训课程
+  // 删除学修课程
   deleteTraining: async (id: number) => {
     return await request.delete({ url: `/fabaosi/training/delete?id=${id}` })
   },
 
-  // 更新培训课程状态
+  // 更新学修课程状态
   updateStatus: async (id: number, status: string) => {
     return await request.put({ url: '/fabaosi/training/update-status', params: { id, status } })
   }

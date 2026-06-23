@@ -25,7 +25,7 @@ import java.util.stream.Collectors;
 
 import static cn.iocoder.yudao.framework.common.pojo.CommonResult.success;
 
-@Tag(name = "管理后台 - 培训课程")
+@Tag(name = "管理后台 - 学修课程")
 @RestController
 @RequestMapping("/fabaosi/training")
 @Validated
@@ -38,14 +38,14 @@ public class TrainingController {
     private FormMapper formMapper;
 
     @PostMapping("/create")
-    @Operation(summary = "创建培训课程")
+    @Operation(summary = "创建学修课程")
     @PreAuthorize("@ss.hasPermission('fabaosi:training:create')")
     public CommonResult<Long> createTraining(@Valid @RequestBody TrainingSaveReqVO createReqVO) {
         return success(trainingService.createTraining(createReqVO));
     }
 
     @PutMapping("/update")
-    @Operation(summary = "更新培训课程")
+    @Operation(summary = "更新学修课程")
     @PreAuthorize("@ss.hasPermission('fabaosi:training:update')")
     public CommonResult<Boolean> updateTraining(@Valid @RequestBody TrainingSaveReqVO updateReqVO) {
         trainingService.updateTraining(updateReqVO);
@@ -53,7 +53,7 @@ public class TrainingController {
     }
 
     @DeleteMapping("/delete")
-    @Operation(summary = "删除培训课程")
+    @Operation(summary = "删除学修课程")
     @Parameter(name = "id", description = "编号", required = true)
     @PreAuthorize("@ss.hasPermission('fabaosi:training:delete')")
     public CommonResult<Boolean> deleteTraining(@RequestParam("id") Long id) {
@@ -62,7 +62,7 @@ public class TrainingController {
     }
 
     @GetMapping("/get")
-    @Operation(summary = "获得培训课程")
+    @Operation(summary = "获得学修课程")
     @Parameter(name = "id", description = "编号", required = true, example = "1")
     @PreAuthorize("@ss.hasPermission('fabaosi:training:query')")
     public CommonResult<TrainingRespVO> getTraining(@RequestParam("id") Long id) {
@@ -72,7 +72,7 @@ public class TrainingController {
     }
 
     @GetMapping("/page")
-    @Operation(summary = "获得培训课程分页")
+    @Operation(summary = "获得学修课程分页")
     @PreAuthorize("@ss.hasPermission('fabaosi:training:query')")
     public CommonResult<PageResult<TrainingRespVO>> getTrainingPage(@Valid TrainingPageReqVO pageReqVO) {
         PageResult<TrainingDO> pageResult = trainingService.getTrainingPage(pageReqVO);
@@ -83,7 +83,7 @@ public class TrainingController {
     }
 
     @PutMapping("/update-status")
-    @Operation(summary = "更新培训课程状态（启用/停用）")
+    @Operation(summary = "更新学修课程状态（启用/停用）")
     @PreAuthorize("@ss.hasPermission('fabaosi:training:update')")
     public CommonResult<Boolean> updateTrainingStatus(@RequestParam("id") Long id,
                                                        @RequestParam("status") String status) {
@@ -109,6 +109,7 @@ public class TrainingController {
         respVO.setSort(training.getSort());
         respVO.setFormId(training.getFormId());
         respVO.setStatus(training.getStatus());
+        respVO.setOpenRegistration(training.getOpenRegistration());
         respVO.setCreateTime(training.getCreateTime());
 
         // 查询表单名称

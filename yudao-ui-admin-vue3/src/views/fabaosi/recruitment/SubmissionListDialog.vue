@@ -747,7 +747,7 @@ const handleDownloadTemplate = async () => {
   }
   try {
     const data = await FormSubmissionApi.downloadTemplate(queryParams.formId)
-    download.excel(data, `${recruitmentData.value?.title || '培训'}_导入模板.xls`)
+    download.excel(data, `${recruitmentData.value?.title || '学修'}_导入模板.xls`)
     ElMessage.success('模板下载成功')
   } catch (error) {
     console.error('下载模板失败:', error)

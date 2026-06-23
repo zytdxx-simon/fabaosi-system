@@ -3,7 +3,7 @@ CREATE TABLE IF NOT EXISTS `fabaosi_course` (
   `id` bigint NOT NULL AUTO_INCREMENT COMMENT '编号',
   `title` varchar(200) NOT NULL COMMENT '标题',
   `author` varchar(100) DEFAULT NULL COMMENT '作者',
-  `training_id` bigint DEFAULT NULL COMMENT '所属培训班ID',
+  `training_id` bigint DEFAULT NULL COMMENT '所属学修班ID',
   `course_type` varchar(20) NOT NULL COMMENT '课程类型（LECTURE/讲义, AUDIO/音频, VIDEO/视频, ARTICLE/文章）',
   `publish_time` datetime DEFAULT NULL COMMENT '发布时间',
   `cover_image` varchar(500) DEFAULT NULL COMMENT '封面图片URL',

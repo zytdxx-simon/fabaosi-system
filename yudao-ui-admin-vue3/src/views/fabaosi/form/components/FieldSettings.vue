@@ -40,12 +40,26 @@ const props = defineProps<{ item: FormDetailFieldVO | null }>()
 const emit = defineEmits<{ (e: 'update:item', v: FormDetailFieldVO | null): void }>()
 
 const local = reactive<any>({})
+let isUpdating = false // 标记是否正在更新中
 
 watch(
   () => props.item,
-  (v) => {
-    Object.keys(local).forEach((k) => delete local[k])
-    if (v) Object.assign(local, v)
+  (v, oldV) => {
+    // 如果是自己触发的更新，不重新初始化
+    if (isUpdating) {
+      isUpdating = false
+      return
+    }
+    
+    // 判断是否是切换了不同的字段（通过 uniqueKey 或 fieldCode 判断）
+    const oldKey = oldV ? (oldV.uniqueKey || oldV.fieldCode) : null
+    const newKey = v ? (v.uniqueKey || v.fieldCode) : null
+    
+    // 只有切换字段时才重新初始化 local
+    if (oldKey !== newKey) {
+      Object.keys(local).forEach((k) => delete local[k])
+      if (v) Object.assign(local, v)
+    }
   },
   { immediate: true, deep: false }
 )
@@ -53,6 +67,7 @@ watch(
 // 使用 blur 事件或其他用户交互事件来触发更新，而不是深度 watch
 const updateField = (field: string, value: any) => {
   if (props.item) {
+    isUpdating = true // 标记正在更新，防止 watch 重新初始化
     emit('update:item', {
       ...props.item,
       [field]: value

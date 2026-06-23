@@ -114,7 +114,7 @@ const routes: RouteRecordRaw[] = [
         name: 'MobileTraining',
         component: () => import('@/views/fabaosi/mobile-activity/training.vue'),
         meta: {
-          title: '培训',
+          title: '学修',
           requiresAuth: false,  // 页面内部会检查移动端token
           keepAlive: false
         }
@@ -124,7 +124,7 @@ const routes: RouteRecordRaw[] = [
         name: 'MobileTrainingDetail',
         component: () => import('@/views/fabaosi/mobile-activity/training-detail.vue'),
         meta: {
-          title: '培训详情',
+          title: '学修详情',
           requiresAuth: false,
           keepAlive: false
         }

@@ -5,7 +5,7 @@ import lombok.Data;
 
 import java.time.LocalDateTime;
 
-@Schema(description = "管理后台 - 培训课程 Response VO")
+@Schema(description = "管理后台 - 学修课程 Response VO")
 @Data
 public class TrainingRespVO {
 
@@ -21,10 +21,10 @@ public class TrainingRespVO {
     @Schema(description = "详细介绍/内容")
     private String description;
 
-    @Schema(description = "培训时长")
+    @Schema(description = "学修时长")
     private String duration;
 
-    @Schema(description = "培训周期/时间")
+    @Schema(description = "学修周期/时间")
     private String schedule;
 
     @Schema(description = "人数限制")
@@ -50,6 +50,9 @@ public class TrainingRespVO {
 
     @Schema(description = "状态")
     private String status;
+
+    @Schema(description = "是否开放报名（OPEN-开放 / CLOSED-关闭）")
+    private String openRegistration;
 
     @Schema(description = "创建时间")
     private LocalDateTime createTime;

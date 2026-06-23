@@ -38,7 +38,7 @@
         </el-col>
       </el-row>
       
-      <!-- 3. 发布时间、所属培训班 -->
+      <!-- 3. 发布时间、所属学修班 -->
       <el-row :gutter="16">
         <el-col :span="12">
           <el-form-item label="发布时间" prop="publishTime">
@@ -54,10 +54,10 @@
           </el-form-item>
         </el-col>
         <el-col :span="12">
-          <el-form-item label="所属培训班" prop="trainingId">
+          <el-form-item label="所属学修班" prop="trainingId">
             <el-select
               v-model="formData.trainingId"
-              placeholder="请选择培训班"
+              placeholder="请选择学修班"
               filterable
               class="!w-100%"
             >
@@ -87,6 +87,28 @@
         />
       </el-form-item>
       
+      <!-- 5.1 课程时长 -->
+      <el-form-item label="课程时长" prop="courseDuration">
+        <div style="display: flex; align-items: center; gap: 8px;">
+          <el-input-number
+            v-model="formData.courseDuration"
+            :min="0"
+            :max="999999"
+            :step="1"
+            :precision="0"
+            placeholder="请输入课程时长"
+            style="width: 200px"
+          />
+          <span class="unit-text">（秒）</span>
+          <span v-if="formData.courseDuration && formData.courseDuration >= 60" class="ml-10px text-primary">
+            即 {{ formatDuration(formData.courseDuration) }}
+          </span>
+          <span v-else-if="formData.courseType === 'AUDIO' || formData.courseType === 'VIDEO'" class="text-gray-400 text-xs">
+            上传{{ formData.courseType === 'AUDIO' ? '音频' : '视频' }}后自动计算
+          </span>
+        </div>
+      </el-form-item>
+      
       <!-- 6. 图文内容/音频描述 -->
       <el-form-item :label="formData.courseType === 'AUDIO' ? '音频描述' : '图文内容'" prop="content">
         <Editor
@@ -94,6 +116,7 @@
           :editor-id="currentEditorId"
           height="320px"
           directory="fabaosi-course"
+          @video-duration-change="handleVideoDurationChange"
         />
       </el-form-item>
     </el-form>
@@ -108,6 +131,13 @@
 // 让弹窗内容区域允许溢出，日期选择面板才能正常显示在输入框下方
 :deep(.el-dialog__body) {
   overflow: visible;
+}
+
+// 课程时长单位样式
+.unit-text {
+  font-size: 14px;
+  color: #606266;
+  white-space: nowrap;
 }
 
 // 封面图片上传样式（横向图片）
@@ -162,13 +192,14 @@ const formData = ref<CourseVO>({
   publishTime: undefined,
   coverImage: '',
   audioFile: '',
+  courseDuration: undefined,
   content: ''
 })
 
 const formRules = reactive({
   title: [{ required: true, message: '标题不能为空', trigger: 'blur' }],
   courseType: [{ required: true, message: '课程类型不能为空', trigger: 'change' }],
-  trainingId: [{ required: true, message: '所属培训班不能为空', trigger: 'change' }]
+  trainingId: [{ required: true, message: '所属学修班不能为空', trigger: 'change' }]
 })
 
 const loadTrainingList = async () => {
@@ -176,7 +207,7 @@ const loadTrainingList = async () => {
     const data = await TrainingApi.getTrainingPage({ pageNo: 1, pageSize: 200 })
     trainingList.value = data.list || []
   } catch (error) {
-    console.error('加载培训班列表失败:', error)
+    console.error('加载学修班列表失败:', error)
   }
 }
 
@@ -245,6 +276,7 @@ const resetForm = () => {
     publishTime: undefined,
     coverImage: '',
     audioFile: '',
+    courseDuration: undefined,
     content: ''
   }
   formRef.value?.resetFields()
@@ -253,10 +285,130 @@ const resetForm = () => {
   if (formType.value === 'create') {
     // 自动设置发布时间为当前时间（时间戳）
     formData.value.publishTime = new Date().getTime()
-    // 自动选择第一个培训班
+    // 自动选择第一个学修班
     if (trainingList.value.length > 0) {
       formData.value.trainingId = trainingList.value[0].id
     }
+    // 如果课程类型为讲义，设置默认时长为30秒
+    if (formData.value.courseType === 'LECTURE' && !formData.value.courseDuration) {
+      formData.value.courseDuration = 30
+    }
+  }
+}
+
+// 处理音频文件变更，自动计算时长 - 已移除，改用 watch 监听
+
+// 格式化时长显示：智能换算，不显示0单位
+const formatDuration = (seconds: number): string => {
+  if (!seconds || seconds <= 0) return ''
+  
+  const hours = Math.floor(seconds / 3600)
+  const minutes = Math.floor((seconds % 3600) / 60)
+  const secs = seconds % 60
+  
+  const parts: string[] = []
+  if (hours > 0) parts.push(`${hours}小时`)
+  if (minutes > 0) parts.push(`${minutes}分`)
+  if (secs > 0) parts.push(`${secs}秒`)
+  
+  return parts.join('')
+}
+
+// 计算音频时长（存秒）
+const calculateAudioDuration = (url: string) => {
+  const audio = new Audio()
+  audio.src = url
+  audio.onloadedmetadata = () => {
+    const durationInSeconds = Math.ceil(audio.duration)
+    formData.value.courseDuration = durationInSeconds
+  }
+  audio.onerror = () => {
+    console.error('音频文件加载失败，无法计算时长')
+  }
+}
+
+// 计算视频时长（从富文本内容中提取视频URL并计算）
+const calculateVideoDurationFromContent = (content: string) => {
+  // 从HTML内容中提取视频URL
+  const videoRegex = /<video[^>]*src="([^"]+)"[^>]*>/gi
+  const sourceRegex = /<source[^>]*src="([^"]+)"[^>]*>/gi
+  let match
+  const videoUrls: string[] = []
+  
+  while ((match = videoRegex.exec(content)) !== null) {
+    if (match[1]) videoUrls.push(match[1])
+  }
+  while ((match = sourceRegex.exec(content)) !== null) {
+    if (match[1]) videoUrls.push(match[1])
+  }
+  
+  if (videoUrls.length > 0) {
+    // 取最后一个视频URL计算
+    const url = videoUrls[videoUrls.length - 1]
+    if (url && (url.startsWith('http://') || url.startsWith('https://') || url.startsWith('/'))) {
+      calculateVideoDuration(url)
+    }
+  }
+}
+
+// 计算视频时长（存秒）
+const calculateVideoDuration = (url: string) => {
+  const video = document.createElement('video')
+  video.preload = 'metadata'
+  video.crossOrigin = 'anonymous'
+  video.src = url
+  video.onloadedmetadata = () => {
+    const durationInSeconds = video.duration
+    if (durationInSeconds && isFinite(durationInSeconds)) {
+      formData.value.courseDuration = Math.ceil(durationInSeconds)
+    }
+  }
+  video.onerror = () => {
+    console.error('视频文件加载失败，无法计算时长')
+  }
+}
+
+// 监听音频文件URL变化，自动计算时长
+watch(
+  () => formData.value.audioFile,
+  (newVal) => {
+    if (newVal && formData.value.courseType === 'AUDIO') {
+      calculateAudioDuration(newVal)
+    }
+  }
+)
+
+// 监听富文本内容变化，自动检测新上传的视频并计算时长（使用debounce避免频繁触发）
+let videoContentTimer: ReturnType<typeof setTimeout> | null = null
+watch(
+  () => formData.value.content,
+  (newVal) => {
+    if (videoContentTimer) clearTimeout(videoContentTimer)
+    videoContentTimer = setTimeout(() => {
+      if (newVal && formData.value.courseType === 'VIDEO') {
+        calculateVideoDurationFromContent(newVal)
+      }
+    }, 500)
+  }
+)
+
+// 监听课程类型变化，设置默认时长
+watch(
+  () => formData.value.courseType,
+  (newType) => {
+    // 当课程类型为讲义时，设置默认时长为30秒
+    if (newType === 'LECTURE') {
+      if (!formData.value.courseDuration) {
+        formData.value.courseDuration = 30
+      }
+    }
+  }
+)
+
+// 处理富文本中视频时长变化
+const handleVideoDurationChange = (duration: number) => {
+  if (duration > 0) {
+    formData.value.courseDuration = duration
   }
 }
 </script>

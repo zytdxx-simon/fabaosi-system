@@ -5,7 +5,7 @@
       <button class="nav-btn" type="button" aria-label="返回" >
         <van-icon name="arrow-left" />
       </button>
-      <span class="nav-title">培训详情</span>
+      <span class="nav-title">学修详情</span>
       <span class="nav-placeholder"></span>
     </header>
 
@@ -21,7 +21,7 @@
         </div>
       </section>
 
-      <!-- 培训信息卡片 -->
+      <!-- 学修信息卡片 -->
       <section class="info-card">
         <div v-if="course.subtitle" class="info-item">
           <van-icon name="info-o" class="info-icon" />
@@ -33,14 +33,14 @@
         <div v-if="course.duration" class="info-item">
           <van-icon name="clock-o" class="info-icon" />
           <div class="info-content">
-            <span class="info-label">培训时长</span>
+            <span class="info-label">学修时长</span>
             <span class="info-value">{{ course.duration }}</span>
           </div>
         </div>
         <div v-if="course.schedule" class="info-item">
           <van-icon name="calendar-o" class="info-icon" />
           <div class="info-content">
-            <span class="info-label">培训周期</span>
+            <span class="info-label">学修周期</span>
             <span class="info-value">{{ course.schedule }}</span>
           </div>
         </div>
@@ -249,7 +249,7 @@ const route = useRoute()
 const router = useRouter()
 const loading = ref(false)
 
-// 培训数据
+// 学修数据
 const course = ref<MobileTrainingVO>({
   id: 0,
   title: '',
@@ -333,7 +333,7 @@ const applyDatePickerVisible = ref(false)
 const applyCurrentDateField = ref('')
 const applySelectedDate = ref<string[]>([])
 
-// 返回培训列表
+// 返回学修列表
 const goBack = () => {
   router.replace({ name: 'MobileTraining' })
 }
@@ -352,7 +352,7 @@ const goToCourseList = async () => {
 const loadCourseDetail = async () => {
   const id = Number(route.params.id)
   if (!id) {
-    showToast('无效的培训ID')
+    showToast('无效的学修ID')
     goBack()
     return
   }

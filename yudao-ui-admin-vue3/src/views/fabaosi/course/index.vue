@@ -50,7 +50,7 @@
       </el-table-column>
       <el-table-column align="center" label="标题" prop="title" min-width="160" />
       <el-table-column align="center" label="作者" prop="author" width="120" />
-      <el-table-column align="center" label="所属培训班" prop="trainingName" min-width="120">
+      <el-table-column align="center" label="所属学修班" prop="trainingName" min-width="120">
         <template #default="scope">
           <span v-if="scope.row.trainingName">{{ scope.row.trainingName }}</span>
           <span v-else class="text-gray-400">-</span>
@@ -59,6 +59,12 @@
       <el-table-column align="center" label="课程类型" prop="courseType" width="100">
         <template #default="scope">
           <DictTag :type="DICT_TYPE.FABAOSI_COURSE_TYPE" :value="scope.row.courseType" />
+        </template>
+      </el-table-column>
+      <el-table-column align="center" label="课程时长" prop="courseDuration" width="160">
+        <template #default="scope">
+          <span v-if="scope.row.courseDuration">{{ formatDuration(scope.row.courseDuration) }}</span>
+          <span v-else class="text-gray-400">-</span>
         </template>
       </el-table-column>
       <el-table-column align="center" label="发布时间" prop="publishTime" width="160" :formatter="dateFormatter" />
@@ -167,6 +173,22 @@ const handleDelete = async (id: number) => {
 const studyRecordsDialogRef = ref()
 const openStudyRecords = (courseId: number, courseTitle: string) => {
   studyRecordsDialogRef.value?.open(courseId, courseTitle)
+}
+
+// 格式化时长显示：智能换算，不显示0单位
+const formatDuration = (seconds: number): string => {
+  if (!seconds || seconds <= 0) return ''
+  
+  const hours = Math.floor(seconds / 3600)
+  const minutes = Math.floor((seconds % 3600) / 60)
+  const secs = seconds % 60
+  
+  const parts: string[] = []
+  if (hours > 0) parts.push(`${hours}小时`)
+  if (minutes > 0) parts.push(`${minutes}分`)
+  if (secs > 0) parts.push(`${secs}秒`)
+  
+  return parts.join('')
 }
 
 onMounted(() => {
