@@ -26,9 +26,9 @@
         </div>
 
         <div class="stats-row">
-          <div class="stat-item">
-            <span class="stat-num">{{ displayStats.activityCount }}</span>
-            <span class="stat-label">报名活动</span>
+          <div class="stat-item" @click="openMessages" style="cursor: pointer;">
+            <span class="stat-num">{{ unreadCount }}</span>
+            <span class="stat-label">消息</span>
           </div>
           <div class="stat-item">
             <span class="stat-num">{{ displayStats.trainingCount }}</span>
@@ -711,6 +711,64 @@
       </div>
     </van-popup>
 
+    <!-- 消息列表弹层 -->
+    <van-popup v-model:show="messageVisible" class="accommodation-popup-shell" position="bottom" round :style="{ height: '80%' }">
+      <div v-if="!showMessageDetail" class="accommodation-list-popup">
+        <div class="popup-header">
+          <h2 class="popup-title">消息中心</h2>
+          <button class="popup-close" type="button" @click="messageVisible = false">
+            <van-icon name="cross" size="20" />
+          </button>
+        </div>
+        <div class="accommodation-list-body">
+          <div v-if="messageList.length === 0" class="accommodation-list-empty">
+            <van-icon name="envelope-o" size="48" color="#c2b28f" />
+            <p>暂无消息</p>
+          </div>
+          <div v-else class="message-list-items">
+            <button
+              v-for="msg in messageList"
+              :key="msg.id"
+              class="message-list-item"
+              :class="{ unread: !msg.isRead }"
+              type="button"
+              @click="viewMessage(msg)"
+            >
+              <div class="message-item-main">
+                <div class="message-item-header">
+                  <span class="message-item-title">{{ msg.title }}</span>
+                  <span v-if="!msg.isRead" class="message-unread-dot"></span>
+                </div>
+                <div class="message-item-meta">
+                  <span class="message-item-sender">{{ msg.senderNickname }}</span>
+                  <span class="message-item-time">{{ formatDateTime(msg.createTime) }}</span>
+                </div>
+              </div>
+              <van-icon name="arrow" size="14" color="#c2b28f" />
+            </button>
+          </div>
+        </div>
+      </div>
+      <!-- 消息详情 -->
+      <div v-else class="accommodation-list-popup">
+        <div class="popup-header">
+          <button class="message-back-btn" type="button" @click="showMessageDetail = false">
+            <van-icon name="arrow-left" size="18" />
+          </button>
+          <h2 class="popup-title">消息详情</h2>
+          <div style="width: 32px;"></div>
+        </div>
+        <div class="message-detail-body">
+          <h2 class="message-detail-title">{{ messageDetail.title }}</h2>
+          <div class="message-detail-meta">
+            <span class="message-detail-sender">发布人：{{ messageDetail.senderNickname }}</span>
+            <span class="message-detail-time">{{ formatDateTime(messageDetail.createTime) }}</span>
+          </div>
+          <div class="message-detail-content" v-html="messageDetail.content"></div>
+        </div>
+      </div>
+    </van-popup>
+
     <!-- 报名列表弹层 -->
     <van-popup
       v-model:show="registrationListVisible"
@@ -957,6 +1015,13 @@ const feedbackDatePickerVisible = ref(false)
 const feedbackCurrentDateField = ref('')
 const feedbackSelectedDate = ref<string[]>([])
 
+// 消息相关
+const unreadCount = ref(0)
+const messageVisible = ref(false)
+const messageList = ref<any[]>([])
+const showMessageDetail = ref(false)
+const messageDetail = ref<any>({})
+
 // 修改密码弹层相关
 const passwordVisible = ref(false)
 const passwordSubmitted = ref(false)
@@ -1048,6 +1113,47 @@ const loadMyAccommodations = async () => {
   }
 }
 
+const loadUnreadCount = async () => {
+  try {
+    const userId = userInfo.value.userId
+    if (userId) {
+      console.log('[消息] 加载未读消息数, userId:', userId)
+      const count = await MobileProfileApi.getUnreadMessageCount(userId)
+      console.log('[消息] 未读消息数:', count)
+      unreadCount.value = count
+    }
+  } catch (error) {
+    console.error('加载未读消息数失败:', error)
+  }
+}
+
+const openMessages = async () => {
+  const userId = userInfo.value.userId
+  if (!userId) return
+  try {
+    console.log('[消息] 加载消息列表, userId:', userId)
+    messageList.value = await MobileProfileApi.getMyMessages(userId, 1, 50)
+    console.log('[消息] 消息列表:', messageList.value)
+    messageVisible.value = true
+    await loadUnreadCount()
+  } catch (error) {
+    console.error('加载消息列表失败:', error)
+  }
+}
+
+const viewMessage = async (msg: any) => {
+  const userId = userInfo.value.userId
+  if (!userId) return
+  try {
+    const detail = await MobileProfileApi.getMessageDetail(msg.id, userId)
+    messageDetail.value = detail
+    showMessageDetail.value = true
+    await loadUnreadCount()
+  } catch (error) {
+    console.error('加载消息详情失败:', error)
+  }
+}
+
 const formatDate = (dateStr?: string): string => {
   if (!dateStr) return ''
   const date = new Date(dateStr)
@@ -1100,6 +1206,7 @@ onMounted(async () => {
 
   loading.value = true
   await Promise.all([loadUserInfo(), loadMySubmissions(), loadMyAccommodations()])
+  await loadUnreadCount()
   loading.value = false
 })
 
@@ -1108,6 +1215,7 @@ onActivated(async () => {
   if (isMobileTokenValid()) {
     loading.value = true
     await Promise.all([loadUserInfo(), loadMySubmissions(), loadMyAccommodations()])
+    await loadUnreadCount()
     loading.value = false
   }
 })
@@ -2297,6 +2405,7 @@ const confirmLogout = async () => {
 }
 
 .feature-item {
+  position: relative;
   display: flex;
   align-items: center;
   flex-direction: column;
@@ -3031,6 +3140,181 @@ const confirmLogout = async () => {
   color: #fff;
   background-color: #a64d08;
   border-color: #a64d08;
+}
+
+// ========== 消息相关样式 ==========
+.msg-badge {
+  position: absolute;
+  top: 1px;
+  right: 0;
+  min-width: 18px;
+  height: 18px;
+  padding: 0 5px;
+  font-size: 11px;
+  font-weight: 700;
+  line-height: 18px;
+  color: #fff;
+  text-align: center;
+  background: #e74c3c;
+  border-radius: 999px;
+  box-shadow: 0 0 0 2px #fffefb;
+  pointer-events: none;
+}
+
+.message-list-items {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding-bottom: 24px;
+}
+
+.message-list-item {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 14px 16px;
+  background: #fffefb;
+  border: 1px solid #eee4d5;
+  border-radius: 12px;
+  box-shadow: 0 1px 4px rgb(70 49 24 / 8%);
+  text-align: left;
+  color: inherit;
+  cursor: pointer;
+  transition: all 0.15s ease;
+
+  &:active {
+    transform: scale(0.98);
+    opacity: 0.85;
+  }
+
+  &.unread {
+    border-left: 3px solid #a64d08;
+    background: #fefaf5;
+  }
+}
+
+.message-item-main {
+  flex: 1;
+  min-width: 0;
+}
+
+.message-item-header {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 6px;
+}
+
+.message-item-title {
+  font-size: 14px;
+  font-weight: 700;
+  color: #17120c;
+  line-height: 1.3;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.message-unread-dot {
+  flex-shrink: 0;
+  width: 8px;
+  height: 8px;
+  background: #e74c3c;
+  border-radius: 50%;
+}
+
+.message-item-time {
+  font-size: 12px;
+  color: #8a7a6a;
+  line-height: 1.5;
+}
+
+.message-item-meta {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 12px;
+  line-height: 1.5;
+}
+
+.message-item-sender {
+  color: #a64d08;
+  font-weight: 500;
+}
+
+.message-detail-meta {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 18px;
+  padding-bottom: 12px;
+  border-bottom: 1px solid #eee4d5;
+}
+
+.message-detail-sender {
+  font-size: 13px;
+  color: #a64d08;
+  font-weight: 600;
+}
+
+.message-detail-time {
+  font-size: 12px;
+  color: #8a7a6a;
+}
+
+.message-detail-header {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 20px;
+}
+
+.message-back-btn {
+  display: inline-flex;
+  flex: 0 0 auto;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  color: #4f463e;
+  background: #f4eee5;
+  border: 0;
+  border-radius: 50%;
+  cursor: pointer;
+
+  &:active {
+    opacity: 0.75;
+  }
+}
+
+.message-detail-body {
+  flex: 1;
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
+  padding-bottom: 24px;
+}
+
+.message-detail-title {
+  margin: 0 0 10px;
+  font-size: 18px;
+  font-weight: 800;
+  line-height: 1.3;
+  color: #17120c;
+}
+
+.message-detail-content {
+  font-size: 14px;
+  line-height: 1.8;
+  color: #2a231d;
+  word-break: break-word;
+
+  :deep(img) {
+    max-width: 100%;
+    height: auto;
+    border-radius: 8px;
+  }
 }
 
 .bottom-spacer {
