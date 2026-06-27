@@ -72,6 +72,10 @@ export default ({command, mode}: ConfigEnv): UserConfig => {
             chunkSizeWarningLimit: 2000, // 提高 chunk 大小警告限制
             rollupOptions: {
                 output: {
+                    // 添加时间戳到文件名，解决浏览器缓存问题
+                    entryFileNames: `assets/[name]-[hash]-${Date.now()}.js`,
+                    chunkFileNames: `assets/[name]-[hash]-${Date.now()}.js`,
+                    assetFileNames: `assets/[name]-[hash]-${Date.now()}[extname]`,
                     manualChunks: {
                       echarts: ['echarts'], // 将 echarts 单独打包
                       'form-create': ['@form-create/element-ui'],
@@ -79,7 +83,7 @@ export default ({command, mode}: ConfigEnv): UserConfig => {
                       'vant': ['vant'], // 将 vant 单独打包
                       'vue-vendor': ['vue', 'vue-router', 'pinia'], // 将 Vue 相关库打包
                     }
-                },
+                }
             },
         },
         optimizeDeps: {include, exclude}

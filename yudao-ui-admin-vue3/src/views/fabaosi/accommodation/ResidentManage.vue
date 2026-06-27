@@ -9,9 +9,11 @@
       </el-form-item>
       <el-form-item label="分类" prop="category">
         <el-select v-model="queryParams.category" class="!w-240px" clearable placeholder="请选择分类">
-          <el-option label="居士" :value="1" />
-          <el-option label="僧众" :value="2" />
-          <el-option label="其他" :value="3" />
+          <el-option label="法师" value="fashi" />
+          <el-option label="居士" value="jushi" />
+          <el-option label="义工" value="yigong" />
+          <el-option label="访客" value="fangke" />
+          <el-option label="其他" value="qita" />
         </el-select>
       </el-form-item>
       <el-form-item>

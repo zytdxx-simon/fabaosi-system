@@ -129,7 +129,7 @@
           <span class="info-inline-item">
             <van-icon name="eye-o" class="info-inline-icon" />
             <span class="info-label">共浏览：</span>
-            <span class="info-inline-text">{{ course.clickCount || 0 }}人次</span>
+            <span class="info-inline-text">{{ course.viewCount || 0 }}人次</span>
           </span>
         </div>
       </section>
@@ -181,7 +181,7 @@
 <script setup lang="ts">
 import { ref, onMounted, onUnmounted, computed } from 'vue'
 import { useRouter, useRoute } from 'vue-router'
-import { showToast } from 'vant'
+import { showNotify } from 'vant'
 import { MobileCourseApi, MobileCourseVO } from '@/api/fabaosi/mobile-course'
 import { getMobileToken, checkAndRedirectToLogin, getCurrentUser } from '@/utils/mobile-auth'
 
@@ -201,6 +201,13 @@ const audioRef = ref<HTMLAudioElement | null>(null)
 // 浏览时长计时
 const studySeconds = ref(0)
 let studyTimer: number | null = null
+
+// 自动打卡标记（防止重复打卡）
+const autoCheckinTriggered = ref(false)
+
+// 定时保存浏览记录（每30秒保存一次，防止数据丢失）
+let autoSaveTimer: number | null = null
+const AUTO_SAVE_INTERVAL = 30000 // 30秒
 
 // 浏览记录ID
 const viewRecordId = ref<number | null>(null)
@@ -271,7 +278,83 @@ const startStudyTimer = () => {
   if (studyTimer) return
   studyTimer = window.setInterval(() => {
     studySeconds.value++
+    // 检查是否达到课程时长的 95%，触发自动打卡
+    checkAutoCheckin()
   }, 1000)
+}
+
+// 检查自动打卡条件
+const checkAutoCheckin = () => {
+  // 如果已经触发过自动打卡，不再重复触发
+  if (autoCheckinTriggered.value) return
+  
+  // 获取课程时长（秒）
+  const courseDuration = course.value.courseDuration
+  
+  if (!courseDuration || courseDuration <= 0) {
+    return
+  }
+  
+  // 计算 95% 时长
+  const threshold = Math.floor(courseDuration * 0.95)
+  
+  // 如果当前浏览时长达到阈值，触发自动打卡
+  if (studySeconds.value >= threshold) {
+    autoCheckinTriggered.value = true
+    triggerAutoCheckin()
+  }
+}
+
+// 触发自动打卡
+const triggerAutoCheckin = async () => {
+  try {
+    // 格式化学习时长
+    const seconds = studySeconds.value
+    let durationText = ''
+    if (seconds < 60) {
+      durationText = `${seconds}秒`
+    } else if (seconds < 3600) {
+      const minutes = Math.floor(seconds / 60)
+      const secs = seconds % 60
+      durationText = `${minutes}分${secs}秒`
+    } else {
+      const hours = Math.floor(seconds / 3600)
+      const minutes = Math.floor((seconds % 3600) / 60)
+      const secs = seconds % 60
+      durationText = `${hours}小时${minutes}分${secs}秒`
+    }
+    
+    // 自动填写学习心得
+    const autoNotes = `学习时长${durationText}，自动打卡`
+    
+    // 调用打卡接口
+    const fabaoToken = getMobileToken() || ''
+    const baseUrl = import.meta.env.VITE_BASE_URL
+    const apiUrl = `${baseUrl}/app-api/fabaosi/course/study-record/create`
+    
+    const response = await fetch(apiUrl, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json; charset=UTF-8',
+        'X-Fabao-Token': fabaoToken
+      },
+      body: JSON.stringify({
+        courseId: course.value.id,
+        studyNotes: autoNotes
+      })
+    })
+    
+    const result = await response.json()
+    if (result.code === 0 || result.code === 200) {
+      showNotify({
+        type: 'success',
+        message: `学习时长${durationText}，自动打卡成功`,
+        duration: 3000
+      })
+    }
+  } catch (error) {
+    // 静默处理异常
+  }
 }
 
 // 停止计时
@@ -279,6 +362,24 @@ const stopStudyTimer = () => {
   if (studyTimer) {
     clearInterval(studyTimer)
     studyTimer = null
+  }
+}
+
+// 开始定时保存
+const startAutoSaveTimer = () => {
+  stopAutoSaveTimer()
+  autoSaveTimer = window.setInterval(() => {
+    if (studySeconds.value > 0) {
+      saveViewRecord()
+    }
+  }, AUTO_SAVE_INTERVAL)
+}
+
+// 停止定时保存
+const stopAutoSaveTimer = () => {
+  if (autoSaveTimer) {
+    clearInterval(autoSaveTimer)
+    autoSaveTimer = null
   }
 }
 
@@ -317,7 +418,7 @@ const loadCourse = async () => {
     
     // 增加浏览人次（异步，不阻塞页面加载）
     MobileCourseApi.incrementViewCount(id).catch(err => {
-      console.error('增加浏览人次失败:', err)
+      // 静默处理错误
     })
     
     // 创建浏览记录（IP地址由后端获取）
@@ -335,11 +436,14 @@ const loadCourse = async () => {
       })
       viewRecordId.value = recordId
     } catch (error) {
-      console.error('创建浏览记录失败:', error)
+      // 静默处理错误
     }
   } catch (error) {
-    console.error('加载课程详情失败:', error)
-    showToast('加载课程详情失败')
+    showNotify({
+      type: 'danger',
+      message: '加载课程详情失败',
+      duration: 3000
+    })
   } finally {
     loading.value = false
   }
@@ -349,7 +453,6 @@ const handleVideoPlay = () => {
   isVideoPlaying.value = true
   // 播放后启动自动隐藏计时器
   startVideoControlsHideTimer()
-  console.log('视频开始播放')
 }
 
 const handleVideoPause = () => {
@@ -357,13 +460,11 @@ const handleVideoPause = () => {
   // 暂停时清除计时器，保持控制条显示
   clearVideoControlsHideTimer()
   showVideoControls.value = true
-  console.log('视频已暂停')
 }
 
 const handleVideoEnded = () => {
   isVideoPlaying.value = false
   videoCurrentTime.value = 0
-  console.log('视频播放结束')
 }
 
 const handleVideoTimeUpdate = (e: Event) => {
@@ -378,7 +479,6 @@ const handleVideoLoadedMetadata = (e: Event) => {
   const video = e.target as HTMLVideoElement
   if (video.duration && !isNaN(video.duration)) {
     videoDuration.value = video.duration
-    console.log('视频时长已加载:', formatVideoTime(video.duration))
   }
 }
 
@@ -395,7 +495,7 @@ const toggleVideoPlay = () => {
     video.pause()
   } else {
     video.play().catch(err => {
-      console.error('播放失败:', err)
+      // 静默处理播放错误
     })
   }
 }
@@ -460,18 +560,15 @@ const seekVideo = (e: MouseEvent) => {
 
 const handleAudioPlay = () => {
   isAudioPlaying.value = true
-  console.log('音频开始播放')
 }
 
 const handleAudioPause = () => {
   isAudioPlaying.value = false
-  console.log('音频已暂停')
 }
 
 const handleAudioEnded = () => {
   isAudioPlaying.value = false
   currentTime.value = 0
-  console.log('音频播放结束')
 }
 
 const handleAudioTimeUpdate = (e: Event) => {
@@ -486,7 +583,6 @@ const handleAudioLoadedMetadata = (e: Event) => {
   const audio = e.target as HTMLAudioElement
   if (audio.duration && !isNaN(audio.duration)) {
     duration.value = audio.duration
-    console.log('音频时长已加载:', formatAudioTime(audio.duration))
   }
 }
 
@@ -499,7 +595,7 @@ const toggleAudioPlay = () => {
     audio.pause()
   } else {
     audio.play().catch(err => {
-      console.error('播放失败:', err)
+      // 静默处理播放错误
     })
   }
 }
@@ -556,15 +652,26 @@ const handleCheckin = async () => {
     
     const result = await response.json()
     if (result.code === 0 || result.code === 200) {
-      showToast('打卡成功')
+      showNotify({
+        type: 'success',
+        message: '打卡成功',
+        duration: 3000
+      })
       checkinExpanded.value = false
       studyNotes.value = ''
     } else {
-      showToast(result.msg || '打卡失败，请先登录')
+      showNotify({
+        type: 'danger',
+        message: result.msg || '打卡失败，请先登录',
+        duration: 3000
+      })
     }
   } catch (error) {
-    console.error('打卡失败:', error)
-    showToast('打卡失败，请重试')
+    showNotify({
+      type: 'danger',
+      message: '打卡失败，请重试',
+      duration: 3000
+    })
   } finally {
     checkingIn.value = false
   }
@@ -575,24 +682,26 @@ onMounted(async () => {
   const isLoggedIn = await checkAndRedirectToLogin(route.fullPath)
   if (!isLoggedIn) return
 
+  // 重置自动打卡标记
+  autoCheckinTriggered.value = false
+  
   await loadCourse()
   // 开始浏览时长计时
   startStudyTimer()
+  // 开始定时保存
+  startAutoSaveTimer()
 })
 
 // 组件卸载时清理计时器并保存浏览记录
 onUnmounted(() => {
   stopStudyTimer()
+  stopAutoSaveTimer()
   
   // 清理视频控制条计时器
   clearVideoControlsHideTimer()
   
   // 保存浏览记录
-  if (viewRecordId.value && studySeconds.value > 0) {
-    MobileCourseApi.updateViewRecord(viewRecordId.value, studySeconds.value).catch(err => {
-      console.error('更新浏览记录失败:', err)
-    })
-  }
+  saveViewRecord()
   
   // 移除事件监听
   if (typeof document !== 'undefined') {
@@ -600,33 +709,51 @@ onUnmounted(() => {
   }
   if (typeof window !== 'undefined') {
     window.removeEventListener('beforeunload', handleBeforeUnload)
+    window.removeEventListener('pagehide', handlePageHide)
   }
 })
+
+// 异步保存浏览记录（用于正常场景）
+const saveViewRecord = () => {
+  if (viewRecordId.value && studySeconds.value > 0) {
+    MobileCourseApi.updateViewRecord(viewRecordId.value, studySeconds.value).catch(err => {
+      // 静默处理错误
+    })
+  }
+}
+
+// 同步保存浏览记录（用于页面关闭等紧急场景）
+const saveViewRecordSync = () => {
+  if (viewRecordId.value && studySeconds.value > 0) {
+    // 使用 sendBeacon 确保请求能发送出去（即使页面关闭）
+    const baseUrl = import.meta.env.VITE_BASE_URL
+    const url = `${baseUrl}/app-api/fabaosi/course/view-record/update?recordId=${viewRecordId.value}&viewSeconds=${studySeconds.value}`
+    navigator.sendBeacon(url)
+  }
+}
 
 // 监听页面可见性变化（用户切换标签页或最小化浏览器）
 const handleVisibilityChange = () => {
   if (document.hidden) {
     // 页面隐藏，停止计时并保存记录
     stopStudyTimer()
-    if (viewRecordId.value && studySeconds.value > 0) {
-      MobileCourseApi.updateViewRecord(viewRecordId.value, studySeconds.value).catch(err => {
-        console.error('更新浏览记录失败:', err)
-      })
-    }
+    stopAutoSaveTimer()
+    saveViewRecord()
   } else {
     // 页面重新可见，继续计时
     startStudyTimer()
+    startAutoSaveTimer()
   }
 }
 
-// 监听页面卸载（关闭标签页、导航到其他页面）
+// 监听页面前卸载（关闭标签页、导航到其他页面）
 const handleBeforeUnload = () => {
-  if (viewRecordId.value && studySeconds.value > 0) {
-    // 使用sendBeacon确保请求能发送出去（即使页面关闭）
-    const baseUrl = import.meta.env.VITE_BASE_URL
-    const url = `${baseUrl}/app-api/fabaosi/course/view-record/update?recordId=${viewRecordId.value}&viewSeconds=${studySeconds.value}`
-    navigator.sendBeacon(url)
-  }
+  saveViewRecordSync()
+}
+
+// 监听页面隐藏（移动端更可靠）
+const handlePageHide = () => {
+  saveViewRecordSync()
 }
 
 // 注册事件监听
@@ -635,6 +762,8 @@ if (typeof document !== 'undefined') {
 }
 if (typeof window !== 'undefined') {
   window.addEventListener('beforeunload', handleBeforeUnload)
+  // pagehide在移动端比beforeunload更可靠
+  window.addEventListener('pagehide', handlePageHide)
 }
 </script>
 

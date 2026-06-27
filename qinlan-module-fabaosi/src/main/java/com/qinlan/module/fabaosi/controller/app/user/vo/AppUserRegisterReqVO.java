@@ -43,4 +43,7 @@ public class AppUserRegisterReqVO {
 
     @Schema(description = "学佛经历", example = "归依弟子，修学净土法门5年")
     private String buddhistExperience;
+
+    @Schema(description = "分类（字典：fabaosi_resident_category）", example = "jushi")
+    private String category;
 }

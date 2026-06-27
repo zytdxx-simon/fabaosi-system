@@ -18,6 +18,7 @@ public interface ActivityMapper extends BaseMapperX<ActivityDO> {
                 .likeIfPresent(ActivityDO::getTitle, reqVO.getTitle())
                 .eqIfPresent(ActivityDO::getNeedAccommodation, reqVO.getNeedAccommodation())
                 .eqIfPresent(ActivityDO::getRegistrationFormId, reqVO.getRegistrationFormId())
+                .eqIfPresent(ActivityDO::getActivityType, reqVO.getActivityType())
                 .betweenIfPresent(ActivityDO::getCreateTime, reqVO.getCreateTime())
                 .orderByDesc(ActivityDO::getId));
     }

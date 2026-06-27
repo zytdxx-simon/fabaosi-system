@@ -1,5 +1,6 @@
 package com.qinlan.module.fabaosi.service.course;
 
+import cn.iocoder.yudao.framework.common.pojo.PageParam;
 import cn.iocoder.yudao.framework.common.pojo.PageResult;
 import com.qinlan.module.fabaosi.controller.admin.course.vo.CoursePageReqVO;
 import com.qinlan.module.fabaosi.controller.admin.course.vo.CourseSaveReqVO;
@@ -45,6 +46,7 @@ public class CourseServiceImpl implements CourseService {
         course.setCourseDuration(createReqVO.getCourseDuration());
         course.setContent(createReqVO.getContent());
         course.setClickCount(0);
+        course.setViewCount(0);
         course.setStatus("ENABLE");
 
         courseMapper.insert(course);
@@ -141,6 +143,16 @@ public class CourseServiceImpl implements CourseService {
         updateObj.setLeaveTime(LocalDateTime.now());
         updateObj.setViewSeconds(viewSeconds);
         courseViewRecordMapper.updateById(updateObj);
+    }
+
+    @Override
+    public PageResult<CourseViewRecordDO> getViewRecordPage(Long courseId, PageParam pageParam) {
+        return courseViewRecordMapper.selectPageByCourseId(courseId, pageParam);
+    }
+
+    @Override
+    public java.util.List<CourseViewRecordDO> getAllViewRecordsByCourseId(Long courseId) {
+        return courseViewRecordMapper.selectListByCourseId(courseId);
     }
 
 }

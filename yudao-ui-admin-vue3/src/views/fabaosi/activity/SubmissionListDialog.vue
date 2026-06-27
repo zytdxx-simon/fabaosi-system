@@ -43,6 +43,7 @@
         :stripe="true"
         :show-overflow-tooltip="true"
         height="100%"
+        border
         class="submission-table"
         @selection-change="handleSelectionChange"
       >
@@ -50,7 +51,7 @@
         <el-table-column label="序号" type="index" width="60" align="center" />
         
         <!-- 黑名单标记 -->
-        <el-table-column label="黑名单" align="center" width="100">
+        <el-table-column label="黑名单" align="center" width="100" resizable>
           <template #default="scope">
             <el-tag v-if="scope.row.isBlacklisted" type="danger" size="small" effect="dark">
               黑名单
@@ -66,6 +67,7 @@
           :label="field.label"
           align="center"
           min-width="150"
+          resizable
         >
           <template #default="scope">
             <!-- 注册字段：只读显示 -->
@@ -175,13 +177,13 @@
           </template>
         </el-table-column>
 
-        <el-table-column label="报名时间" align="center" prop="submitTime" width="180">
+        <el-table-column label="报名时间" align="center" prop="submitTime" width="180" resizable>
           <template #default="scope">
             {{ formatDate(scope.row.submitTime) }}
           </template>
         </el-table-column>
 
-        <el-table-column label="状态" align="center" prop="status" width="100">
+        <el-table-column label="状态" align="center" prop="status" width="100" resizable>
           <template #default="scope">
             <el-tag :type="scope.row.status === SUBMISSION_STATUS.APPROVED ? 'success' : scope.row.status === SUBMISSION_STATUS.REJECTED ? 'danger' : 'info'">
               {{ scope.row.status === SUBMISSION_STATUS.APPROVED ? '已通过' : scope.row.status === SUBMISSION_STATUS.REJECTED ? '已拒绝' : '待审核' }}
@@ -189,7 +191,7 @@
           </template>
         </el-table-column>
 
-        <el-table-column label="拒绝原因" align="center" min-width="150">
+        <el-table-column label="拒绝原因" align="center" min-width="150" resizable>
           <template #default="scope">
             <span v-if="scope.row.status === SUBMISSION_STATUS.REJECTED && scope.row.rejectReason" class="text-danger">
               {{ scope.row.rejectReason }}
@@ -198,7 +200,7 @@
           </template>
         </el-table-column>
 
-        <el-table-column label="操作" align="center" width="260" fixed="right">
+        <el-table-column label="操作" align="center" width="180" fixed="right">
           <template #default="scope">
             <el-button
               link
@@ -491,6 +493,11 @@ const formatFieldValue = (field: any, value: any) => {
     return opt ? opt.label : value
   }
   
+  // 日期/日期时间字段：格式化显示
+  if (field.widgetType === 'DATE' || field.widgetType === 'DATETIME') {
+    return formatDateFieldValue(value, field.widgetType)
+  }
+  
   return value
 }
 
@@ -520,6 +527,43 @@ const formatDate = (date: any) => {
     hour: '2-digit',
     minute: '2-digit'
   })
+}
+
+/** 格式化日期字段值（用于表格只读显示和打印） */
+const formatDateFieldValue = (value: any, widgetType?: string): string => {
+  if (!value && value !== 0) return '-'
+  
+  // 如果是数字（时间戳），转换为日期字符串
+  if (typeof value === 'number') {
+    const d = new Date(value)
+    if (isNaN(d.getTime())) return String(value)
+    if (widgetType === 'DATETIME') {
+      return d.toLocaleString('zh-CN', { year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit' })
+    }
+    return d.toLocaleDateString('zh-CN', { year: 'numeric', month: '2-digit', day: '2-digit' })
+  }
+  
+  const str = String(value)
+  
+  // 如果包含 T（ISO 格式），截取日期部分
+  if (str.includes('T')) {
+    if (widgetType === 'DATETIME') {
+      return str.replace('T', ' ').substring(0, 16)
+    }
+    return str.split('T')[0]
+  }
+  
+  // 如果包含空格（已经是日期时间格式），直接返回
+  if (str.includes(' ')) {
+    if (widgetType === 'DATETIME') return str
+    return str.split(' ')[0]
+  }
+  
+  // 如果匹配 yyyy-MM-dd 格式，直接返回
+  if (/^\d{4}-\d{2}-\d{2}$/.test(str)) return str
+  
+  // 其他情况原样返回
+  return str
 }
 
 /** 判断是否为不可编辑字段（注册字段+额外配置的字段） */
@@ -619,6 +663,11 @@ const formatPrintValue = (field: any, value: any) => {
     const options = parseOptions(field)
     const opt = options.find((o: any) => o.value === value || o.value === String(value))
     return opt ? opt.label : value
+  }
+  
+  // 日期/日期时间字段：格式化显示
+  if (field.widgetType === 'DATE' || field.widgetType === 'DATETIME') {
+    return formatDateFieldValue(value, field.widgetType)
   }
   
   // 数字类型（手机号、年龄等）：去掉小数点

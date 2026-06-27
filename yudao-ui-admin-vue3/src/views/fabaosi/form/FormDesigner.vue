@@ -162,7 +162,8 @@ const onSave = async () => {
         required: !!it.required,
         colSpan: it.colSpan ?? 24,
         sort: idx,
-        defaultValueOverride: it.defaultValue
+        defaultValueOverride: it.defaultValue,
+        placeholder: it.placeholder
       }))
     }
     if (meta.id) {

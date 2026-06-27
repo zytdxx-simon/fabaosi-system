@@ -97,6 +97,7 @@ public class AppUserServiceImpl implements AppUserService {
                 .education(reqVO.getEducation())
                 .address(reqVO.getAddress())
                 .buddhistExperience(reqVO.getBuddhistExperience())
+                .category(reqVO.getCategory())
                 .status(0) // 正常
                 .auditStatus(UserAuditStatusEnum.APPROVED.getStatus()) // 已通过
                 .registerSource("mobile")

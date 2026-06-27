@@ -27,7 +27,7 @@
 
         <div class="stats-row">
           <div class="stat-item" @click="openMessages" style="cursor: pointer;">
-            <span class="stat-num">{{ unreadCount }}</span>
+            <span class="stat-num">{{ unreadCount }}/{{ totalCount }}</span>
             <span class="stat-label">消息</span>
           </div>
           <div class="stat-item">
@@ -207,7 +207,7 @@
             <div v-if="detailData.fieldValues && detailData.fieldValues.length > 0" class="detail-fields">
               <div v-for="field in detailData.fieldValues" :key="field.fieldCode" class="detail-field-item">
                 <div class="detail-field-label">{{ field.fieldName }}</div>
-                <div class="detail-field-value">{{ field.fieldValue || '-' }}</div>
+                <div class="detail-field-value">{{ formatFieldDisplayValue(field) || '-' }}</div>
               </div>
             </div>
             <div v-else class="detail-empty">暂无报名信息</div>
@@ -1017,6 +1017,7 @@ const feedbackSelectedDate = ref<string[]>([])
 
 // 消息相关
 const unreadCount = ref(0)
+const totalCount = ref(0)
 const messageVisible = ref(false)
 const messageList = ref<any[]>([])
 const showMessageDetail = ref(false)
@@ -1117,13 +1118,23 @@ const loadUnreadCount = async () => {
   try {
     const userId = userInfo.value.userId
     if (userId) {
-      console.log('[消息] 加载未读消息数, userId:', userId)
       const count = await MobileProfileApi.getUnreadMessageCount(userId)
-      console.log('[消息] 未读消息数:', count)
       unreadCount.value = count
     }
   } catch (error) {
     console.error('加载未读消息数失败:', error)
+  }
+}
+
+const loadTotalMessageCount = async () => {
+  try {
+    const userId = userInfo.value.userId
+    if (userId) {
+      const count = await MobileProfileApi.getTotalMessageCount(userId)
+      totalCount.value = count
+    }
+  } catch (error) {
+    console.error('加载总消息数失败:', error)
   }
 }
 
@@ -1206,7 +1217,7 @@ onMounted(async () => {
 
   loading.value = true
   await Promise.all([loadUserInfo(), loadMySubmissions(), loadMyAccommodations()])
-  await loadUnreadCount()
+  await Promise.all([loadUnreadCount(), loadTotalMessageCount()])
   loading.value = false
 })
 
@@ -1215,7 +1226,7 @@ onActivated(async () => {
   if (isMobileTokenValid()) {
     loading.value = true
     await Promise.all([loadUserInfo(), loadMySubmissions(), loadMyAccommodations()])
-    await loadUnreadCount()
+    await Promise.all([loadUnreadCount(), loadTotalMessageCount()])
     loading.value = false
   }
 })
@@ -1228,7 +1239,7 @@ const maskMobile = (mobile?: string): string => {
 const getStatusLabel = (status: string): string => {
   const map: Record<string, string> = {
     PENDING: '待确认',
-    APPROVED: '已确认',
+    APPROVED: '已通过',
     REJECTED: '已拒绝'
   }
   return map[status] || '待确认'
@@ -1407,6 +1418,30 @@ const closeDetailDialog = () => {
   showDetailDialog.value = false
 }
 
+// 格式化字段显示值（处理性别、日期等特殊字段的显示转换）
+const formatFieldDisplayValue = (field: { fieldCode: string; fieldValue: string }): string => {
+  if (!field.fieldValue) return ''
+  const code = (field.fieldCode || '').toLowerCase()
+  const value = field.fieldValue
+
+  // 性别字段转换
+  if (code === 'gender' || code === 'sex' || code === 'xingbie' || code === '性别') {
+    const val = value.toLowerCase()
+    if (val === 'man' || val === 'male' || val === 'm' || val === '男') return '男'
+    if (val === 'woman' || val === 'female' || val === 'f' || val === '女') return '女'
+    if (value === '男' || value === '女') return value
+  }
+
+  // 日期字段：去掉 T 后面的时间部分，只显示 YYYY-MM-DD
+  if (code === 'birthday' || code === 'csrq' || code === 'birth' || code === 'birthdate' || code === '出生年月日' || code === '生日') {
+    if (value.includes('T')) {
+      return value.split('T')[0]
+    }
+  }
+
+  return value
+}
+
 const applyAccommodation = (item?: MyAccommodationVO) => {
   if (item) {
     // 如果传入了item，显示详情
@@ -1463,11 +1498,12 @@ const parseAccommodationOptions = (field: FormDetailFieldVO): { text: string; va
     const cacheKey = field.optionDictType
     const options = (dictOptionsCache[cacheKey] || []).map(item => ({ text: item.label, value: item.value }))
     
-    // 性别字段特殊处理：将选项中的MAN/WOMAN转换为男/女
+    // 性别字段特殊处理：将选项中的英文值转换为中文标签
     if (field.fieldCode === 'gender' || field.fieldCode === 'sex') {
       return options.map(opt => {
-        if (opt.value === 'MAN' || opt.value === 'man') return { ...opt, text: '男' }
-        if (opt.value === 'WOMAN' || opt.value === 'woman') return { ...opt, text: '女' }
+        const v = (opt.value || '').toLowerCase()
+        if (v === 'man' || v === 'male' || v === 'm') return { ...opt, text: '男' }
+        if (v === 'woman' || v === 'female' || v === 'f') return { ...opt, text: '女' }
         return opt
       })
     }
@@ -1478,11 +1514,12 @@ const parseAccommodationOptions = (field: FormDetailFieldVO): { text: string; va
     try {
       const options = JSON.parse(field.optionItems).map((item: any) => ({ text: item.label, value: item.value }))
       
-      // 性别字段特殊处理：将选项中的MAN/WOMAN转换为男/女
+      // 性别字段特殊处理：将选项中的英文值转换为中文标签
       if (field.fieldCode === 'gender' || field.fieldCode === 'sex') {
         return options.map(opt => {
-          if (opt.value === 'MAN' || opt.value === 'man') return { ...opt, text: '男' }
-          if (opt.value === 'WOMAN' || opt.value === 'woman') return { ...opt, text: '女' }
+          const v = (opt.value || '').toLowerCase()
+          if (v === 'man' || v === 'male' || v === 'm') return { ...opt, text: '男' }
+          if (v === 'woman' || v === 'female' || v === 'f') return { ...opt, text: '女' }
           return opt
         })
       }
@@ -1499,10 +1536,11 @@ const parseAccommodationOptions = (field: FormDetailFieldVO): { text: string; va
 const getAccommodationDisplayLabel = (field: FormDetailFieldVO, value: any): string => {
   if (!value && value !== 0) return ''
   
-  // 性别字段特殊处理：MAN/WOMAN 转换为 男/女（支持gender和sex两种字段名）
+  // 性别字段特殊处理：兼容所有英文性别值（MAN/WOMAN/man/woman/male/female）
   if (field.fieldCode === 'gender' || field.fieldCode === 'sex') {
-    if (value === 'MAN' || value === 'man') return '男'
-    if (value === 'WOMAN' || value === 'woman') return '女'
+    const v = String(value).toLowerCase()
+    if (v === 'man' || v === 'male' || v === 'm' || value === '男') return '男'
+    if (v === 'woman' || v === 'female' || v === 'f' || value === '女') return '女'
   }
   
   const options = parseAccommodationOptions(field)
@@ -1680,11 +1718,12 @@ const parseZhunianOptions = (field: FormDetailFieldVO): { text: string; value: s
     const cacheKey = field.optionDictType
     const options = (dictOptionsCache[cacheKey] || []).map(item => ({ text: item.label, value: item.value }))
     
-    // 性别字段特殊处理：将选项中的MAN/WOMAN转换为男/女
+    // 性别字段特殊处理：将选项中的英文值转换为中文标签
     if (field.fieldCode === 'gender' || field.fieldCode === 'sex') {
       return options.map(opt => {
-        if (opt.value === 'MAN' || opt.value === 'man') return { ...opt, text: '男' }
-        if (opt.value === 'WOMAN' || opt.value === 'woman') return { ...opt, text: '女' }
+        const v = (opt.value || '').toLowerCase()
+        if (v === 'man' || v === 'male' || v === 'm') return { ...opt, text: '男' }
+        if (v === 'woman' || v === 'female' || v === 'f') return { ...opt, text: '女' }
         return opt
       })
     }
@@ -1695,11 +1734,12 @@ const parseZhunianOptions = (field: FormDetailFieldVO): { text: string; value: s
     try {
       const options = JSON.parse(field.optionItems).map((item: any) => ({ text: item.label, value: item.value }))
       
-      // 性别字段特殊处理：将选项中的MAN/WOMAN转换为男/女
+      // 性别字段特殊处理：将选项中的英文值转换为中文标签
       if (field.fieldCode === 'gender' || field.fieldCode === 'sex') {
         return options.map(opt => {
-          if (opt.value === 'MAN' || opt.value === 'man') return { ...opt, text: '男' }
-          if (opt.value === 'WOMAN' || opt.value === 'woman') return { ...opt, text: '女' }
+          const v = (opt.value || '').toLowerCase()
+          if (v === 'man' || v === 'male' || v === 'm') return { ...opt, text: '男' }
+          if (v === 'woman' || v === 'female' || v === 'f') return { ...opt, text: '女' }
           return opt
         })
       }
@@ -1716,10 +1756,11 @@ const parseZhunianOptions = (field: FormDetailFieldVO): { text: string; value: s
 const getZhunianDisplayLabel = (field: FormDetailFieldVO, value: any): string => {
   if (!value && value !== 0) return ''
   
-  // 性别字段特殊处理：MAN/WOMAN 转换为 男/女（支持gender和sex两种字段名）
+  // 性别字段特殊处理：兼容所有英文性别值（MAN/WOMAN/man/woman/male/female）
   if (field.fieldCode === 'gender' || field.fieldCode === 'sex') {
-    if (value === 'MAN' || value === 'man') return '男'
-    if (value === 'WOMAN' || value === 'woman') return '女'
+    const v = String(value).toLowerCase()
+    if (v === 'man' || v === 'male' || v === 'm' || value === '男') return '男'
+    if (v === 'woman' || v === 'female' || v === 'f' || value === '女') return '女'
   }
   
   const options = parseZhunianOptions(field)
@@ -1914,6 +1955,14 @@ const onFeedbackClose = () => {
 
 const getFeedbackDisplayLabel = (field: FormDetailFieldVO, value: any): string => {
   if (!value && value !== 0) return ''
+  
+  // 性别字段特殊处理：兼容所有英文性别值
+  if (field.fieldCode === 'gender' || field.fieldCode === 'sex') {
+    const v = String(value).toLowerCase()
+    if (v === 'man' || v === 'male' || v === 'm' || value === '男') return '男'
+    if (v === 'woman' || v === 'female' || v === 'f' || value === '女') return '女'
+  }
+  
   const options = parseFeedbackOptions(field)
   const option = options.find((item: any) => item.value === value || item.value === String(value))
   return option ? option.text : value
@@ -1925,8 +1974,9 @@ const parseFeedbackOptions = (field: FormDetailFieldVO): { text: string; value: 
     const options = (dictOptionsCache[cacheKey] || []).map(item => ({ text: item.label, value: item.value }))
     if (field.fieldCode === 'gender' || field.fieldCode === 'sex') {
       return options.map(opt => {
-        if (opt.value === 'MAN' || opt.value === 'man') return { ...opt, text: '男' }
-        if (opt.value === 'WOMAN' || opt.value === 'woman') return { ...opt, text: '女' }
+        const v = (opt.value || '').toLowerCase()
+        if (v === 'man' || v === 'male' || v === 'm') return { ...opt, text: '男' }
+        if (v === 'woman' || v === 'female' || v === 'f') return { ...opt, text: '女' }
         return opt
       })
     }
@@ -2126,10 +2176,11 @@ const viewAccommodationDetail = async (item: MyAccommodationVO) => {
         value = value.split('.')[0]
       }
       
-      // 性别格式化（支持gender和sex两种字段名）
+      // 性别格式化（支持gender和sex两种字段名，兼容多种英文值）
       if (field.fieldCode === 'gender' || field.fieldCode === 'sex') {
-        if (value === 'MAN' || value === 'man') value = '男'
-        else if (value === 'WOMAN' || value === 'woman') value = '女'
+        const v = value.toLowerCase()
+        if (v === 'man' || v === 'male' || v === 'm' || value === '男') value = '男'
+        else if (v === 'woman' || v === 'female' || v === 'f' || value === '女') value = '女'
       }
       
       return {
@@ -2147,8 +2198,9 @@ const viewAccommodationDetail = async (item: MyAccommodationVO) => {
     const detailGender = detail.gender || (detail as any).sex
     if (!hasGenderInForm && detailGender) {
       let genderText = detailGender
-      if (detailGender === 'MAN' || detailGender === 'man') genderText = '男'
-      else if (detailGender === 'WOMAN' || detailGender === 'woman') genderText = '女'
+      const dg = detailGender.toLowerCase()
+      if (dg === 'man' || dg === 'male' || dg === 'm' || detailGender === '男') genderText = '男'
+      else if (dg === 'woman' || dg === 'female' || dg === 'f' || detailGender === '女') genderText = '女'
       
       basicFields.push({
         fieldCode: 'gender',

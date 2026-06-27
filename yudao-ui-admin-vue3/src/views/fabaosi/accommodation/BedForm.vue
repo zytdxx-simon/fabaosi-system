@@ -47,7 +47,8 @@
           <el-checkbox :label="BED_POSITION.LOWER">下铺</el-checkbox>
         </el-checkbox-group>
       </el-form-item>
-      <el-form-item label="状态" prop="status">
+      <!-- 状态字段：新增时隐藏，默认为"空闲"；编辑时显示 -->
+      <el-form-item v-if="formData.id" label="状态" prop="status">
         <el-radio-group v-model="formData.status">
           <el-radio :label="BED_STATUS.VACANT">空闲</el-radio>
           <el-radio :label="BED_STATUS.OCCUPIED">在住</el-radio>

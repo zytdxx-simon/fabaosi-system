@@ -107,6 +107,18 @@ export const getCurrentUser = (): TokenData | null => {
 }
 
 /**
+ * 处理Token无效/过期错误
+ * 当API返回 1200007003（登录已过期）或 1200007004（登录凭证无效）时调用
+ * 清除本地Token并跳转到登录页
+ */
+export const handleTokenInvalid = (): void => {
+  removeMobileToken()
+  const loginPath = '/mobile/user/login'
+  const redirect = window.location.pathname + window.location.search
+  window.location.href = `${loginPath}?redirect=${encodeURIComponent(redirect)}`
+}
+
+/**
  * 检查登录状态并跳转到登录页
  * 
  * @param currentPath 当前页面路径（用于登录后回跳）

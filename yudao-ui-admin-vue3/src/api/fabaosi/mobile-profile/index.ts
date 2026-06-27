@@ -1,6 +1,6 @@
 import axios from 'axios'
 import { config } from '@/config/axios/config'
-import { getMobileToken } from '@/utils/mobile-auth'
+import { getMobileToken, handleTokenInvalid } from '@/utils/mobile-auth'
 
 // 移动端 API 使用 app-api 前缀
 const appBaseUrl = import.meta.env.VITE_BASE_URL + '/app-api'
@@ -28,6 +28,11 @@ appRequest.interceptors.response.use(
   (response) => {
     const res = response.data
     if (res.code !== 0 && res.code !== 200) {
+      // Token无效/过期，清除本地Token并跳转登录页
+      if (res.code === 1200007003 || res.code === 1200007004) {
+        handleTokenInvalid()
+        return Promise.reject(new Error(res.msg || '登录已过期'))
+      }
       return Promise.reject(new Error(res.msg || 'Error'))
     }
     return res.data
@@ -214,5 +219,27 @@ export const MobileProfileApi = {
   // 修改密码
   updatePassword: async (data: { oldPassword: string; newPassword: string }): Promise<void> => {
     return await appRequest.put('/fabaosi/app-user/update-password', data)
+  },
+
+  // ========== 消息相关 ==========
+
+  // 获取未读消息数量
+  getUnreadMessageCount: async (userId: number): Promise<number> => {
+    return await appRequest.get('/fabaosi/message/unread-count', { params: { userId } })
+  },
+
+  // 获取总消息数量
+  getTotalMessageCount: async (userId: number): Promise<number> => {
+    return await appRequest.get('/fabaosi/message/total-count', { params: { userId } })
+  },
+
+  // 获取我的消息列表
+  getMyMessages: async (userId: number, pageNo: number = 1, pageSize: number = 20): Promise<any[]> => {
+    return await appRequest.get('/fabaosi/message/list', { params: { userId, pageNo, pageSize } })
+  },
+
+  // 获取消息详情（标记已读）
+  getMessageDetail: async (messageUserId: number, userId: number): Promise<any> => {
+    return await appRequest.get('/fabaosi/message/detail', { params: { messageUserId, userId } })
   }
 }

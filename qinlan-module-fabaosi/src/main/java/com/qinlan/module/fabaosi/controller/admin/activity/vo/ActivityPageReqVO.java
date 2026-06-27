@@ -26,4 +26,7 @@ public class ActivityPageReqVO extends PageParam {
     @DateTimeFormat(pattern = FORMAT_YEAR_MONTH_DAY_HOUR_MINUTE_SECOND)
     private LocalDateTime[] createTime;
 
+    @Schema(description = "活动类型", example = "法会")
+    private String activityType;
+
 }

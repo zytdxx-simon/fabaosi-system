@@ -48,14 +48,7 @@
           <van-icon name="friends-o" class="info-icon" />
           <div class="info-content">
             <span class="info-label">已报名</span>
-            <span class="info-value">{{ course.currentParticipants || 0 }}人</span>
-          </div>
-        </div>
-        <div v-if="course.maxParticipants" class="info-item">
-          <van-icon name="user-o" class="info-icon" />
-          <div class="info-content">
-            <span class="info-label">人数限制</span>
-            <span class="info-value">{{ course.maxParticipants }}人</span>
+            <span class="info-value">{{ course.currentParticipants || 0 }}/{{ formatParticipantLimit(course.maxParticipants) }}人</span>
           </div>
         </div>
       </section>
@@ -86,9 +79,10 @@
         <van-icon name="bookmark-o" />
         <span>立即学习</span>
       </button>
-      <button v-else class="apply-btn" type="button" @click="onApply" :disabled="submitted">
+      <button v-else class="apply-btn" type="button" @click="onApply" :disabled="submitted || isTrainingFull">
         <van-icon name="edit" />
-        <span v-if="submitted">已报名</span>
+        <span v-if="isTrainingFull">人数已满</span>
+        <span v-else-if="submitted">已报名</span>
         <span v-else>立即报名</span>
       </button>
     </footer>
@@ -278,6 +272,22 @@ const isApproved = computed(() => submissionStatus.value?.submitted && submissio
 // 审核是否拒绝
 const isRejected = computed(() => submissionStatus.value?.submitted && submissionStatus.value?.status === 2)
 
+// 学修班是否已满
+const isTrainingFull = computed(() => {
+  if (!course.value.maxParticipants || course.value.maxParticipants === 0) {
+    return false // 无限制
+  }
+  return (course.value.currentParticipants || 0) >= course.value.maxParticipants
+})
+
+// 格式化人数限制显示
+const formatParticipantLimit = (limit?: number): string => {
+  if (!limit || limit === 0) {
+    return '无限制'
+  }
+  return String(limit)
+}
+
 // 状态样式类名
 const statusClass = computed(() => {
   if (!submissionStatus.value?.submitted) return ''
@@ -392,6 +402,12 @@ const onApply = async () => {
   // 检查登录状态，未登录则跳转到移动端登录页
   const isLoggedIn = await checkAndRedirectToLogin()
   if (!isLoggedIn) return
+
+  // 检查是否已满
+  if (isTrainingFull.value) {
+    showToast('该学修班人数已满，无法报名')
+    return
+  }
 
   if (submitted.value) {
     showToast('您已经提交过信息，请勿重复提交')

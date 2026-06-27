@@ -221,8 +221,8 @@ public class AccommodationAuditServiceImpl implements AccommodationAuditService 
         log.info("审核住宿申请: id={}, status={}, roomId={}, liveBeginDate={}, liveEndDate={}", 
                 id, status, roomId, liveBeginDate, liveEndDate);
 
-        // 更新状态
-        submissionService.updateSubmissionStatus(id, status);
+        // 更新状态并保存拒绝原因（reason 会写入 form_submission.remark）
+        submissionService.updateSubmissionStatus(id, status, reason, addToBlacklist, null);
 
         // 如果通过且分配了床位，创建入住记录
         if (status == 1 && roomId != null) {
@@ -253,31 +253,6 @@ public class AccommodationAuditServiceImpl implements AccommodationAuditService 
                 bedMapper.updateById(updateBed);
                 
                 log.info("创建入住记录成功: bedId={}, residentId={}, bedPath={}", roomId, residentId, bedFullPath);
-            }
-        }
-
-        // 如果拒绝且需要加入黑名单
-        if (status == 2 && Boolean.TRUE.equals(addToBlacklist)) {
-            // 获取住宿申请详情
-            AccommodationAuditRespVO detail = getAccommodationAuditDetail(id);
-
-            // 如果姓名或手机号不为空，则加入全局黑名单
-            if (detail.getName() != null || detail.getPhone() != null) {
-                com.qinlan.module.fabaosi.dal.dataobject.blacklist.BlacklistDO blacklist =
-                        com.qinlan.module.fabaosi.dal.dataobject.blacklist.BlacklistDO.builder()
-                                .name(detail.getName())
-                                .phone(detail.getPhone())
-                                .reason(reason)
-                                .submissionId(id)
-                                .activityId(BlacklistService.GLOBAL_BLACKLIST_ACTIVITY_ID)
-                                .blacklistType(BlacklistService.BLACKLIST_TYPE_ALL_ACTIVITY)
-                                .bizType("accommodation")
-                                .build();
-
-                // 添加到黑名单
-                blacklistService.batchAddBlacklist(Collections.singletonList(blacklist));
-                log.info("住宿申请加入全局住宿黑名单: name={}, phone={}, reason={}",
-                        detail.getName(), detail.getPhone(), reason);
             }
         }
     }

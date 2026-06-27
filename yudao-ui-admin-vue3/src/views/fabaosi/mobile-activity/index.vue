@@ -81,7 +81,7 @@
                     </van-tag>
                   </div>
                   <div class="card-participants">
-                    {{ activity.registeredCount || 0 }}/{{ activity.participantCount || 0 }}人
+                    {{ activity.registeredCount || 0 }}/{{ formatParticipantLimit(activity.participantCount) }}
                   </div>
                 </div>
               </div>
@@ -242,6 +242,14 @@ const getActivityTypeLabel = (value?: string): string => {
   if (!value) return ''
   const dict = activityTypeDicts.value.find(item => item.value === value)
   return dict ? dict.label : value
+}
+
+// 格式化人数限制显示
+const formatParticipantLimit = (limit?: number): string => {
+  if (!limit || limit === 0) {
+    return '无限制'
+  }
+  return String(limit)
 }
 
 const formatTimeRange = (startTime?: string, endTime?: string): string => {

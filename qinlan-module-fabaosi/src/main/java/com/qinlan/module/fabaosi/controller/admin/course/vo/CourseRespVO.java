@@ -45,6 +45,9 @@ public class CourseRespVO {
     @Schema(description = "点击数")
     private Integer clickCount;
 
+    @Schema(description = "浏览人次")
+    private Integer viewCount;
+
     @Schema(description = "状态")
     private String status;
 

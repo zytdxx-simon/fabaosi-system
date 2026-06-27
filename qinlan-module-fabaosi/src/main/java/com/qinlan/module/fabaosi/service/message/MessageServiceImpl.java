@@ -285,6 +285,14 @@ public class MessageServiceImpl implements MessageService {
     }
 
     @Override
+    public Long getTotalCount(Long userId) {
+        log.info("[消息] 查询用户总消息数, userId: {}", userId);
+        Long count = messageUserMapper.selectTotalCount(userId);
+        log.info("[消息] 用户总消息数: {}", count);
+        return count;
+    }
+
+    @Override
     public List<AppMessageRespVO> getMyMessages(Long userId, Integer pageNo, Integer pageSize) {
         log.info("[消息] 查询用户消息列表, userId: {}, pageNo: {}, pageSize: {}", userId, pageNo, pageSize);
         List<MessageUserDO> messageUsers = messageUserMapper.selectPageByUserId(userId, pageNo, pageSize);

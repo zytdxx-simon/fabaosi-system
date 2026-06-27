@@ -63,6 +63,9 @@ public class AppUserDO extends BaseDO {
     /** 学佛经历 */
     private String buddhistExperience;
 
+    /** 分类（字典：fabaosi_resident_category，与住宿管理共用） */
+    private String category;
+
     /** 最后Token生成时间 */
     private LocalDateTime lastTokenTime;
 

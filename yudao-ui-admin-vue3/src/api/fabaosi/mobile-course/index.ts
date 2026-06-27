@@ -45,6 +45,7 @@ export interface MobileCourseVO {
   coverImage?: string
   audioFile?: string
   content?: string
+  courseDuration?: number
   clickCount?: number
   viewCount?: number
   status?: string

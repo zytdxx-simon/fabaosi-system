@@ -51,7 +51,7 @@
           <van-icon name="friends-o" class="info-icon" />
           <div class="info-content">
             <span class="info-label">报名人数</span>
-            <span class="info-value">{{ activity.registeredCount || 0 }}/{{ activity.participantCount || 0 }}人</span>
+            <span class="info-value">{{ activity.registeredCount || 0 }}/{{ formatParticipantLimit(activity.participantCount) }}人</span>
           </div>
         </div>
       </section>
@@ -65,7 +65,15 @@
       </section>
 
       <!-- 报名相关区域 -->
-      <section v-if="activity.hasRegistrationForm && (registrationVisible || hasRegistered || isActivityFull || registrationError || continueMode)" class="registration-section">
+      <section v-if="activity.hasRegistrationForm && (registrationVisible || hasRegistered || isActivityFull || isActivityExpired || registrationError || continueMode)" class="registration-section">
+        <!-- 活动已过期提示 -->
+        <div v-if="!registrationVisible && !hasRegistered && isActivityExpired" class="activity-expired-tip">
+          <van-icon name="clock-o" size="32" color="#ee0a24" />
+          <h3 class="expired-title">报名已截止</h3>
+          <p class="expired-message">活动已过最后报名日期</p>
+          <p class="expired-tip">请关注我们的其他活动</p>
+        </div>
+
         <!-- 人数已满提示 -->
         <div v-if="!registrationVisible && !hasRegistered && isActivityFull" class="activity-full-tip">
           <van-icon name="info-o" size="32" color="#ff976a" />
@@ -479,7 +487,7 @@
     </main>
 
     <!-- 底部固定报名按钮 -->
-    <footer v-if="activity.hasRegistrationForm && !registrationVisible && !hasRegistered && !isActivityFull && !registrationError" class="bottom-bar">
+    <footer v-if="activity.hasRegistrationForm && !registrationVisible && !hasRegistered && !isActivityFull && !isActivityExpired && !registrationError" class="bottom-bar">
       <button class="register-btn" type="button" @click="openRegistration">
         我要报名
       </button>
@@ -578,6 +586,14 @@ const getStatusText = (status?: string): string => {
   return statusTextMap[status] || status
 }
 
+// 格式化人数限制显示
+const formatParticipantLimit = (limit?: number): string => {
+  if (!limit || limit === 0) {
+    return '无限制'
+  }
+  return String(limit)
+}
+
 const formatTimeRange = (startTime?: string, endTime?: string): string => {
   if (!startTime && !endTime) return '时间待定'
 
@@ -645,6 +661,16 @@ const isActivityFull = computed(() => {
   }
   const registered = activity.value.registeredCount || 0
   return registered >= activity.value.participantCount
+})
+
+// 判断活动是否已过期
+const isActivityExpired = computed(() => {
+  if (!activity.value.endTime) {
+    return false // 没有结束时间，不过期
+  }
+  const endTime = new Date(activity.value.endTime).getTime()
+  const now = Date.now()
+  return now > endTime
 })
 
 const loadActivity = async (id: number) => {
@@ -1586,6 +1612,34 @@ watch(needAccommodation, async (val) => {
     line-height: 1.5;
   }
   .full-tip {
+    margin: 0;
+    font-size: 13px;
+    color: #999;
+    line-height: 1.5;
+  }
+}
+
+// 活动已过期提示
+.activity-expired-tip {
+  padding: 30px 20px;
+  text-align: center;
+  background: #fff0f0;
+  border-radius: 12px;
+  border: 1px solid #ffd0d0;
+
+  .expired-title {
+    margin: 14px 0 10px;
+    font-size: 20px;
+    font-weight: bold;
+    color: #ee0a24;
+  }
+  .expired-message {
+    margin: 0 0 10px;
+    font-size: 15px;
+    color: #666;
+    line-height: 1.5;
+  }
+  .expired-tip {
     margin: 0;
     font-size: 13px;
     color: #999;

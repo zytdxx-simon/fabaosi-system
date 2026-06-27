@@ -88,17 +88,9 @@ export const autoFillFormFields = (
 ): void => {
   if (!userProfile || !fields) return
 
-  console.log('🔧 [autoFillFormFields] 开始自动填充表单字段')
-  console.log('🔧 表单字段数量:', fields.length)
-  console.log('🔧 用户信息:', JSON.stringify(userProfile, null, 2))
-
   for (const field of fields) {
     const fieldKey = fieldKeyPrefix + field.fieldCode
     const rawValue = getUserProfileValue(field.fieldCode, userProfile)
-
-    console.log(`  📝 字段: ${field.fieldCode} (${field.label})`)
-    console.log(`     widgetType: ${field.widgetType || 'N/A'}`)
-    console.log(`     匹配到的用户值: ${rawValue !== undefined ? `"${rawValue}"` : '未匹配'}`)
 
     if (rawValue !== undefined) {
       // 对于RADIO/SELECT类型，尝试将中文值转换为对应的选项value
@@ -106,38 +98,29 @@ export const autoFillFormFields = (
         const matchedOptionValue = findOptionValueByLabel(field, rawValue)
         if (matchedOptionValue !== undefined) {
           formData[fieldKey] = matchedOptionValue
-          console.log(`     ✅ 已填充(选项匹配): ${fieldKey} = "${matchedOptionValue}"`)
         } else {
           // 无法匹配时直接使用原始值
           formData[fieldKey] = rawValue
-          console.log(`     ⚠️ 已填充(原始值): ${fieldKey} = "${rawValue}" (选项匹配失败)`)
         }
       } else {
         formData[fieldKey] = rawValue
-        console.log(`     ✅ 已填充: ${fieldKey} = "${rawValue}"`)
       }
     } else if (field.widgetType === 'CHECKBOX') {
       // 多选框默认为空数组
       if (formData[fieldKey] === undefined) {
         formData[fieldKey] = []
-        console.log(`     ⚪ 初始化为空数组`)
       }
     } else if (field.defaultValue) {
       // 使用字段默认值
       if (formData[fieldKey] === undefined) {
         formData[fieldKey] = field.defaultValue
-        console.log(`     ⚪ 使用默认值: ${fieldKey} = "${field.defaultValue}"`)
       }
     } else {
       if (formData[fieldKey] === undefined) {
         formData[fieldKey] = ''
-        console.log(`     ⚪ 初始化为空字符串`)
       }
     }
   }
-
-  console.log('🔧 [autoFillFormFields] 自动填充完成')
-  console.log('🔧 最终formData:', JSON.stringify(formData, null, 2))
 }
 
 /**

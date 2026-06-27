@@ -1,6 +1,6 @@
 import axios from 'axios'
 import { config } from '@/config/axios/config'
-import { getMobileToken } from '@/utils/mobile-auth'
+import { getMobileToken, handleTokenInvalid } from '@/utils/mobile-auth'
 import type { FormDetailFieldVO, FormDetailVO } from '@/api/fabaosi/form'
 
 // 移动端 API 使用 app-api 前缀（不限制用户类型，管理员和会员都可以访问）
@@ -43,6 +43,11 @@ appRequest.interceptors.response.use(
   (response) => {
     const res = response.data
     if (res.code !== 0 && res.code !== 200) {
+      // Token无效/过期，清除本地Token并跳转登录页
+      if (res.code === 1200007003 || res.code === 1200007004) {
+        handleTokenInvalid()
+        return Promise.reject(new Error(res.msg || '登录已过期'))
+      }
       console.error('API Error:', res)
       return Promise.reject(new Error(res.msg || 'Error'))
     }

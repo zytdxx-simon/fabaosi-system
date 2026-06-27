@@ -1,6 +1,7 @@
 package com.qinlan.module.fabaosi.service.form;
 
 import cn.hutool.core.collection.CollUtil;
+import cn.hutool.core.util.StrUtil;
 import cn.iocoder.yudao.framework.common.pojo.PageResult;
 import cn.iocoder.yudao.framework.common.util.collection.CollectionUtils;
 import cn.iocoder.yudao.framework.common.util.object.BeanUtils;
@@ -22,6 +23,7 @@ import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Set;
 import java.util.stream.Collectors;
 
@@ -43,6 +45,9 @@ public class FormServiceImpl implements FormService {
 
     @Resource
     private com.qinlan.module.fabaosi.dal.mysql.activity.ActivityMapper activityMapper;
+
+    @Resource
+    private com.qinlan.module.fabaosi.dal.mysql.formfield.FormFieldDefMapper formFieldDefMapper;
 
     @Override
     @Transactional(rollbackFor = Exception.class)
@@ -102,6 +107,16 @@ public class FormServiceImpl implements FormService {
             autoSort++;
         }
         formFieldMapper.insertBatch(rows);
+        // 占位提示直接回写到字段定义上，不走 override
+        for (FormSaveReqVO.FieldItemVO item : reqVO.getFields()) {
+            if (StrUtil.isNotBlank(item.getPlaceholder())) {
+                FormFieldDefDO def = defMap.get(item.getFieldDefId());
+                if (def != null && !Objects.equals(def.getPlaceholder(), item.getPlaceholder())) {
+                    def.setPlaceholder(item.getPlaceholder());
+                    formFieldDefMapper.updateById(def);
+                }
+            }
+        }
     }
 
     @Override

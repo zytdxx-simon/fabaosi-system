@@ -78,12 +78,13 @@
       <el-table-column align="center" label="创建时间" prop="createTime" width="160" :formatter="dateFormatter" />
       <el-table-column align="center" fixed="right" label="操作" width="280">
         <template #default="scope">
+          <el-button v-hasPermi="['fabaosi:course:query']" link type="success" @click="openViewRecords(scope.row.id, scope.row.title)">
+            浏览记录
+          </el-button>
           <el-button v-hasPermi="['fabaosi:course:query']" link type="success" @click="openStudyRecords(scope.row.id, scope.row.title)">
-            查看学习心得
+            学习心得
           </el-button>
           <el-button v-hasPermi="['fabaosi:course:update']" link type="primary" @click="openForm('update', scope.row.id)">编辑</el-button>
-          <el-button v-if="scope.row.status === 'ENABLE'" v-hasPermi="['fabaosi:course:update']" link type="warning" @click="handleUpdateStatus(scope.row.id, 'DISABLE')">停用</el-button>
-          <el-button v-else v-hasPermi="['fabaosi:course:update']" link type="success" @click="handleUpdateStatus(scope.row.id, 'ENABLE')">启用</el-button>
           <el-button v-hasPermi="['fabaosi:course:delete']" link type="danger" @click="handleDelete(scope.row.id)">删除</el-button>
         </template>
       </el-table-column>
@@ -93,6 +94,7 @@
 
   <CourseForm ref="formRef" @success="getList" />
   <StudyRecordsDialog ref="studyRecordsDialogRef" />
+  <ViewRecordsDialog ref="viewRecordsDialogRef" />
 </template>
 
 <script lang="ts" setup>
@@ -100,6 +102,7 @@ import { dateFormatter } from '@/utils/formatTime'
 import { CourseApi, CourseVO } from '@/api/fabaosi/course'
 import CourseForm from './CourseForm.vue'
 import StudyRecordsDialog from './StudyRecordsDialog.vue'
+import ViewRecordsDialog from './ViewRecordsDialog.vue'
 import { DICT_TYPE, getStrDictOptions } from '@/utils/dict'
 import { ElMessageBox } from 'element-plus'
 
@@ -173,6 +176,12 @@ const handleDelete = async (id: number) => {
 const studyRecordsDialogRef = ref()
 const openStudyRecords = (courseId: number, courseTitle: string) => {
   studyRecordsDialogRef.value?.open(courseId, courseTitle)
+}
+
+// 浏览记录弹窗
+const viewRecordsDialogRef = ref()
+const openViewRecords = (courseId: number, courseTitle: string) => {
+  viewRecordsDialogRef.value?.open(courseId, courseTitle)
 }
 
 // 格式化时长显示：智能换算，不显示0单位

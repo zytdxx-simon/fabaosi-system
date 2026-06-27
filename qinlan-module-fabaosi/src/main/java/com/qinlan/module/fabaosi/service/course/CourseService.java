@@ -1,9 +1,11 @@
 package com.qinlan.module.fabaosi.service.course;
 
+import cn.iocoder.yudao.framework.common.pojo.PageParam;
 import cn.iocoder.yudao.framework.common.pojo.PageResult;
 import com.qinlan.module.fabaosi.controller.admin.course.vo.CoursePageReqVO;
 import com.qinlan.module.fabaosi.controller.admin.course.vo.CourseSaveReqVO;
 import com.qinlan.module.fabaosi.dal.dataobject.course.CourseDO;
+import com.qinlan.module.fabaosi.dal.dataobject.course.CourseViewRecordDO;
 
 /**
  * 课程 Service 接口
@@ -56,4 +58,14 @@ public interface CourseService {
      * 更新课程浏览记录（离开时调用）
      */
     void updateViewRecord(Long recordId, Integer viewSeconds);
+
+    /**
+     * 分页查询课程浏览记录
+     */
+    PageResult<CourseViewRecordDO> getViewRecordPage(Long courseId, PageParam pageParam);
+
+    /**
+     * 获取课程的所有浏览记录（用于导出）
+     */
+    java.util.List<CourseViewRecordDO> getAllViewRecordsByCourseId(Long courseId);
 }

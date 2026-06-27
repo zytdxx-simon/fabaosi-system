@@ -29,6 +29,8 @@ public interface ErrorCodeConstants {
     ErrorCode FORM_SUBMISSION_DUPLICATE_NAME = new ErrorCode(1_200_004_003, "[{}]已报名本次活动");
     ErrorCode FORM_SUBMISSION_IN_BLACKLIST = new ErrorCode(1_200_004_004, "[{}]已被拒绝，原因：{}");
     ErrorCode FORM_SUBMISSION_ACTIVITY_FULL = new ErrorCode(1_200_004_005, "活动人数已满，无法报名");
+    ErrorCode FORM_SUBMISSION_ACTIVITY_EXPIRED = new ErrorCode(1_200_004_009, "活动已过最后报名日期");
+    ErrorCode FORM_SUBMISSION_TRAINING_FULL = new ErrorCode(1_200_004_008, "学修班人数已满，无法报名");
     ErrorCode FORM_SUBMISSION_FIELD_NOT_EXISTS = new ErrorCode(1_200_004_006, "字段不存在");
     ErrorCode FORM_SUBMISSION_FIELD_VALUE_INVALID = new ErrorCode(1_200_004_007, "字段值格式错误");
     
@@ -100,5 +102,11 @@ public interface ErrorCodeConstants {
 
     // ========== Course 1-200-015-000 ==========
     ErrorCode COURSE_NOT_EXISTS = new ErrorCode(1_200_015_000, "课程不存在");
+
+    // ========== Message 1-200-016-000 ==========
+    ErrorCode MESSAGE_NOT_EXISTS = new ErrorCode(1_200_016_000, "消息不存在");
+    ErrorCode MESSAGE_CREATE_FAILED = new ErrorCode(1_200_016_001, "消息发送失败");
+    ErrorCode MESSAGE_ACTIVITY_REQUIRED = new ErrorCode(1_200_016_002, "发送给活动人员时必须选择活动");
+    ErrorCode MESSAGE_USERS_REQUIRED = new ErrorCode(1_200_016_003, "指定用户发送时必须选择至少一个用户");
 
 }

@@ -123,6 +123,18 @@
 
         <div class="form-group">
           <van-field
+            v-model="form.categoryText"
+            name="category"
+            label="分类"
+            placeholder="请选择分类（选填）"
+            is-link
+            readonly
+            @click="showCategoryPicker = true"
+          />
+        </div>
+
+        <div class="form-group">
+          <van-field
             v-model="form.address"
             name="address"
             label="地址"
@@ -198,6 +210,15 @@
       />
     </van-popup>
 
+    <!-- 分类选择器 -->
+    <van-popup v-model:show="showCategoryPicker" position="bottom" round>
+      <van-picker
+        :columns="categoryPickerColumns"
+        @confirm="onCategoryConfirm"
+        @cancel="showCategoryPicker = false"
+      />
+    </van-popup>
+
     <!-- 错误提示弹层 -->
     <transition name="logout-fade">
       <div v-if="showErrorDialog" class="error-mask" @click.self="closeErrorDialog">
@@ -253,6 +274,7 @@ const showConfirmPassword = ref(false)
 const showDatePicker = ref(false)
 const showGenderPicker = ref(false)
 const showEducationPicker = ref(false)
+const showCategoryPicker = ref(false)
 
 // 错误提示弹层
 const showErrorDialog = ref(false)
@@ -269,6 +291,8 @@ const form = reactive({
   genderText: '',
   education: '',
   educationText: '',
+  category: '',
+  categoryText: '',
   address: '',
   buddhistExperience: ''
 })
@@ -287,9 +311,20 @@ const genderOptions = ref([
 // 文化程度选项
 const educationOptions = ref<DictDataItem[]>([])
 
+// 分类选项
+const categoryOptions = ref<DictDataItem[]>([])
+
 // 文化程度选择器 columns
 const educationPickerColumns = computed(() => {
   return educationOptions.value.map(item => ({
+    text: item.label,
+    value: item.value
+  }))
+})
+
+// 分类选择器 columns
+const categoryPickerColumns = computed(() => {
+  return categoryOptions.value.map(item => ({
     text: item.label,
     value: item.value
   }))
@@ -321,6 +356,14 @@ const onEducationConfirm = ({ selectedOptions }: any) => {
   showEducationPicker.value = false
 }
 
+const onCategoryConfirm = ({ selectedOptions }: any) => {
+  if (selectedOptions && selectedOptions[0]) {
+    form.category = selectedOptions[0].value
+    form.categoryText = selectedOptions[0].text
+  }
+  showCategoryPicker.value = false
+}
+
 const onRegister = async () => {
   // 验证两次密码一致
   if (form.password !== form.confirmPassword) {
@@ -338,7 +381,8 @@ const onRegister = async () => {
       gender: form.gender || undefined,
       education: form.education || undefined,
       address: form.address || undefined,
-      buddhistExperience: form.buddhistExperience || undefined
+      buddhistExperience: form.buddhistExperience || undefined,
+      category: form.category || undefined
     })
 
     // 注册成功，自动登录
@@ -419,9 +463,19 @@ const loadEducationDict = async () => {
   }
 }
 
+// 加载分类字典数据
+const loadCategoryDict = async () => {
+  try {
+    categoryOptions.value = await MobileDictApi.getDictDataByType('fabaosi_resident_category')
+  } catch (error) {
+    console.error('加载分类字典失败:', error)
+  }
+}
+
 // 组件挂载时加载字典
 onMounted(() => {
   loadEducationDict()
+  loadCategoryDict()
 })
 </script>
 

@@ -320,11 +320,11 @@
           <el-col :span="12">
             <el-form-item label="分类" prop="category">
               <el-select v-model="addResidentForm.category" placeholder="请选择分类" style="width: 100%">
-                <el-option label="居士" value="居士" />
-                <el-option label="僧众" value="僧众" />
-                <el-option label="义工" value="义工" />
-                <el-option label="访客" value="访客" />
-                <el-option label="其他" value="其他" />
+                <el-option label="法师" value="fashi" />
+                <el-option label="居士" value="jushi" />
+                <el-option label="义工" value="yigong" />
+                <el-option label="访客" value="fangke" />
+                <el-option label="其他" value="qita" />
               </el-select>
             </el-form-item>
           </el-col>
@@ -434,7 +434,7 @@ const addResidentForm = reactive({
   idCardValidity: '',
   fireSeedCollection: '',
   registerDate: '',
-  category: '居士',
+  category: 'jushi',
   remark: ''
 })
 const addResidentRules = {

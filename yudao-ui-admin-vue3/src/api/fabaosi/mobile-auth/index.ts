@@ -65,6 +65,7 @@ export interface RegisterReqVO {
   education?: string
   address?: string
   buddhistExperience?: string
+  category?: string
 }
 
 // 登录状态检查响应

@@ -748,6 +748,16 @@ public class RoomBusinessServiceImpl implements RoomBusinessService {
     }
 
     /**
+     * 判断该分类是否属于出家众（僧众/法师）
+     * 除"僧众"外，其他分类（居士、义工、访客、其他）均视为在家众
+     */
+    private boolean isMonastic(String category) {
+        if (category == null) return false;
+        // 兼容数据字典值（fashi=法师）和中文硬编码值（僧众）
+        return "fashi".equals(category) || "僧众".equals(category);
+    }
+
+    /**
      * 计算当前在住人数分类统计
      * 返回: [总人数, 出家男, 出家女, 在家男, 在家女]
      * 统计范围：OCCUPIED（在住）和 RESERVED（已预定并分配了住户）的床位
@@ -771,14 +781,14 @@ public class RoomBusinessServiceImpl implements RoomBusinessService {
         int maleMonk = 0, femaleMonk = 0, maleLaity = 0, femaleLaity = 0;
 
         for (ResidentDO r : residents) {
-            boolean isFashi = "fashi".equals(r.getCategory());
+            boolean monastic = isMonastic(r.getCategory());
             boolean isMale = "MAN".equalsIgnoreCase(r.getGender());
             boolean isFemale = "WOMAN".equalsIgnoreCase(r.getGender());
 
-            if (isFashi && isMale) maleMonk++;
-            else if (isFashi && isFemale) femaleMonk++;
-            else if (!isFashi && isMale) maleLaity++;
-            else if (!isFashi && isFemale) femaleLaity++;
+            if (monastic && isMale) maleMonk++;
+            else if (monastic && isFemale) femaleMonk++;
+            else if (!monastic && isMale) maleLaity++;
+            else if (!monastic && isFemale) femaleLaity++;
         }
 
         return new int[]{total, maleMonk, femaleMonk, maleLaity, femaleLaity};

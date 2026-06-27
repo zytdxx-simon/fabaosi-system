@@ -55,6 +55,9 @@ public class FormSaveReqVO {
 
         @Schema(description = "重写默认值")
         private String defaultValueOverride;
+
+        @Schema(description = "占位提示（直接更新字段定义）")
+        private String placeholder;
     }
 
 }

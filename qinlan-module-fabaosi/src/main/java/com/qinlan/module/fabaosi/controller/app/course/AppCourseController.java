@@ -108,6 +108,7 @@ public class AppCourseController {
         respVO.setPublishTime(course.getPublishTime());
         respVO.setCoverImage(course.getCoverImage());
         respVO.setAudioFile(course.getAudioFile());
+        respVO.setCourseDuration(course.getCourseDuration());
         respVO.setContent(course.getContent());
         respVO.setClickCount(course.getClickCount());
         respVO.setViewCount(course.getViewCount());

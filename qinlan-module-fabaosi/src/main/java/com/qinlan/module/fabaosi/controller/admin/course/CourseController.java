@@ -9,9 +9,11 @@ import com.qinlan.module.fabaosi.controller.admin.course.vo.CoursePageReqVO;
 import com.qinlan.module.fabaosi.controller.admin.course.vo.CourseRespVO;
 import com.qinlan.module.fabaosi.controller.admin.course.vo.CourseSaveReqVO;
 import com.qinlan.module.fabaosi.controller.admin.course.vo.CourseStudyRecordRespVO;
+import com.qinlan.module.fabaosi.controller.admin.course.vo.CourseViewRecordRespVO;
 import com.qinlan.module.fabaosi.dal.dataobject.appuser.AppUserDO;
 import com.qinlan.module.fabaosi.dal.dataobject.course.CourseDO;
 import com.qinlan.module.fabaosi.dal.dataobject.course.CourseStudyRecordDO;
+import com.qinlan.module.fabaosi.dal.dataobject.course.CourseViewRecordDO;
 import com.qinlan.module.fabaosi.dal.dataobject.training.TrainingDO;
 import com.qinlan.module.fabaosi.dal.mysql.appuser.AppUserMapper;
 import com.qinlan.module.fabaosi.dal.mysql.course.CourseStudyRecordMapper;
@@ -218,10 +220,53 @@ public class CourseController {
         ExcelUtils.write(response, "学习心得.xls", "数据", CourseStudyRecordRespVO.class, records);
     }
 
-    private CourseRespVO convertToRespVO(CourseDO course) {
-        if (course == null) {
+    @GetMapping("/view-records/page")
+    @Operation(summary = "分页查询课程浏览记录")
+    @Parameter(name = "courseId", description = "课程编号", required = true)
+    @PreAuthorize("@ss.hasPermission('fabaosi:course:query')")
+    public CommonResult<PageResult<CourseViewRecordRespVO>> getViewRecordPage(
+            @RequestParam("courseId") Long courseId,
+            @Valid PageParam pageParam) {
+        PageResult<CourseViewRecordDO> pageResult = courseService.getViewRecordPage(courseId, pageParam);
+        PageResult<CourseViewRecordRespVO> respPageResult = new PageResult<>();
+        respPageResult.setTotal(pageResult.getTotal());
+        respPageResult.setList(pageResult.getList().stream().map(this::convertToViewRecordRespVO).collect(java.util.stream.Collectors.toList()));
+        return success(respPageResult);
+    }
+
+    @GetMapping("/view-records/export")
+    @Operation(summary = "导出课程浏览记录")
+    @Parameter(name = "courseId", description = "课程编号", required = true)
+    @PreAuthorize("@ss.hasPermission('fabaosi:course:query')")
+    @ApiAccessLog(operateType = EXPORT)
+    public void exportViewRecords(@RequestParam("courseId") Long courseId,
+                                   HttpServletResponse response) throws IOException {
+        // 查询所有浏览记录（不分页）
+        List<CourseViewRecordDO> allRecords = courseService.getAllViewRecordsByCourseId(courseId);
+        List<CourseViewRecordRespVO> records = allRecords.stream()
+                .map(this::convertToViewRecordRespVO)
+                .collect(Collectors.toList());
+        ExcelUtils.write(response, "浏览记录.xls", "数据", CourseViewRecordRespVO.class, records);
+    }
+
+    private CourseViewRecordRespVO convertToViewRecordRespVO(CourseViewRecordDO record) {
+        if (record == null) {
             return null;
         }
+        CourseViewRecordRespVO respVO = new CourseViewRecordRespVO();
+        respVO.setId(record.getId());
+        respVO.setCourseId(record.getCourseId());
+        respVO.setUserId(record.getUserId());
+        respVO.setUserName(record.getUserName());
+        respVO.setUserMobile(record.getUserMobile());
+        respVO.setIpAddress(record.getIpAddress());
+        respVO.setEnterTime(record.getEnterTime());
+        respVO.setLeaveTime(record.getLeaveTime());
+        respVO.setViewSeconds(record.getViewSeconds());
+        return respVO;
+    }
+
+    private CourseRespVO convertToRespVO(CourseDO course) {
         CourseRespVO respVO = new CourseRespVO();
         respVO.setId(course.getId());
         respVO.setTitle(course.getTitle());
@@ -234,6 +279,7 @@ public class CourseController {
         respVO.setCourseDuration(course.getCourseDuration());
         respVO.setContent(course.getContent());
         respVO.setClickCount(course.getClickCount());
+        respVO.setViewCount(course.getViewCount());
         respVO.setStatus(course.getStatus());
         respVO.setCreateTime(course.getCreateTime());
 

@@ -13,6 +13,7 @@ export interface CourseVO {
   courseDuration?: number
   content?: string
   clickCount?: number
+  viewCount?: number
   status?: string
   createTime?: string
 }
@@ -29,6 +30,24 @@ export interface CourseStudyRecordVO {
 }
 
 export interface CourseStudyRecordPageReqVO {
+  pageNo: number
+  pageSize: number
+  courseId: number
+}
+
+export interface CourseViewRecordVO {
+  id?: number
+  courseId?: number
+  userId?: number
+  userName?: string
+  userMobile?: string
+  ipAddress?: string
+  enterTime?: string
+  leaveTime?: string
+  viewSeconds?: number
+}
+
+export interface CourseViewRecordPageReqVO {
   pageNo: number
   pageSize: number
   courseId: number
@@ -88,5 +107,15 @@ export const CourseApi = {
   // 导出课程学习心得
   exportStudyRecords: async (courseId: number) => {
     return await request.download({ url: '/fabaosi/course/study-records/export', params: { courseId } })
+  },
+
+  // 分页查询课程浏览记录
+  getViewRecordsPage: async (params: CourseViewRecordPageReqVO) => {
+    return await request.get({ url: '/fabaosi/course/view-records/page', params })
+  },
+
+  // 导出课程浏览记录
+  exportViewRecords: async (courseId: number) => {
+    return await request.download({ url: '/fabaosi/course/view-records/export', params: { courseId } })
   }
 }

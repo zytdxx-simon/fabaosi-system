@@ -17,6 +17,7 @@ export interface FormFieldItemVO {
   colSpan: number
   sort: number
   defaultValueOverride?: string
+  placeholder?: string
 }
 
 export interface FormSaveVO extends FormVO {

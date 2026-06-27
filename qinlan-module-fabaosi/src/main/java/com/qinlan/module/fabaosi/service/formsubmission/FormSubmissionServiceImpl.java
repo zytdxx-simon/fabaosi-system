@@ -107,6 +107,9 @@ public class FormSubmissionServiceImpl implements FormSubmissionService {
     private com.qinlan.module.fabaosi.dal.mysql.appuser.AppUserMapper appUserMapper;
 
     @Resource
+    private com.qinlan.module.fabaosi.dal.mysql.training.TrainingMapper trainingMapper;
+
+    @Resource
     private BedMapper bedMapper;
 
     @Resource
@@ -159,6 +162,9 @@ public class FormSubmissionServiceImpl implements FormSubmissionService {
 
         // 检查活动人数限制
         checkActivityParticipantLimit(reqVO);
+
+        // 检查活动是否过期
+        checkActivityExpired(reqVO);
 
         // 写主表
         FormSubmissionDO submission = FormSubmissionDO.builder()
@@ -700,35 +706,95 @@ public class FormSubmissionServiceImpl implements FormSubmissionService {
      * 检查活动人数限制
      */
     private void checkActivityParticipantLimit(FormSubmissionSubmitReqVO reqVO) {
+        // 只在活动或学修班报名时检查
+        if (StrUtil.isBlank(reqVO.getBizType()) || reqVO.getBizId() == null) {
+            return;
+        }
+
+        // 检查活动人数限制
+        if ("activity".equals(reqVO.getBizType())) {
+            com.qinlan.module.fabaosi.dal.dataobject.activity.ActivityDO activity = activityMapper.selectById(reqVO.getBizId());
+            if (activity == null) {
+                return;
+            }
+
+            // 如果participantCount为0或null，表示无限制
+            if (activity.getParticipantCount() == null || activity.getParticipantCount() == 0) {
+                return;
+            }
+
+            // 查询当前活动的报名人数（排除已拒绝的状态）
+            Long currentCount = submissionMapper.selectCount(
+                    Wrappers.<FormSubmissionDO>lambdaQuery()
+                            .eq(FormSubmissionDO::getBizType, reqVO.getBizType())
+                            .eq(FormSubmissionDO::getBizId, reqVO.getBizId())
+                            .ne(FormSubmissionDO::getStatus, SubmissionStatusEnum.REJECTED) // 排除已拒绝
+            );
+
+            // 检查是否超过人数限制
+            if (currentCount != null && currentCount >= activity.getParticipantCount()) {
+                log.info("活动人数已满: activityId={}, limit={}, current={}", 
+                        reqVO.getBizId(), activity.getParticipantCount(), currentCount);
+                throw exception(FORM_SUBMISSION_ACTIVITY_FULL);
+            }
+        }
+
+        // 检查学修班人数限制
+        if ("training".equals(reqVO.getBizType())) {
+            com.qinlan.module.fabaosi.dal.dataobject.training.TrainingDO training = trainingMapper.selectById(reqVO.getBizId());
+            if (training == null) {
+                return;
+            }
+
+            // 如果maxParticipants为null或0，表示无限制
+            if (training.getMaxParticipants() == null || training.getMaxParticipants() == 0) {
+                return;
+            }
+
+            // 查询当前学修班的报名人数（排除已拒绝的状态）
+            Long currentCount = submissionMapper.selectCount(
+                    Wrappers.<FormSubmissionDO>lambdaQuery()
+                            .eq(FormSubmissionDO::getBizType, reqVO.getBizType())
+                            .eq(FormSubmissionDO::getBizId, reqVO.getBizId())
+                            .ne(FormSubmissionDO::getStatus, SubmissionStatusEnum.REJECTED) // 排除已拒绝
+            );
+
+            // 检查是否超过人数限制
+            if (currentCount != null && currentCount >= training.getMaxParticipants()) {
+                log.info("学修班人数已满: trainingId={}, limit={}, current={}", 
+                        reqVO.getBizId(), training.getMaxParticipants(), currentCount);
+                throw exception(FORM_SUBMISSION_TRAINING_FULL);
+            }
+        }
+    }
+
+    /**
+     * 检查活动是否过期（超过结束时间不允许报名）
+     */
+    private void checkActivityExpired(FormSubmissionSubmitReqVO reqVO) {
         // 只在活动报名时检查
         if (StrUtil.isBlank(reqVO.getBizType()) || reqVO.getBizId() == null) {
             return;
         }
 
-        // 查询活动信息
-        com.qinlan.module.fabaosi.dal.dataobject.activity.ActivityDO activity = activityMapper.selectById(reqVO.getBizId());
-        if (activity == null) {
-            return;
-        }
+        if ("activity".equals(reqVO.getBizType())) {
+            com.qinlan.module.fabaosi.dal.dataobject.activity.ActivityDO activity = activityMapper.selectById(reqVO.getBizId());
+            if (activity == null) {
+                return;
+            }
 
-        // 如果participantCount为0或null，表示无限制
-        if (activity.getParticipantCount() == null || activity.getParticipantCount() == 0) {
-            return;
-        }
+            // 检查是否有结束时间
+            if (activity.getEndTime() == null) {
+                return;
+            }
 
-        // 查询当前活动的报名人数（排除已拒绝的状态）
-        Long currentCount = submissionMapper.selectCount(
-                Wrappers.<FormSubmissionDO>lambdaQuery()
-                        .eq(FormSubmissionDO::getBizType, reqVO.getBizType())
-                        .eq(FormSubmissionDO::getBizId, reqVO.getBizId())
-                        .ne(FormSubmissionDO::getStatus, SubmissionStatusEnum.REJECTED) // 排除已拒绝
-        );
-
-        // 检查是否超过人数限制
-        if (currentCount != null && currentCount >= activity.getParticipantCount()) {
-            log.info("活动人数已满: activityId={}, limit={}, current={}", 
-                    reqVO.getBizId(), activity.getParticipantCount(), currentCount);
-            throw exception(FORM_SUBMISSION_ACTIVITY_FULL);
+            // 检查当前时间是否超过结束时间
+            LocalDateTime now = LocalDateTime.now();
+            if (now.isAfter(activity.getEndTime())) {
+                log.info("活动已过期，不允许报名: activityId={}, endTime={}, now={}",
+                        reqVO.getBizId(), activity.getEndTime(), now);
+                throw exception(FORM_SUBMISSION_ACTIVITY_EXPIRED);
+            }
         }
     }
 
@@ -1058,21 +1124,22 @@ public class FormSubmissionServiceImpl implements FormSubmissionService {
             }
         }
         
+        // 优先从 remark 字段获取拒绝原因（管理员拒绝时填写的原因）
+        if (SubmissionStatusEnum.isRejected(sub.getStatus()) && StrUtil.isNotBlank(sub.getRemark())) {
+            r.setRejectReason(sub.getRemark());
+        }
+        
+        // 如果没有remark，再检查是否在黑名单中
         if (name != null || phone != null) {
             com.qinlan.module.fabaosi.dal.dataobject.blacklist.BlacklistDO blacklist = 
                     blacklistService.checkBlacklist(name, phone, activityId != null ? activityId.toString() : null, sub.getBizType());
             r.setIsBlacklisted(blacklist != null);
-            if (blacklist != null) {
+            if (blacklist != null && r.getRejectReason() == null) {
+                // 只有当没有remark时，才使用黑名单的原因
                 r.setRejectReason(blacklist.getReason());
             }
         } else {
             r.setIsBlacklisted(false);
-        }
-        
-        // 如果状态为已拒绝，也显示拒绝原因
-        if (SubmissionStatusEnum.isRejected(sub.getStatus()) && r.getRejectReason() == null) {
-            // 可以从其他地方获取拒绝原因，这里暂时为空
-            r.setRejectReason("");
         }
         
         List<FormSubmissionRespVO.ValueVO> vs = new ArrayList<>();
@@ -1158,7 +1225,10 @@ public class FormSubmissionServiceImpl implements FormSubmissionService {
     private static Object pickDisplayValue(FormSubmissionValueDO v) {
         if (v.getValueString() != null) return v.getValueString();
         if (v.getValueNumber() != null) return v.getValueNumber();
-        if (v.getValueDate() != null) return v.getValueDate();
+        if (v.getValueDate() != null) {
+            // 日期字段格式化为 yyyy-MM-dd 字符串，避免 Jackson 序列化为时间戳
+            return v.getValueDate().format(DateTimeFormatter.ofPattern("yyyy-MM-dd"));
+        }
         return v.getValueText();
     }
 
@@ -1498,9 +1568,16 @@ public class FormSubmissionServiceImpl implements FormSubmissionService {
                     .collect(Collectors.toMap(ActivityDO::getId, a -> a, (a, b) -> a));
         }
         
-        // 7. 组装VO
+        // 7. 组装VO（过滤掉已删除的活动）
         List<AppMySubmissionRespVO> result = new ArrayList<>();
         for (FormSubmissionDO sub : submissions) {
+            // 如果活动已删除，则跳过该报名记录
+            if (sub.getBizId() == null || !activityMap.containsKey(sub.getBizId())) {
+                log.info("跳过已删除活动的报名记录, submissionId={}, activityId={}", sub.getId(), sub.getBizId());
+                continue;
+            }
+            
+            ActivityDO activity = activityMap.get(sub.getBizId());
             AppMySubmissionRespVO vo = new AppMySubmissionRespVO();
             vo.setId(sub.getId());
             vo.setActivityId(sub.getBizId());
@@ -1510,14 +1587,10 @@ public class FormSubmissionServiceImpl implements FormSubmissionService {
             vo.setStatus(statusStr);
             
             // 活动信息
-            if (sub.getBizId() != null) {
-                ActivityDO activity = activityMap.get(sub.getBizId());
-                if (activity != null) {
-                    vo.setActivityTitle(activity.getTitle());
-                    vo.setStartTime(activity.getStartTime());
-                    vo.setEndTime(activity.getEndTime());
-                }
-            }
+            vo.setActivityTitle(activity.getTitle());
+            vo.setStartTime(activity.getStartTime());
+            vo.setEndTime(activity.getEndTime());
+            
             result.add(vo);
         }
         
@@ -1545,6 +1618,16 @@ public class FormSubmissionServiceImpl implements FormSubmissionService {
         }
         
         return valueStr;
+    }
+
+    /**
+     * 判断是否为性别字段（支持 gender / sex / xingbie / 性别 等多种编码）
+     */
+    private boolean isGenderField(String fieldCode) {
+        if (fieldCode == null) return false;
+        String lower = fieldCode.toLowerCase();
+        return "gender".equals(lower) || "sex".equals(lower)
+                || "xingbie".equals(lower) || "性别".equals(fieldCode);
     }
 
     /**
@@ -1631,8 +1714,8 @@ public class FormSubmissionServiceImpl implements FormSubmissionService {
         // 转换状态
         String status = mapStatusToString(submission.getStatus());
         detailVO.setStatus(status);
-        // FormSubmissionDO没有rejectReason字段，暂时留空
-        detailVO.setRejectReason("");
+        // 设置拒绝原因（从 remark 字段获取）
+        detailVO.setRejectReason(submission.getRemark());
 
         // 4. 获取活动信息
         ActivityDO activity = activityMapper.selectById(submission.getBizId());
@@ -1682,7 +1765,8 @@ public class FormSubmissionServiceImpl implements FormSubmissionService {
                         // 使用toPlainString避免科学计数法和多余小数位
                         fieldValue = value.getValueNumber().stripTrailingZeros().toPlainString();
                     } else if (value.getValueDate() != null) {
-                        fieldValue = value.getValueDate().toString();
+                        // 日期字段只保留 yyyy-MM-dd 格式，去掉时间部分
+                        fieldValue = value.getValueDate().format(java.time.format.DateTimeFormatter.ofPattern("yyyy-MM-dd"));
                     } else if (value.getValueText() != null) {
                         fieldValue = value.getValueText();
                     }
@@ -1690,6 +1774,11 @@ public class FormSubmissionServiceImpl implements FormSubmissionService {
                     // 字典翻译：如果字段定义关联了字典类型，将值翻译为字典label
                     if (fieldDef != null && StrUtil.isNotBlank(fieldDef.getOptionDictType()) && fieldValue != null) {
                         fieldValue = convertDictValueToLabel(fieldDef.getOptionDictType(), fieldValue);
+                    }
+
+                    // 性别字段：将英文值转换为中文显示
+                    if (fieldValue != null && isGenderField(value.getFieldCode())) {
+                        fieldValue = com.qinlan.module.fabaosi.enums.GenderEnum.getGenderName(fieldValue);
                     }
 
                     fieldValueVO.setFieldValue(fieldValue);
@@ -2099,11 +2188,12 @@ public class FormSubmissionServiceImpl implements FormSubmissionService {
             
             // 获取字段值
             String fieldValue = v.getValueString() != null ? v.getValueString() : 
-                (v.getValueNumber() != null ? v.getValueNumber().toPlainString() : "");
+                (v.getValueNumber() != null ? v.getValueNumber().toPlainString() :
+                (v.getValueDate() != null ? v.getValueDate().format(java.time.format.DateTimeFormatter.ofPattern("yyyy-MM-dd")) : ""));
             
             // 特殊字段格式化
             // 1. 性别字段：转换为中文
-            if ("gender".equals(v.getFieldCode())) {
+            if (isGenderField(v.getFieldCode())) {
                 fieldValue = com.qinlan.module.fabaosi.enums.GenderEnum.getGenderName(fieldValue);
             }
             // 2. 日期字段：如果是时间戳，转换为日期格式
@@ -2130,8 +2220,8 @@ public class FormSubmissionServiceImpl implements FormSubmissionService {
         for (FormSubmissionValueDO value : values) {
             if ("name".equals(value.getFieldCode())) {
                 vo.setGuestName(value.getValueString());
-            } else if ("gender".equals(value.getFieldCode())) {
-                vo.setGender(value.getValueString());
+            } else if (isGenderField(value.getFieldCode())) {
+                vo.setGender(com.qinlan.module.fabaosi.enums.GenderEnum.getGenderName(value.getValueString()));
             } else if ("liveBeginDate".equals(value.getFieldCode())) {
                 // 尝试解析日期字符串
                 try {
@@ -2174,6 +2264,23 @@ public class FormSubmissionServiceImpl implements FormSubmissionService {
                 vo.setBedPath(resident.getLiveRoomDesc());
                 vo.setStatus("ARRANGED");
                 vo.setStatusText(getAccommodationStatusText("ARRANGED"));
+            }
+        }
+        
+        // 8. 如果状态为已拒绝，查询拒绝原因
+        if (submission.getStatus() != null && submission.getStatus() == 2) {
+            // 优先从 form_submission 表的 remark 字段获取
+            if (submission.getRemark() != null && !submission.getRemark().isEmpty()) {
+                vo.setRejectReason(submission.getRemark());
+                log.info("[住宿详情] 从 submission remark 获取拒绝原因: {}", submission.getRemark());
+            } else {
+                // 如果 remark 为空，尝试从黑名单表获取
+                List<com.qinlan.module.fabaosi.dal.dataobject.blacklist.BlacklistDO> blacklists = 
+                        blacklistService.getBlacklistBySubmissionId(submission.getId());
+                if (blacklists != null && !blacklists.isEmpty()) {
+                    vo.setRejectReason(blacklists.get(0).getReason());
+                    log.info("[住宿详情] 从 blacklist 获取拒绝原因: {}", blacklists.get(0).getReason());
+                }
             }
         }
         
@@ -2266,10 +2373,25 @@ public class FormSubmissionServiceImpl implements FormSubmissionService {
         );
 
         if (CollUtil.isEmpty(values)) {
-            throw new ServiceException(FORM_SUBMISSION_FIELD_NOT_EXISTS.getCode(), "字段不存在：" + fieldCode);
+            // 3. 字段值行不存在 → 自动创建（报名时未填写或后期新增字段）
+            if (StrUtil.isBlank(value)) {
+                // 空值无需创建空记录，与 submit 行为保持一致
+                return;
+            }
+            FormFieldDefDO def = fieldDefMapper.selectOne(
+                    Wrappers.<FormFieldDefDO>lambdaQuery()
+                            .eq(FormFieldDefDO::getFieldCode, fieldCode)
+            );
+            if (def == null) {
+                throw new ServiceException(FORM_SUBMISSION_FIELD_NOT_EXISTS.getCode(), "字段不存在：" + fieldCode);
+            }
+            FormSubmissionValueDO newRow = buildValueRow(submissionId, submission.getFormId(), def, def.getLabel(), value);
+            valueMapper.insert(newRow);
+            log.info("新增报名字段值: submissionId={}, fieldCode={}, value={}", submissionId, fieldCode, value);
+            return;
         }
 
-        // 3. 更新字段值（通常只有一个，但以防万一）
+        // 4. 更新已有字段值（通常只有一个，但以防万一）
         for (FormSubmissionValueDO fieldValue : values) {
             // 根据dataType更新对应的值字段
             String dataType = fieldValue.getDataType();
