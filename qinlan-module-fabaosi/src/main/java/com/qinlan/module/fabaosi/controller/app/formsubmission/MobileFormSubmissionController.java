@@ -6,8 +6,12 @@ import com.qinlan.module.fabaosi.controller.admin.form.vo.FormDetailRespVO;
 import com.qinlan.module.fabaosi.controller.admin.formsubmission.vo.FormSubmissionSubmitReqVO;
 import com.qinlan.module.fabaosi.controller.app.formsubmission.vo.AppMyAccommodationDetailRespVO;
 import com.qinlan.module.fabaosi.controller.app.formsubmission.vo.AppMyAccommodationRespVO;
+import com.qinlan.module.fabaosi.controller.app.formsubmission.vo.AppMyFeedbackDetailRespVO;
+import com.qinlan.module.fabaosi.controller.app.formsubmission.vo.AppMyFeedbackRespVO;
 import com.qinlan.module.fabaosi.controller.app.formsubmission.vo.AppMySubmissionDetailRespVO;
 import com.qinlan.module.fabaosi.controller.app.formsubmission.vo.AppMySubmissionRespVO;
+import com.qinlan.module.fabaosi.controller.app.formsubmission.vo.AppMyZhunianDetailRespVO;
+import com.qinlan.module.fabaosi.controller.app.formsubmission.vo.AppMyZhunianRespVO;
 import com.qinlan.module.fabaosi.controller.app.formsubmission.vo.AppSubmissionStatusRespVO;
 import com.qinlan.module.fabaosi.service.form.FormService;
 import com.qinlan.module.fabaosi.service.formsubmission.FormSubmissionService;
@@ -148,6 +152,46 @@ public class MobileFormSubmissionController {
     public CommonResult<FormDetailRespVO> getTrainingForm() {
         // 根据form_type='TrainingType'动态查找表单，不需要写死ID
         return success(formService.getFormDetailByType("TrainingType"));
+    }
+
+    @GetMapping("/my-zhunian")
+    @Operation(summary = "获取当前用户的助念申请列表（需登录）")
+    public CommonResult<List<AppMyZhunianRespVO>> getMyZhunianList(@RequestParam(value = "pageSize", defaultValue = "20") Integer pageSize) {
+        Long userId = SecurityFrameworkUtils.getLoginUserId();
+        if (userId == null) {
+            return success(java.util.Collections.emptyList());
+        }
+        return success(submissionService.getMyZhunianList(userId, pageSize));
+    }
+
+    @GetMapping("/zhunian-detail/{id}")
+    @Operation(summary = "获取助念申请详情（需登录）")
+    public CommonResult<AppMyZhunianDetailRespVO> getZhunianDetail(@PathVariable("id") Long id) {
+        Long userId = SecurityFrameworkUtils.getLoginUserId();
+        if (userId == null) {
+            return success(null);
+        }
+        return success(submissionService.getMyZhunianDetail(id, userId));
+    }
+
+    @GetMapping("/my-feedback")
+    @Operation(summary = "获取当前用户的寺务上报列表（需登录）")
+    public CommonResult<List<AppMyFeedbackRespVO>> getMyFeedbackList(@RequestParam(value = "pageSize", defaultValue = "20") Integer pageSize) {
+        Long userId = SecurityFrameworkUtils.getLoginUserId();
+        if (userId == null) {
+            return success(java.util.Collections.emptyList());
+        }
+        return success(submissionService.getMyFeedbackList(userId, pageSize));
+    }
+
+    @GetMapping("/feedback-detail/{id}")
+    @Operation(summary = "获取寺务上报详情（需登录）")
+    public CommonResult<AppMyFeedbackDetailRespVO> getFeedbackDetail(@PathVariable("id") Long id) {
+        Long userId = SecurityFrameworkUtils.getLoginUserId();
+        if (userId == null) {
+            return success(null);
+        }
+        return success(submissionService.getMyFeedbackDetail(id, userId));
     }
 
 }

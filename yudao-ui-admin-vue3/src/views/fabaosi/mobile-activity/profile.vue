@@ -30,13 +30,13 @@
             <span class="stat-num">{{ unreadCount }}/{{ totalCount }}</span>
             <span class="stat-label">消息</span>
           </div>
-          <div class="stat-item">
-            <span class="stat-num">{{ displayStats.trainingCount }}</span>
-            <span class="stat-label">参与学修</span>
+          <div class="stat-item" @click="openZhunianList" style="cursor: pointer;">
+            <span class="stat-num">{{ displayStats.zhunianCount }}</span>
+            <span class="stat-label">助念申请记录</span>
           </div>
-          <div class="stat-item">
-            <span class="stat-num">{{ displayStats.accommodationCount }}</span>
-            <span class="stat-label">住宿申请</span>
+          <div class="stat-item" @click="openFeedbackList" style="cursor: pointer;">
+            <span class="stat-num">{{ displayStats.feedbackCount }}</span>
+            <span class="stat-label">寺务上报记录</span>
           </div>
         </div>
       </section>
@@ -769,6 +769,150 @@
       </div>
     </van-popup>
 
+    <!-- 助念申请记录列表弹层 -->
+    <van-popup v-model:show="zhunianListVisible" class="accommodation-popup-shell" position="bottom" round :style="{ height: '80%' }">
+      <div v-if="!showZhunianDetail" class="accommodation-list-popup">
+        <div class="popup-header">
+          <h2 class="popup-title">助念申请记录</h2>
+          <button class="popup-close" type="button" @click="zhunianListVisible = false">
+            <van-icon name="cross" size="20" />
+          </button>
+        </div>
+        <div class="accommodation-list-body">
+          <div v-if="zhunianList.length === 0" class="accommodation-list-empty">
+            <van-icon name="clock-o" size="48" color="#c2b28f" />
+            <p>暂无助念申请记录</p>
+          </div>
+          <div v-else class="message-list-items">
+            <button
+              v-for="item in zhunianList"
+              :key="item.id"
+              class="message-list-item"
+              type="button"
+              @click="viewZhunianDetail(item)"
+            >
+              <div class="message-item-main">
+                <div class="message-item-header">
+                  <span class="message-item-title">{{ item.activityName }}</span>
+                  <span class="status-pill" :class="getZhunianStatusType(item.status)">{{ getZhunianStatusLabel(item.status) }}</span>
+                </div>
+                <div class="message-item-meta">
+                  <span class="message-item-sender">{{ item.applicantName }}</span>
+                  <span class="message-item-time">{{ formatDateTime(item.submitTime) }}</span>
+                </div>
+              </div>
+              <van-icon name="arrow" size="14" color="#c2b28f" />
+            </button>
+          </div>
+        </div>
+      </div>
+      <!-- 助念申请详情 -->
+      <div v-else class="accommodation-list-popup">
+        <div class="popup-header">
+          <button class="message-back-btn" type="button" @click="showZhunianDetail = false">
+            <van-icon name="arrow-left" size="18" />
+          </button>
+          <h2 class="popup-title">助念申请详情</h2>
+          <div style="width: 32px;"></div>
+        </div>
+        <div class="message-detail-body">
+          <h2 class="message-detail-title">{{ zhunianDetail.activityName }}</h2>
+          <div class="message-detail-meta">
+            <span class="message-detail-sender">申请人：{{ zhunianDetail.applicantName }}</span>
+            <span class="status-pill" :class="getZhunianStatusType(zhunianDetail.status)">{{ zhunianDetail.statusText }}</span>
+          </div>
+          <div class="message-detail-meta" v-if="zhunianDetail.applyDate">
+            <span class="message-detail-time">申请日期：{{ formatDateTime(zhunianDetail.applyDate) }}</span>
+          </div>
+          <div class="message-detail-meta" v-if="zhunianDetail.rejectReason">
+            <span class="message-detail-reason">拒绝原因：{{ zhunianDetail.rejectReason }}</span>
+          </div>
+          <div class="message-detail-meta" v-if="zhunianDetail.remark">
+            <span class="message-detail-remark">备注：{{ zhunianDetail.remark }}</span>
+          </div>
+          <!-- 字段值列表 -->
+          <div v-if="zhunianDetail.fieldValues && zhunianDetail.fieldValues.length > 0" class="field-values-list">
+            <div v-for="fv in zhunianDetail.fieldValues" :key="fv.fieldCode" class="field-value-item">
+              <span class="field-label">{{ fv.fieldName }}：</span>
+              <span class="field-value">{{ fv.fieldValue }}</span>
+            </div>
+          </div>
+        </div>
+      </div>
+    </van-popup>
+
+    <!-- 寺务上报记录列表弹层 -->
+    <van-popup v-model:show="feedbackListVisible" class="accommodation-popup-shell" position="bottom" round :style="{ height: '80%' }">
+      <div v-if="!showFeedbackDetail" class="accommodation-list-popup">
+        <div class="popup-header">
+          <h2 class="popup-title">寺务上报记录</h2>
+          <button class="popup-close" type="button" @click="feedbackListVisible = false">
+            <van-icon name="cross" size="20" />
+          </button>
+        </div>
+        <div class="accommodation-list-body">
+          <div v-if="feedbackList.length === 0" class="accommodation-list-empty">
+            <van-icon name="records" size="48" color="#c2b28f" />
+            <p>暂无寺务上报记录</p>
+          </div>
+          <div v-else class="message-list-items">
+            <button
+              v-for="item in feedbackList"
+              :key="item.id"
+              class="message-list-item"
+              type="button"
+              @click="viewFeedbackDetail(item)"
+            >
+              <div class="message-item-main">
+                <div class="message-item-header">
+                  <span class="message-item-title">{{ item.activityName }}</span>
+                  <span class="status-pill" :class="getFeedbackStatusType(item.status)">{{ getFeedbackStatusLabel(item.status) }}</span>
+                </div>
+                <div class="message-item-meta">
+                  <span class="message-item-sender">{{ item.reporterName }}</span>
+                  <span class="message-item-time">{{ formatDateTime(item.submitTime) }}</span>
+                </div>
+              </div>
+              <van-icon name="arrow" size="14" color="#c2b28f" />
+            </button>
+          </div>
+        </div>
+      </div>
+      <!-- 寺务上报详情 -->
+      <div v-else class="accommodation-list-popup">
+        <div class="popup-header">
+          <button class="message-back-btn" type="button" @click="showFeedbackDetail = false">
+            <van-icon name="arrow-left" size="18" />
+          </button>
+          <h2 class="popup-title">寺务上报详情</h2>
+          <div style="width: 32px;"></div>
+        </div>
+        <div class="message-detail-body">
+          <h2 class="message-detail-title">{{ feedbackDetail.activityName }}</h2>
+          <div class="message-detail-meta">
+            <span class="message-detail-sender">上报人：{{ feedbackDetail.reporterName }}</span>
+            <span class="status-pill" :class="getFeedbackStatusType(feedbackDetail.status)">{{ feedbackDetail.statusText }}</span>
+          </div>
+          <div class="message-detail-meta" v-if="feedbackDetail.reportDate">
+            <span class="message-detail-time">上报日期：{{ formatDateTime(feedbackDetail.reportDate) }}</span>
+          </div>
+          <div class="message-detail-meta" v-if="feedbackDetail.rejectReason">
+            <span class="message-detail-reason">拒绝原因：{{ feedbackDetail.rejectReason }}</span>
+          </div>
+          <div class="message-detail-meta" v-if="feedbackDetail.remark">
+            <span class="message-detail-remark">备注：{{ feedbackDetail.remark }}</span>
+          </div>
+          <!-- 字段值列表 -->
+          <div v-if="feedbackDetail.fieldValues && feedbackDetail.fieldValues.length > 0" class="field-values-list">
+            <div v-for="fv in feedbackDetail.fieldValues" :key="fv.fieldCode" class="field-value-item">
+              <span class="field-label">{{ fv.fieldName }}：</span>
+              <span class="field-value">{{ fv.fieldValue }}</span>
+            </div>
+          </div>
+        </div>
+      </div>
+    </van-popup>
+
     <!-- 报名列表弹层 -->
     <van-popup
       v-model:show="registrationListVisible"
@@ -1023,6 +1167,18 @@ const messageList = ref<any[]>([])
 const showMessageDetail = ref(false)
 const messageDetail = ref<any>({})
 
+// 助念申请记录列表相关
+const zhunianListVisible = ref(false)
+const zhunianList = ref<any[]>([])
+const showZhunianDetail = ref(false)
+const zhunianDetail = ref<any>({})
+
+// 寺务上报记录列表相关
+const feedbackListVisible = ref(false)
+const feedbackList = ref<any[]>([])
+const showFeedbackDetail = ref(false)
+const feedbackDetail = ref<any>({})
+
 // 修改密码弹层相关
 const passwordVisible = ref(false)
 const passwordSubmitted = ref(false)
@@ -1037,7 +1193,9 @@ const passwordForm = reactive({
 const stats = reactive({
   activityCount: 0,
   trainingCount: 0,
-  accommodationCount: 0
+  accommodationCount: 0,
+  zhunianCount: 0,
+  feedbackCount: 0
 })
 
 // featureItems no longer used - buttons are hardcoded in template
@@ -1060,7 +1218,9 @@ const accommodationRecords = computed(() => {
 const displayStats = computed(() => ({
   activityCount: stats.activityCount || 0,
   trainingCount: stats.trainingCount || 0,
-  accommodationCount: stats.accommodationCount || 0
+  accommodationCount: stats.accommodationCount || 0,
+  zhunianCount: stats.zhunianCount || 0,
+  feedbackCount: stats.feedbackCount || 0
 }))
 
 const displayRegistrations = computed<RegistrationDisplay[]>(() => {
@@ -1111,6 +1271,24 @@ const loadMyAccommodations = async () => {
     stats.accommodationCount = myAccommodations.value.length
   } catch (error) {
     console.error('加载住宿申请列表失败:', error)
+  }
+}
+
+const loadMyZhunianList = async () => {
+  try {
+    const list = await MobileProfileApi.getMyZhunianList(200)
+    stats.zhunianCount = list.length
+  } catch (error) {
+    console.error('加载助念申请列表失败:', error)
+  }
+}
+
+const loadMyFeedbackList = async () => {
+  try {
+    const list = await MobileProfileApi.getMyFeedbackList(200)
+    stats.feedbackCount = list.length
+  } catch (error) {
+    console.error('加载寺务上报列表失败:', error)
   }
 }
 
@@ -1165,6 +1343,48 @@ const viewMessage = async (msg: any) => {
   }
 }
 
+const openZhunianList = async () => {
+  try {
+    console.log('[助念申请] 加载助念申请记录列表')
+    zhunianList.value = await MobileProfileApi.getMyZhunianList(200)
+    console.log('[助念申请] 记录列表:', zhunianList.value)
+    zhunianListVisible.value = true
+  } catch (error) {
+    console.error('加载助念申请记录列表失败:', error)
+  }
+}
+
+const viewZhunianDetail = async (item: any) => {
+  try {
+    const detail = await MobileProfileApi.getZhunianDetail(item.id)
+    zhunianDetail.value = detail
+    showZhunianDetail.value = true
+  } catch (error) {
+    console.error('加载助念申请详情失败:', error)
+  }
+}
+
+const openFeedbackList = async () => {
+  try {
+    console.log('[寺务上报] 加载寺务上报记录列表')
+    feedbackList.value = await MobileProfileApi.getMyFeedbackList(200)
+    console.log('[寺务上报] 记录列表:', feedbackList.value)
+    feedbackListVisible.value = true
+  } catch (error) {
+    console.error('加载寺务上报记录列表失败:', error)
+  }
+}
+
+const viewFeedbackDetail = async (item: any) => {
+  try {
+    const detail = await MobileProfileApi.getFeedbackDetail(item.id)
+    feedbackDetail.value = detail
+    showFeedbackDetail.value = true
+  } catch (error) {
+    console.error('加载寺务上报详情失败:', error)
+  }
+}
+
 const formatDate = (dateStr?: string): string => {
   if (!dateStr) return ''
   const date = new Date(dateStr)
@@ -1209,6 +1429,42 @@ const getAccommodationStatusType = (status: string): string => {
   return map[status] || 'pending'
 }
 
+const getZhunianStatusLabel = (status: string): string => {
+  const map: Record<string, string> = {
+    PENDING: '待审核',
+    APPROVED: '已审核',
+    REJECTED: '已拒绝'
+  }
+  return map[status] || '待审核'
+}
+
+const getZhunianStatusType = (status: string): string => {
+  const map: Record<string, string> = {
+    PENDING: 'pending',
+    APPROVED: 'confirmed',
+    REJECTED: 'rejected'
+  }
+  return map[status] || 'pending'
+}
+
+const getFeedbackStatusLabel = (status: string): string => {
+  const map: Record<string, string> = {
+    PENDING: '待处理',
+    APPROVED: '已处理',
+    REJECTED: '已拒绝'
+  }
+  return map[status] || '待处理'
+}
+
+const getFeedbackStatusType = (status: string): string => {
+  const map: Record<string, string> = {
+    PENDING: 'pending',
+    APPROVED: 'confirmed',
+    REJECTED: 'rejected'
+  }
+  return map[status] || 'pending'
+}
+
 onMounted(async () => {
   if (!isMobileTokenValid()) {
     router.push('/mobile/user/login?redirect=' + encodeURIComponent('/mobile/profile'))
@@ -1216,7 +1472,7 @@ onMounted(async () => {
   }
 
   loading.value = true
-  await Promise.all([loadUserInfo(), loadMySubmissions(), loadMyAccommodations()])
+  await Promise.all([loadUserInfo(), loadMySubmissions(), loadMyAccommodations(), loadMyZhunianList(), loadMyFeedbackList()])
   await Promise.all([loadUnreadCount(), loadTotalMessageCount()])
   loading.value = false
 })

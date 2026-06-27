@@ -8,8 +8,12 @@ import com.qinlan.module.fabaosi.controller.admin.formsubmission.vo.FormSubmissi
 import org.springframework.web.multipart.MultipartFile;
 import com.qinlan.module.fabaosi.controller.app.formsubmission.vo.AppMyAccommodationDetailRespVO;
 import com.qinlan.module.fabaosi.controller.app.formsubmission.vo.AppMyAccommodationRespVO;
+import com.qinlan.module.fabaosi.controller.app.formsubmission.vo.AppMyFeedbackDetailRespVO;
+import com.qinlan.module.fabaosi.controller.app.formsubmission.vo.AppMyFeedbackRespVO;
 import com.qinlan.module.fabaosi.controller.app.formsubmission.vo.AppMySubmissionDetailRespVO;
 import com.qinlan.module.fabaosi.controller.app.formsubmission.vo.AppMySubmissionRespVO;
+import com.qinlan.module.fabaosi.controller.app.formsubmission.vo.AppMyZhunianDetailRespVO;
+import com.qinlan.module.fabaosi.controller.app.formsubmission.vo.AppMyZhunianRespVO;
 import com.qinlan.module.fabaosi.controller.app.formsubmission.vo.AppSubmissionStatusRespVO;
 import com.qinlan.module.fabaosi.dal.dataobject.formsubmission.FormSubmissionDO;
 
@@ -111,5 +115,41 @@ public interface FormSubmissionService {
      * @param value 字段值
      */
     void updateSubmissionFieldValue(Long submissionId, String fieldCode, String value);
+
+    /**
+     * 获取我的助念申请列表
+     *
+     * @param userId 用户ID
+     * @param pageSize 每页数量
+     * @return 助念申请列表
+     */
+    List<AppMyZhunianRespVO> getMyZhunianList(Long userId, Integer pageSize);
+
+    /**
+     * 获取助念申请详情
+     *
+     * @param id 提交ID
+     * @param userId 用户ID
+     * @return 助念申请详情
+     */
+    AppMyZhunianDetailRespVO getMyZhunianDetail(Long id, Long userId);
+
+    /**
+     * 获取我的寺务上报列表
+     *
+     * @param userId 用户ID
+     * @param pageSize 每页数量
+     * @return 寺务上报列表
+     */
+    List<AppMyFeedbackRespVO> getMyFeedbackList(Long userId, Integer pageSize);
+
+    /**
+     * 获取寺务上报详情
+     *
+     * @param id 提交ID
+     * @param userId 用户ID
+     * @return 寺务上报详情
+     */
+    AppMyFeedbackDetailRespVO getMyFeedbackDetail(Long id, Long userId);
 
 }

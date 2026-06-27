@@ -119,6 +119,70 @@ export interface MyAccommodationDetailVO {
   }>
 }
 
+// 我的助念申请列表项
+export interface MyZhunianVO {
+  id: number
+  activityId: number | null
+  activityName: string
+  applicantName: string
+  gender: string
+  applyDate: string
+  status: string
+  submitTime: string
+}
+
+// 我的助念申请详情
+export interface MyZhunianDetailVO {
+  id: number
+  activityId: number | null
+  activityName: string
+  applicantName: string
+  gender: string
+  applyDate: string
+  status: string
+  statusText: string
+  remark?: string
+  rejectReason?: string
+  submitTime: string
+  fieldValues: Array<{
+    fieldCode: string
+    fieldName: string
+    fieldValue: string
+  }>
+}
+
+// 我的寺务上报列表项
+export interface MyFeedbackVO {
+  id: number
+  activityId: number | null
+  activityName: string
+  reporterName: string
+  gender: string
+  reportDate: string
+  status: string
+  submitTime: string
+}
+
+// 我的寺务上报详情
+export interface MyFeedbackDetailVO {
+  id: number
+  activityId: number | null
+  activityName: string
+  reporterName: string
+  gender: string
+  reportDate: string
+  status: string
+  statusText: string
+  remark?: string
+  rejectReason?: string
+  submitTime: string
+  fieldValues: Array<{
+    fieldCode: string
+    fieldName: string
+    fieldValue: string
+  }>
+}
+
 // 表单字段定义
 export interface FormDetailFieldVO {
   fieldCode: string
@@ -241,5 +305,33 @@ export const MobileProfileApi = {
   // 获取消息详情（标记已读）
   getMessageDetail: async (messageUserId: number, userId: number): Promise<any> => {
     return await appRequest.get('/fabaosi/message/detail', { params: { messageUserId, userId } })
+  },
+
+  // ========== 助念申请相关 ==========
+
+  // 获取我的助念申请列表
+  getMyZhunianList: async (pageSize: number = 20): Promise<MyZhunianVO[]> => {
+    return await appRequest.get('/fabaosi/mobile-form-submission/my-zhunian', {
+      params: { pageSize }
+    })
+  },
+
+  // 获取助念申请详情
+  getZhunianDetail: async (id: number): Promise<MyZhunianDetailVO> => {
+    return await appRequest.get(`/fabaosi/mobile-form-submission/zhunian-detail/${id}`)
+  },
+
+  // ========== 寺务上报相关 ==========
+
+  // 获取我的寺务上报列表
+  getMyFeedbackList: async (pageSize: number = 20): Promise<MyFeedbackVO[]> => {
+    return await appRequest.get('/fabaosi/mobile-form-submission/my-feedback', {
+      params: { pageSize }
+    })
+  },
+
+  // 获取寺务上报详情
+  getFeedbackDetail: async (id: number): Promise<MyFeedbackDetailVO> => {
+    return await appRequest.get(`/fabaosi/mobile-form-submission/feedback-detail/${id}`)
   }
 }

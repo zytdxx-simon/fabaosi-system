@@ -114,8 +114,16 @@
           <span>{{ formatDateTime(scope.row.lastLoginTime) }}</span>
         </template>
       </el-table-column>
-      <el-table-column align="center" fixed="right" label="操作" width="260">
+      <el-table-column align="center" fixed="right" label="操作" width="320">
         <template #default="scope">
+          <el-button
+            v-hasPermi="['fabaosi:app-user:query']"
+            link
+            type="info"
+            @click="handleViewDetail(scope.row)"
+          >
+            查看
+          </el-button>
           <el-button
             v-if="scope.row.auditStatus === 'PENDING'"
             v-hasPermi="['fabaosi:app-user:audit']"
@@ -191,6 +199,44 @@
       <el-button :loading="resetPasswordLoading" type="primary" @click="submitResetPassword">
         确 定
       </el-button>
+    </template>
+  </el-dialog>
+
+  <!-- 用户详情对话框 -->
+  <el-dialog v-model="detailVisible" title="用户注册信息" width="700px">
+    <el-descriptions :column="2" border>
+      <el-descriptions-item label="用户ID">{{ detailData.id }}</el-descriptions-item>
+      <el-descriptions-item label="姓名">{{ detailData.name || '-' }}</el-descriptions-item>
+      <el-descriptions-item label="手机号">{{ detailData.mobile || '-' }}</el-descriptions-item>
+      <el-descriptions-item label="昵称">{{ detailData.nickname || '-' }}</el-descriptions-item>
+      <el-descriptions-item label="性别">
+        {{ detailData.gender === 'male' ? '男' : detailData.gender === 'female' ? '女' : '-' }}
+      </el-descriptions-item>
+      <el-descriptions-item label="出生年月日">
+        {{ detailData.birthday || '-' }}
+      </el-descriptions-item>
+      <el-descriptions-item label="文化程度">
+        {{ getEducationText(detailData.education) }}
+      </el-descriptions-item>
+      <el-descriptions-item label="地址" :span="2">{{ detailData.address || '-' }}</el-descriptions-item>
+      <el-descriptions-item label="学佛经历" :span="2">{{ detailData.buddhistExperience || '-' }}</el-descriptions-item>
+      <el-descriptions-item label="审核状态">
+        <el-tag v-if="detailData.auditStatus === 'PENDING'" type="warning" size="small">待审核</el-tag>
+        <el-tag v-else-if="detailData.auditStatus === 'APPROVED'" type="success" size="small">已通过</el-tag>
+        <el-tag v-else-if="detailData.auditStatus === 'REJECTED'" type="danger" size="small">已拒绝</el-tag>
+      </el-descriptions-item>
+      <el-descriptions-item label="用户状态">
+        <el-tag v-if="detailData.status === 0" type="success" size="small">正常</el-tag>
+        <el-tag v-else type="danger" size="small">禁用</el-tag>
+      </el-descriptions-item>
+      <el-descriptions-item label="注册IP">{{ detailData.registerIp || '-' }}</el-descriptions-item>
+      <el-descriptions-item label="注册来源">{{ detailData.registerSource || '-' }}</el-descriptions-item>
+      <el-descriptions-item label="注册时间">{{ formatDateTime(detailData.registerTime) }}</el-descriptions-item>
+      <el-descriptions-item label="最后登录时间">{{ formatDateTime(detailData.lastLoginTime) }}</el-descriptions-item>
+      <el-descriptions-item label="创建时间" :span="2">{{ formatDateTime(detailData.createTime) }}</el-descriptions-item>
+    </el-descriptions>
+    <template #footer>
+      <el-button @click="detailVisible = false">关 闭</el-button>
     </template>
   </el-dialog>
 </template>
@@ -359,6 +405,36 @@ const submitResetPassword = async () => {
   } finally {
     resetPasswordLoading.value = false
   }
+}
+
+/** 查看用户详情 */
+const detailVisible = ref(false)
+const detailData = reactive<AppUserVO>({
+  id: 0,
+  name: '',
+  mobile: '',
+  nickname: '',
+  avatar: '',
+  gender: '',
+  birthday: '',
+  education: '',
+  address: '',
+  buddhistExperience: '',
+  auditStatus: '',
+  auditStatusText: '',
+  status: 0,
+  statusText: '',
+  registerIp: '',
+  registerSource: '',
+  registerTime: '',
+  lastLoginTime: '',
+  createTime: ''
+})
+
+const handleViewDetail = (row: AppUserVO) => {
+  // 直接将列表数据复制到详情对象
+  Object.assign(detailData, row)
+  detailVisible.value = true
 }
 
 onMounted(() => {

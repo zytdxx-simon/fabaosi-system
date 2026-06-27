@@ -16,8 +16,12 @@ import com.qinlan.module.fabaosi.controller.admin.formsubmission.vo.FormSubmissi
 import com.qinlan.module.fabaosi.controller.admin.formsubmission.vo.FormSubmissionSubmitReqVO;
 import com.qinlan.module.fabaosi.controller.app.formsubmission.vo.AppMyAccommodationDetailRespVO;
 import com.qinlan.module.fabaosi.controller.app.formsubmission.vo.AppMyAccommodationRespVO;
+import com.qinlan.module.fabaosi.controller.app.formsubmission.vo.AppMyFeedbackDetailRespVO;
+import com.qinlan.module.fabaosi.controller.app.formsubmission.vo.AppMyFeedbackRespVO;
 import com.qinlan.module.fabaosi.controller.app.formsubmission.vo.AppMySubmissionDetailRespVO;
 import com.qinlan.module.fabaosi.controller.app.formsubmission.vo.AppMySubmissionRespVO;
+import com.qinlan.module.fabaosi.controller.app.formsubmission.vo.AppMyZhunianDetailRespVO;
+import com.qinlan.module.fabaosi.controller.app.formsubmission.vo.AppMyZhunianRespVO;
 import com.qinlan.module.fabaosi.controller.app.formsubmission.vo.AppSubmissionStatusRespVO;
 import com.qinlan.module.fabaosi.dal.dataobject.activity.ActivityDO;
 import com.qinlan.module.fabaosi.dal.dataobject.appuser.AppUserDO;
@@ -2308,6 +2312,22 @@ public class FormSubmissionServiceImpl implements FormSubmissionService {
         }
     }
 
+    private String getStatusText(Integer status) {
+        if (status == null) {
+            return "待审核";
+        }
+        switch (status) {
+            case 0:
+                return "待审核";
+            case 1:
+                return "已通过";
+            case 2:
+                return "已拒绝";
+            default:
+                return "待审核";
+        }
+    }
+
     @Override
     @Transactional(rollbackFor = Exception.class)
     public void completeSubmission(Long id, String remark) {
@@ -2419,5 +2439,559 @@ public class FormSubmissionServiceImpl implements FormSubmissionService {
         }
 
         log.info("更新报名字段值: submissionId={}, fieldCode={}, value={}", submissionId, fieldCode, value);
+    }
+
+    @Override
+    public List<AppMyZhunianRespVO> getMyZhunianList(Long userId, Integer pageSize) {
+        if (userId == null) {
+            return Collections.emptyList();
+        }
+        
+        // 1. 获取当前用户的手机号
+        AppUserDO user = appUserMapper.selectById(userId);
+        if (user == null || user.getMobile() == null) {
+            log.warn("用户不存在或手机号为空, userId={}", userId);
+            return Collections.emptyList();
+        }
+        String mobile = user.getMobile();
+        log.info("查询用户助念申请记录, userId={}, mobile={}", userId, mobile);
+        
+        int limit = pageSize != null && pageSize > 0 ? pageSize : 20;
+        
+        // 2. 通过手机号在 form_submission_value 表中查找助念申请的 submission_id
+        List<FormSubmissionValueDO> mobileValues = valueMapper.selectList(
+                Wrappers.<FormSubmissionValueDO>lambdaQuery()
+                        .eq(FormSubmissionValueDO::getFieldCode, "mobile")
+                        .eq(FormSubmissionValueDO::getValueString, mobile)
+        );
+        
+        // 同时也尝试数字匹配
+        List<FormSubmissionValueDO> mobileNumberValues = valueMapper.selectList(
+                Wrappers.<FormSubmissionValueDO>lambdaQuery()
+                        .eq(FormSubmissionValueDO::getFieldCode, "mobile")
+                        .eq(FormSubmissionValueDO::getValueNumber, new BigDecimal(mobile))
+        );
+        
+        // 合并去重
+        Set<Long> submissionIdsByMobile = new HashSet<>();
+        mobileValues.forEach(v -> submissionIdsByMobile.add(v.getSubmissionId()));
+        mobileNumberValues.forEach(v -> submissionIdsByMobile.add(v.getSubmissionId()));
+        
+        if (submissionIdsByMobile.isEmpty()) {
+            log.info("未找到用户助念申请记录, userId={}, mobile={}", userId, mobile);
+            return Collections.emptyList();
+        }
+        
+        log.info("找到助念申请记录ID列表, userId={}, count={}, ids={}", userId, submissionIdsByMobile.size(), submissionIdsByMobile);
+        
+        // 3. 查询助念申请主表记录（biz_type='zhunian'），按提交时间倒序
+        List<FormSubmissionDO> submissions = submissionMapper.selectList(
+                Wrappers.<FormSubmissionDO>lambdaQuery()
+                        .in(FormSubmissionDO::getId, submissionIdsByMobile)
+                        .eq(FormSubmissionDO::getBizType, "zhunian")
+                        .orderByDesc(FormSubmissionDO::getSubmitTime)
+                        .last("LIMIT " + limit)
+        );
+        
+        if (CollUtil.isEmpty(submissions)) {
+            return Collections.emptyList();
+        }
+        
+        // 4. 批量提取所有submission_id用于查询字段值
+        List<Long> submissionIds = CollectionUtils.convertList(submissions, FormSubmissionDO::getId);
+        
+        // 5. 批量查询所有字段值
+        List<FormSubmissionValueDO> allValues = valueMapper.selectList(
+                Wrappers.<FormSubmissionValueDO>lambdaQuery()
+                        .in(FormSubmissionValueDO::getSubmissionId, submissionIds)
+        );
+        Map<Long, List<FormSubmissionValueDO>> valuesBySubId = allValues.stream()
+                .collect(Collectors.groupingBy(FormSubmissionValueDO::getSubmissionId));
+        
+        // 6. 批量查询活动信息（如果有bizId）
+        Set<Long> activityIds = submissions.stream()
+                .map(FormSubmissionDO::getBizId)
+                .filter(id -> id != null)
+                .collect(Collectors.toSet());
+        Map<Long, ActivityDO> activityMap = Collections.emptyMap();
+        if (CollUtil.isNotEmpty(activityIds)) {
+            List<ActivityDO> activities = activityMapper.selectBatchIds(activityIds);
+            activityMap = activities.stream()
+                    .collect(Collectors.toMap(ActivityDO::getId, a -> a, (a, b) -> a));
+        }
+        
+        // 7. 组装VO列表
+        List<AppMyZhunianRespVO> result = new ArrayList<>();
+        for (FormSubmissionDO sub : submissions) {
+            AppMyZhunianRespVO vo = new AppMyZhunianRespVO();
+            vo.setId(sub.getId());
+            vo.setActivityId(sub.getBizId());
+            vo.setStatus(mapStatusToString(sub.getStatus()));
+            vo.setSubmitTime(sub.getSubmitTime());
+            
+            // 获取字段值
+            List<FormSubmissionValueDO> values = valuesBySubId.getOrDefault(sub.getId(), Collections.emptyList());
+            
+            // 提取姓名、性别、申请日期
+            String applicantName = null;
+            String gender = null;
+            java.time.LocalDateTime applyDate = null;
+            
+            for (FormSubmissionValueDO value : values) {
+                String fieldCode = value.getFieldCode();
+                if ("xingming".equals(fieldCode) || "name".equals(fieldCode)) {
+                    applicantName = value.getValueString();
+                } else if ("gender".equals(fieldCode) || "xingbie".equals(fieldCode)) {
+                    gender = value.getValueString();
+                } else if ("shenqingriqi".equals(fieldCode) || "applyDate".equals(fieldCode)) {
+                    if (value.getValueDate() != null) {
+                        applyDate = value.getValueDate();
+                    }
+                }
+            }
+            
+            vo.setApplicantName(applicantName);
+            vo.setGender(gender);
+            vo.setApplyDate(applyDate);
+            
+            // 活动名称
+            if (sub.getBizId() != null) {
+                ActivityDO activity = activityMap.get(sub.getBizId());
+                if (activity != null) {
+                    vo.setActivityName(activity.getTitle());
+                } else {
+                    vo.setActivityName("助念申请");
+                }
+            } else {
+                vo.setActivityName("助念申请");
+            }
+            
+            if (vo.getActivityName() == null) {
+                vo.setActivityName("助念申请");
+            }
+            
+            result.add(vo);
+        }
+        
+        log.info("返回助念申请记录, userId={}, count={}", userId, result.size());
+        return result;
+    }
+
+    @Override
+    public AppMyZhunianDetailRespVO getMyZhunianDetail(Long id, Long userId) {
+        if (id == null || userId == null) {
+            return null;
+        }
+        
+        // 1. 获取当前用户的手机号
+        AppUserDO user = appUserMapper.selectById(userId);
+        if (user == null || user.getMobile() == null) {
+            log.warn("用户不存在或手机号为空, userId={}", userId);
+            return null;
+        }
+        String mobile = user.getMobile();
+        
+        // 2. 查询提交记录
+        FormSubmissionDO submission = submissionMapper.selectById(id);
+        if (submission == null) {
+            log.warn("助念申请记录不存在, id={}", id);
+            return null;
+        }
+        
+        // 3. 验证是否属于当前用户（通过手机号）
+        List<FormSubmissionValueDO> mobileValues = valueMapper.selectList(
+                Wrappers.<FormSubmissionValueDO>lambdaQuery()
+                        .eq(FormSubmissionValueDO::getSubmissionId, id)
+                        .eq(FormSubmissionValueDO::getFieldCode, "mobile")
+                        .eq(FormSubmissionValueDO::getValueString, mobile)
+        );
+        
+        if (mobileValues.isEmpty()) {
+            // 尝试数字匹配
+            List<FormSubmissionValueDO> mobileNumberValues = valueMapper.selectList(
+                    Wrappers.<FormSubmissionValueDO>lambdaQuery()
+                            .eq(FormSubmissionValueDO::getSubmissionId, id)
+                            .eq(FormSubmissionValueDO::getFieldCode, "mobile")
+                            .eq(FormSubmissionValueDO::getValueNumber, new BigDecimal(mobile))
+            );
+            if (mobileNumberValues.isEmpty()) {
+                log.warn("助念申请记录不属于当前用户, id={}, userId={}", id, userId);
+                return null;
+            }
+        }
+        
+        // 4. 查询字段值
+        List<FormSubmissionValueDO> allValues = valueMapper.selectList(
+                Wrappers.<FormSubmissionValueDO>lambdaQuery()
+                        .eq(FormSubmissionValueDO::getSubmissionId, id)
+        );
+        
+        // 4.1 批量查询字段定义，获取字段的显示名称（label）
+        Set<String> fieldCodes = allValues.stream()
+                .map(FormSubmissionValueDO::getFieldCode)
+                .collect(Collectors.toSet());
+        
+        Map<String, String> fieldNameMap = new HashMap<>();
+        if (!fieldCodes.isEmpty()) {
+            List<FormFieldDefDO> fieldDefs = fieldDefMapper.selectList(
+                    Wrappers.<FormFieldDefDO>lambdaQuery()
+                            .in(FormFieldDefDO::getFieldCode, fieldCodes)
+            );
+            for (FormFieldDefDO def : fieldDefs) {
+                fieldNameMap.put(def.getFieldCode(), def.getLabel());
+            }
+        }
+        
+        // 5. 查询活动信息
+        ActivityDO activity = null;
+        if (submission.getBizId() != null) {
+            activity = activityMapper.selectById(submission.getBizId());
+        }
+        
+        // 6. 组装详情VO
+        AppMyZhunianDetailRespVO vo = new AppMyZhunianDetailRespVO();
+        vo.setId(submission.getId());
+        vo.setActivityId(submission.getBizId());
+        vo.setStatus(mapStatusToString(submission.getStatus()));
+        vo.setStatusText(getStatusText(submission.getStatus()));
+        vo.setRemark(submission.getRemark());
+        // 拒绝原因从remark字段获取
+        if (submission.getStatus() != null && submission.getStatus() == 2) {
+            vo.setRejectReason(submission.getRemark());
+        }
+        vo.setSubmitTime(submission.getSubmitTime());
+        
+        // 提取字段值
+        String applicantName = null;
+        String gender = null;
+        java.time.LocalDateTime applyDate = null;
+        List<AppMyZhunianDetailRespVO.FieldValueVO> fieldValues = new ArrayList<>();
+        
+        for (FormSubmissionValueDO value : allValues) {
+            String fieldCode = value.getFieldCode();
+            
+            // 提取特定字段
+            if ("xingming".equals(fieldCode) || "name".equals(fieldCode)) {
+                applicantName = value.getValueString();
+            } else if ("gender".equals(fieldCode) || "xingbie".equals(fieldCode)) {
+                gender = value.getValueString();
+            } else if ("shenqingriqi".equals(fieldCode) || "applyDate".equals(fieldCode)) {
+                if (value.getValueDate() != null) {
+                    applyDate = value.getValueDate();
+                }
+            }
+            
+            // 构建字段值列表（排除手机号）
+            if (!"mobile".equals(fieldCode)) {
+                AppMyZhunianDetailRespVO.FieldValueVO fv = new AppMyZhunianDetailRespVO.FieldValueVO();
+                fv.setFieldCode(fieldCode);
+                // 使用数据库中的label，如果没有则使用fieldCode
+                fv.setFieldName(fieldNameMap.getOrDefault(fieldCode, fieldCode));
+                
+                // 根据数据类型获取值
+                if ("STRING".equals(value.getDataType())) {
+                    fv.setFieldValue(value.getValueString());
+                } else if ("NUMBER".equals(value.getDataType())) {
+                    fv.setFieldValue(value.getValueNumber() != null ? value.getValueNumber().toString() : "");
+                } else if ("DATE".equals(value.getDataType())) {
+                    if (value.getValueDate() != null) {
+                        fv.setFieldValue(value.getValueDate().format(DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss")));
+                    }
+                }
+                fieldValues.add(fv);
+            }
+        }
+        
+        vo.setApplicantName(applicantName);
+        vo.setGender(gender);
+        vo.setApplyDate(applyDate);
+        vo.setFieldValues(fieldValues);
+        
+        // 活动名称
+        if (activity != null) {
+            vo.setActivityName(activity.getTitle());
+        } else {
+            vo.setActivityName("助念申请");
+        }
+        
+        log.info("获取助念申请详情, id={}, userId={}", id, userId);
+        return vo;
+    }
+
+    @Override
+    public List<AppMyFeedbackRespVO> getMyFeedbackList(Long userId, Integer pageSize) {
+        if (userId == null) {
+            return Collections.emptyList();
+        }
+        
+        // 1. 获取当前用户的手机号
+        AppUserDO user = appUserMapper.selectById(userId);
+        if (user == null || user.getMobile() == null) {
+            log.warn("用户不存在或手机号为空, userId={}", userId);
+            return Collections.emptyList();
+        }
+        String mobile = user.getMobile();
+        log.info("查询用户寺务上报记录, userId={}, mobile={}", userId, mobile);
+        
+        int limit = pageSize != null && pageSize > 0 ? pageSize : 20;
+        
+        // 2. 通过手机号在 form_submission_value 表中查找寺务上报的 submission_id
+        List<FormSubmissionValueDO> mobileValues = valueMapper.selectList(
+                Wrappers.<FormSubmissionValueDO>lambdaQuery()
+                        .eq(FormSubmissionValueDO::getFieldCode, "mobile")
+                        .eq(FormSubmissionValueDO::getValueString, mobile)
+        );
+        
+        // 同时也尝试数字匹配
+        List<FormSubmissionValueDO> mobileNumberValues = valueMapper.selectList(
+                Wrappers.<FormSubmissionValueDO>lambdaQuery()
+                        .eq(FormSubmissionValueDO::getFieldCode, "mobile")
+                        .eq(FormSubmissionValueDO::getValueNumber, new BigDecimal(mobile))
+        );
+        
+        // 合并去重
+        Set<Long> submissionIdsByMobile = new HashSet<>();
+        mobileValues.forEach(v -> submissionIdsByMobile.add(v.getSubmissionId()));
+        mobileNumberValues.forEach(v -> submissionIdsByMobile.add(v.getSubmissionId()));
+        
+        if (submissionIdsByMobile.isEmpty()) {
+            log.info("未找到用户寺务上报记录, userId={}, mobile={}", userId, mobile);
+            return Collections.emptyList();
+        }
+        
+        log.info("找到寺务上报记录ID列表, userId={}, count={}, ids={}", userId, submissionIdsByMobile.size(), submissionIdsByMobile);
+        
+        // 3. 查询寺务上报主表记录（biz_type='feedback'），按提交时间倒序
+        List<FormSubmissionDO> submissions = submissionMapper.selectList(
+                Wrappers.<FormSubmissionDO>lambdaQuery()
+                        .in(FormSubmissionDO::getId, submissionIdsByMobile)
+                        .eq(FormSubmissionDO::getBizType, "feedback")
+                        .orderByDesc(FormSubmissionDO::getSubmitTime)
+                        .last("LIMIT " + limit)
+        );
+        
+        if (CollUtil.isEmpty(submissions)) {
+            return Collections.emptyList();
+        }
+        
+        // 4. 批量提取所有submission_id用于查询字段值
+        List<Long> submissionIds = CollectionUtils.convertList(submissions, FormSubmissionDO::getId);
+        
+        // 5. 批量查询所有字段值
+        List<FormSubmissionValueDO> allValues = valueMapper.selectList(
+                Wrappers.<FormSubmissionValueDO>lambdaQuery()
+                        .in(FormSubmissionValueDO::getSubmissionId, submissionIds)
+        );
+        Map<Long, List<FormSubmissionValueDO>> valuesBySubId = allValues.stream()
+                .collect(Collectors.groupingBy(FormSubmissionValueDO::getSubmissionId));
+        
+        // 6. 批量查询活动信息（如果有bizId）
+        Set<Long> activityIds = submissions.stream()
+                .map(FormSubmissionDO::getBizId)
+                .filter(id -> id != null)
+                .collect(Collectors.toSet());
+        Map<Long, ActivityDO> activityMap = Collections.emptyMap();
+        if (CollUtil.isNotEmpty(activityIds)) {
+            List<ActivityDO> activities = activityMapper.selectBatchIds(activityIds);
+            activityMap = activities.stream()
+                    .collect(Collectors.toMap(ActivityDO::getId, a -> a, (a, b) -> a));
+        }
+        
+        // 7. 组装VO列表
+        List<AppMyFeedbackRespVO> result = new ArrayList<>();
+        for (FormSubmissionDO sub : submissions) {
+            AppMyFeedbackRespVO vo = new AppMyFeedbackRespVO();
+            vo.setId(sub.getId());
+            vo.setActivityId(sub.getBizId());
+            vo.setStatus(mapStatusToString(sub.getStatus()));
+            vo.setSubmitTime(sub.getSubmitTime());
+            
+            // 获取字段值
+            List<FormSubmissionValueDO> values = valuesBySubId.getOrDefault(sub.getId(), Collections.emptyList());
+            
+            // 提取姓名、性别、上报日期
+            String reporterName = null;
+            String gender = null;
+            java.time.LocalDateTime reportDate = null;
+            
+            for (FormSubmissionValueDO value : values) {
+                String fieldCode = value.getFieldCode();
+                if ("xingming".equals(fieldCode) || "name".equals(fieldCode)) {
+                    reporterName = value.getValueString();
+                } else if ("gender".equals(fieldCode) || "xingbie".equals(fieldCode)) {
+                    gender = value.getValueString();
+                } else if ("shangbaoriqi".equals(fieldCode) || "reportDate".equals(fieldCode)) {
+                    if (value.getValueDate() != null) {
+                        reportDate = value.getValueDate();
+                    }
+                }
+            }
+            
+            vo.setReporterName(reporterName);
+            vo.setGender(gender);
+            vo.setReportDate(reportDate);
+            
+            // 活动名称
+            if (sub.getBizId() != null) {
+                ActivityDO activity = activityMap.get(sub.getBizId());
+                if (activity != null) {
+                    vo.setActivityName(activity.getTitle());
+                } else {
+                    vo.setActivityName("寺务上报");
+                }
+            } else {
+                vo.setActivityName("寺务上报");
+            }
+            
+            if (vo.getActivityName() == null) {
+                vo.setActivityName("寺务上报");
+            }
+            
+            result.add(vo);
+        }
+        
+        log.info("返回寺务上报记录, userId={}, count={}", userId, result.size());
+        return result;
+    }
+
+    @Override
+    public AppMyFeedbackDetailRespVO getMyFeedbackDetail(Long id, Long userId) {
+        if (id == null || userId == null) {
+            return null;
+        }
+        
+        // 1. 获取当前用户的手机号
+        AppUserDO user = appUserMapper.selectById(userId);
+        if (user == null || user.getMobile() == null) {
+            log.warn("用户不存在或手机号为空, userId={}", userId);
+            return null;
+        }
+        String mobile = user.getMobile();
+        
+        // 2. 查询提交记录
+        FormSubmissionDO submission = submissionMapper.selectById(id);
+        if (submission == null) {
+            log.warn("寺务上报记录不存在, id={}", id);
+            return null;
+        }
+        
+        // 3. 验证是否属于当前用户（通过手机号）
+        List<FormSubmissionValueDO> mobileValues = valueMapper.selectList(
+                Wrappers.<FormSubmissionValueDO>lambdaQuery()
+                        .eq(FormSubmissionValueDO::getSubmissionId, id)
+                        .eq(FormSubmissionValueDO::getFieldCode, "mobile")
+                        .eq(FormSubmissionValueDO::getValueString, mobile)
+        );
+        
+        if (mobileValues.isEmpty()) {
+            // 尝试数字匹配
+            List<FormSubmissionValueDO> mobileNumberValues = valueMapper.selectList(
+                    Wrappers.<FormSubmissionValueDO>lambdaQuery()
+                            .eq(FormSubmissionValueDO::getSubmissionId, id)
+                            .eq(FormSubmissionValueDO::getFieldCode, "mobile")
+                            .eq(FormSubmissionValueDO::getValueNumber, new BigDecimal(mobile))
+            );
+            if (mobileNumberValues.isEmpty()) {
+                log.warn("寺务上报记录不属于当前用户, id={}, userId={}", id, userId);
+                return null;
+            }
+        }
+        
+        // 4. 查询字段值
+        List<FormSubmissionValueDO> allValues = valueMapper.selectList(
+                Wrappers.<FormSubmissionValueDO>lambdaQuery()
+                        .eq(FormSubmissionValueDO::getSubmissionId, id)
+        );
+        
+        // 4.1 批量查询字段定义，获取字段的显示名称（label）
+        Set<String> fieldCodes = allValues.stream()
+                .map(FormSubmissionValueDO::getFieldCode)
+                .collect(Collectors.toSet());
+        
+        Map<String, String> fieldNameMap = new HashMap<>();
+        if (!fieldCodes.isEmpty()) {
+            List<FormFieldDefDO> fieldDefs = fieldDefMapper.selectList(
+                    Wrappers.<FormFieldDefDO>lambdaQuery()
+                            .in(FormFieldDefDO::getFieldCode, fieldCodes)
+            );
+            for (FormFieldDefDO def : fieldDefs) {
+                fieldNameMap.put(def.getFieldCode(), def.getLabel());
+            }
+        }
+        
+        // 5. 查询活动信息
+        ActivityDO activity = null;
+        if (submission.getBizId() != null) {
+            activity = activityMapper.selectById(submission.getBizId());
+        }
+        
+        // 6. 组装详情VO
+        AppMyFeedbackDetailRespVO vo = new AppMyFeedbackDetailRespVO();
+        vo.setId(submission.getId());
+        vo.setActivityId(submission.getBizId());
+        vo.setStatus(mapStatusToString(submission.getStatus()));
+        vo.setStatusText(getStatusText(submission.getStatus()));
+        vo.setRemark(submission.getRemark());
+        // 拒绝原因从remark字段获取
+        if (submission.getStatus() != null && submission.getStatus() == 2) {
+            vo.setRejectReason(submission.getRemark());
+        }
+        vo.setSubmitTime(submission.getSubmitTime());
+        
+        // 提取字段值
+        String reporterName = null;
+        String gender = null;
+        java.time.LocalDateTime reportDate = null;
+        List<AppMyFeedbackDetailRespVO.FieldValueVO> fieldValues = new ArrayList<>();
+        
+        for (FormSubmissionValueDO value : allValues) {
+            String fieldCode = value.getFieldCode();
+            
+            // 提取特定字段
+            if ("xingming".equals(fieldCode) || "name".equals(fieldCode)) {
+                reporterName = value.getValueString();
+            } else if ("gender".equals(fieldCode) || "xingbie".equals(fieldCode)) {
+                gender = value.getValueString();
+            } else if ("shangbaoriqi".equals(fieldCode) || "reportDate".equals(fieldCode)) {
+                if (value.getValueDate() != null) {
+                    reportDate = value.getValueDate();
+                }
+            }
+            
+            // 构建字段值列表（排除手机号）
+            if (!"mobile".equals(fieldCode)) {
+                AppMyFeedbackDetailRespVO.FieldValueVO fv = new AppMyFeedbackDetailRespVO.FieldValueVO();
+                fv.setFieldCode(fieldCode);
+                // 使用数据库中的label，如果没有则使用fieldCode
+                fv.setFieldName(fieldNameMap.getOrDefault(fieldCode, fieldCode));
+                
+                // 根据数据类型获取值
+                if ("STRING".equals(value.getDataType())) {
+                    fv.setFieldValue(value.getValueString());
+                } else if ("NUMBER".equals(value.getDataType())) {
+                    fv.setFieldValue(value.getValueNumber() != null ? value.getValueNumber().toString() : "");
+                } else if ("DATE".equals(value.getDataType())) {
+                    if (value.getValueDate() != null) {
+                        fv.setFieldValue(value.getValueDate().format(DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss")));
+                    }
+                }
+                fieldValues.add(fv);
+            }
+        }
+        
+        vo.setReporterName(reporterName);
+        vo.setGender(gender);
+        vo.setReportDate(reportDate);
+        vo.setFieldValues(fieldValues);
+        
+        // 活动名称
+        if (activity != null) {
+            vo.setActivityName(activity.getTitle());
+        } else {
+            vo.setActivityName("寺务上报");
+        }
+        
+        log.info("获取寺务上报详情, id={}, userId={}", id, userId);
+        return vo;
     }
 }
