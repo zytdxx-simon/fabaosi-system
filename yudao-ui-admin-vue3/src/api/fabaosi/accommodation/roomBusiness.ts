@@ -21,6 +21,7 @@ export interface DailyStatsSummaryVO {
   femaleMonkCount: number
   maleLaityCount: number
   femaleLaityCount: number
+  temporaryLeaveCount: number
 }
 
 // 床位详情VO
@@ -94,6 +95,26 @@ export const RoomBusinessApi = {
   // 已预订房入住
   reservedCheckIn: async (bedId: number) => {
     return await request.put({ url: '/fabaosi/accommodation/room-business/reserved-check-in', params: { bedId } })
+  },
+
+  // 查询空闲床位（用于预定）
+  getAvailableBeds: async (startDate: string, endDate: string, gender?: string) => {
+    return await request.get({ 
+      url: '/fabaosi/accommodation/room-business/available-beds', 
+      params: { startDate, endDate, gender } 
+    })
+  },
+
+  // 预定床位
+  reserveBed: async (data: {
+    bedId: number
+    startDate: string
+    endDate: string
+    residentName?: string
+    residentGender: string
+    remark?: string
+  }) => {
+    return await request.post({ url: '/fabaosi/accommodation/room-business/reserve', params: data })
   },
 
   // 手动执行快照刷新

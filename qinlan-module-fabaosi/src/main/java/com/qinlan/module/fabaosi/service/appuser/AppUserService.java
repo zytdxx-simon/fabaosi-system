@@ -49,6 +49,11 @@ public interface AppUserService {
     AppUserDO getUserById(Long userId);
 
     /**
+     * 根据手机号查询用户信息
+     */
+    AppUserDO getUserByMobile(String mobile);
+
+    /**
      * 更新用户信息
      */
     void updateUser(AppUserUpdateReqVO reqVO);

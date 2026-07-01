@@ -13,6 +13,7 @@ import com.qinlan.module.fabaosi.dal.dataobject.accommodation.BedOccupancyDO;
 import com.qinlan.module.fabaosi.service.accommodation.occupancy.BedOccupancyService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
+import io.swagger.v3.oas.annotations.Parameters;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.validation.annotation.Validated;
@@ -23,6 +24,7 @@ import javax.servlet.http.HttpServletResponse;
 import javax.validation.Valid;
 import java.io.IOException;
 import java.util.List;
+import java.util.Map;
 
 import static cn.iocoder.yudao.framework.apilog.core.enums.OperateTypeEnum.EXPORT;
 import static cn.iocoder.yudao.framework.common.pojo.CommonResult.success;
@@ -98,6 +100,36 @@ public class BedOccupancyController {
         List<BedOccupancyDO> list = bedOccupancyService.getBedOccupancyPage(reqVO).getList();
         ExcelUtils.write(response, "床位占用记录.xls", "数据", BedOccupancyRespVO.class,
                 BeanUtils.toBean(list, BedOccupancyRespVO.class));
+    }
+
+    @PutMapping("/temporary-leave")
+    @Operation(summary = "标记为暂时离寺")
+    @Parameter(name = "id", description = "占用记录编号", required = true)
+    @PreAuthorize("@ss.hasPermission('fabaosi:occupancy:update')")
+    public CommonResult<Boolean> temporaryLeave(@RequestParam("id") Long id) {
+        bedOccupancyService.temporaryLeave(id);
+        return success(true);
+    }
+
+    @GetMapping("/swap-available-beds")
+    @Operation(summary = "查询可调换的床位列表")
+    @Parameter(name = "occupancyId", description = "当前占用记录编号", required = true)
+    @PreAuthorize("@ss.hasPermission('fabaosi:occupancy:update')")
+    public CommonResult<List<Map<String, Object>>> getSwapAvailableBeds(@RequestParam("occupancyId") Long occupancyId) {
+        return success(bedOccupancyService.getSwapAvailableBeds(occupancyId));
+    }
+
+    @PutMapping("/swap-bed")
+    @Operation(summary = "调换床位")
+    @Parameters({
+            @Parameter(name = "occupancyId", description = "当前占用记录编号", required = true),
+            @Parameter(name = "targetBedId", description = "目标床位ID", required = true)
+    })
+    @PreAuthorize("@ss.hasPermission('fabaosi:occupancy:update')")
+    public CommonResult<Boolean> swapBed(@RequestParam("occupancyId") Long occupancyId,
+                                          @RequestParam("targetBedId") Long targetBedId) {
+        bedOccupancyService.swapBed(occupancyId, targetBedId);
+        return success(true);
     }
 
 }

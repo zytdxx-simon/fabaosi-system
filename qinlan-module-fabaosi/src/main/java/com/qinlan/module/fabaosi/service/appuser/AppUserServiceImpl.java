@@ -174,6 +174,11 @@ public class AppUserServiceImpl implements AppUserService {
     }
 
     @Override
+    public AppUserDO getUserByMobile(String mobile) {
+        return appUserMapper.selectByMobile(mobile);
+    }
+
+    @Override
     public void updateUser(AppUserUpdateReqVO reqVO) {
         // 1. 查询用户是否存在
         AppUserDO user = appUserMapper.selectById(reqVO.getUserId());

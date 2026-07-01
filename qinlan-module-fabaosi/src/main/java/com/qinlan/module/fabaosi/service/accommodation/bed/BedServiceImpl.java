@@ -2,6 +2,7 @@ package com.qinlan.module.fabaosi.service.accommodation.bed;
 
 import cn.iocoder.yudao.framework.common.pojo.PageResult;
 import cn.iocoder.yudao.framework.common.util.object.BeanUtils;
+import cn.iocoder.yudao.framework.mybatis.core.query.LambdaQueryWrapperX;
 import com.qinlan.module.fabaosi.controller.admin.accommodation.vo.bed.BedPageReqVO;
 import com.qinlan.module.fabaosi.controller.admin.accommodation.vo.bed.BedSaveReqVO;
 import com.qinlan.module.fabaosi.dal.dataobject.accommodation.BedDO;
@@ -28,6 +29,7 @@ import org.springframework.validation.annotation.Validated;
 
 import javax.annotation.Resource;
 import java.time.LocalDateTime;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -179,11 +181,124 @@ public class BedServiceImpl implements BedService {
 
     @Override
     public PageResult<BedDO> getBedPage(BedPageReqVO reqVO) {
+        // 如果有fullPathKeyword搜索条件，需要特殊处理
+        if (reqVO.getFullPathKeyword() != null && !reqVO.getFullPathKeyword().trim().isEmpty()) {
+            return getBedPageByFullPathKeyword(reqVO);
+        }
+        
         PageResult<BedDO> pageResult = bedMapper.selectPage(reqVO);
         // 填充入住人姓名
         populateResidentNames(pageResult.getList());
         // gender字段已经是数据库字段，无需再填充
         return pageResult;
+    }
+    
+    /**
+     * 根据全路径关键字搜索床位
+     */
+    private PageResult<BedDO> getBedPageByFullPathKeyword(BedPageReqVO reqVO) {
+        // 先查询所有床位（不分页）
+        List<BedDO> allBeds = bedMapper.selectList(new LambdaQueryWrapperX<BedDO>()
+                .eqIfPresent(BedDO::getStatus, reqVO.getStatus())
+                .orderByAsc(BedDO::getSort)
+                .orderByDesc(BedDO::getId));
+        
+        if (allBeds.isEmpty()) {
+            return new PageResult<>(new ArrayList<>(), 0L);
+        }
+        
+        // 构建全路径并过滤
+        String keyword = reqVO.getFullPathKeyword().trim().toLowerCase();
+        List<BedDO> filteredBeds = new ArrayList<>();
+        
+        for (BedDO bed : allBeds) {
+            String fullPath = buildFullPathForBed(bed);
+            if (fullPath != null && fullPath.toLowerCase().contains(keyword)) {
+                filteredBeds.add(bed);
+            }
+        }
+        
+        // 手动分页
+        int total = filteredBeds.size();
+        int pageNo = reqVO.getPageNo() != null ? reqVO.getPageNo() : 1;
+        int pageSize = reqVO.getPageSize() != null ? reqVO.getPageSize() : 10;
+        int fromIndex = (pageNo - 1) * pageSize;
+        int toIndex = Math.min(fromIndex + pageSize, total);
+        
+        List<BedDO> pageList = fromIndex < total ? filteredBeds.subList(fromIndex, toIndex) : new ArrayList<>();
+        
+        // 填充入住人姓名
+        populateResidentNames(pageList);
+        
+        return new PageResult<>(pageList, (long) total);
+    }
+    
+    /**
+     * 构建床位的全路径
+     */
+    private String buildFullPathForBed(BedDO bed) {
+        // 这里复用populateBedDescriptions中的逻辑
+        // 简单实现：根据parentType和parentId构建路径
+        // 实际应该查询相关的room/unit/building表
+        StringBuilder path = new StringBuilder();
+        
+        if (bed.getParentType() != null) {
+            switch (bed.getParentType()) {
+                case "ROOM":
+                    // 查询房间信息
+                    if (bed.getParentId() != null) {
+                        RoomDO room = roomMapper.selectById(bed.getParentId());
+                        if (room != null) {
+                            // 查询单元
+                            if (room.getUnitId() != null) {
+                                UnitDO unit = unitMapper.selectById(room.getUnitId());
+                                if (unit != null) {
+                                    // 查询楼栋
+                                    if (unit.getBuildingId() != null) {
+                                        BuildingDO building = buildingMapper.selectById(unit.getBuildingId());
+                                        if (building != null) {
+                                            path.append(building.getName()).append("/");
+                                        }
+                                    }
+                                    path.append(unit.getName()).append("/");
+                                }
+                            }
+                            if (room.getRoomNo() != null) {
+                                path.append(room.getRoomNo()).append("/");
+                            }
+                        }
+                    }
+                    break;
+                case "UNIT":
+                    if (bed.getParentId() != null) {
+                        UnitDO unit = unitMapper.selectById(bed.getParentId());
+                        if (unit != null) {
+                            if (unit.getBuildingId() != null) {
+                                BuildingDO building = buildingMapper.selectById(unit.getBuildingId());
+                                if (building != null) {
+                                    path.append(building.getName()).append("/");
+                                }
+                            }
+                            path.append(unit.getName()).append("/");
+                        }
+                    }
+                    break;
+                case "BUILDING":
+                    if (bed.getParentId() != null) {
+                        BuildingDO building = buildingMapper.selectById(bed.getParentId());
+                        if (building != null) {
+                            path.append(building.getName()).append("/");
+                        }
+                    }
+                    break;
+            }
+        }
+        
+        if (bed.getBedNo() != null) {
+            path.append(bed.getBedNo());
+        }
+        
+        return path.toString();
     }
 
     /**

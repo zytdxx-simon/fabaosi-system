@@ -30,6 +30,10 @@ public class BedOccupancyRespVO {
     @ExcelProperty("住宿人员")
     private String residentName;
 
+    @Schema(description = "来源类型：MANUAL-直接登记 ACTIVITY-活动报名 ACCOMMODATION-住宿申请")
+    @ExcelProperty("来源")
+    private String sourceType;
+
     @Schema(description = "入住时间")
     @ExcelProperty("入住时间")
     private LocalDateTime checkInTime;

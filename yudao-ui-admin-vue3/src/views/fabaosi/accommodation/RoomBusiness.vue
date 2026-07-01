@@ -6,17 +6,20 @@
         <h2 class="page-title">{{ selectedDate }}房间状态</h2>
       </div>
       <div class="toolbar-right">
-        <el-button size="small" round @click="openCalendar">
+        <el-button size="small" round type="primary" @click="openCalendar">
           <el-icon><Calendar /></el-icon>
           日历
+        </el-button>
+        <el-button size="small" round type="primary" @click="openReservation">
+          房间预定
         </el-button>
         <el-button size="small" round type="primary" @click="handleExportExcel">
           房态导出
         </el-button>
-        <el-button size="small" round type="warning" @click="handleExportResidents">
+        <el-button size="small" round type="primary" @click="handleExportResidents">
           住宿人员导出
         </el-button>
-        <el-button size="small" round type="success" :loading="snapshotLoading" :disabled="snapshotLoading"
+        <el-button size="small" round type="primary" :loading="snapshotLoading" :disabled="snapshotLoading"
           @click="handleGenerateSnapshot">
           <el-icon v-if="snapshotLoading"><Loading /></el-icon>
           {{ snapshotLoading ? '刷新中...' : '执行刷新' }}
@@ -28,12 +31,11 @@
     <div class="stats-section" v-loading="loading">
       <!-- 人数统计 -->
       <div class="stat-block">
-        <div class="stat-title">人数统计</div>
+        <div class="stat-title">
+          人数统计
+          <span class="stat-total">{{ todayStats.totalPeople || 0 }}<em>人</em></span>
+        </div>
         <div class="stat-cards">
-          <div class="stat-card card-total">
-            <span class="sc-val">{{ todayStats.totalPeople || 0 }}</span>
-            <span class="sc-lbl">总人数</span>
-          </div>
           <div class="stat-card card-mm">
             <span class="sc-val">{{ todayStats.maleMonkCount || 0 }}</span>
             <span class="sc-lbl">出家男众</span>
@@ -49,6 +51,10 @@
           <div class="stat-card card-lf">
             <span class="sc-val">{{ todayStats.femaleLaityCount || 0 }}</span>
             <span class="sc-lbl">在家女众</span>
+          </div>
+          <div class="stat-card card-temp-leave">
+            <span class="sc-val">{{ todayStats.temporaryLeaveCount || 0 }}</span>
+            <span class="sc-lbl">暂时离寺</span>
           </div>
         </div>
       </div>
@@ -356,11 +362,85 @@
         <el-button type="primary" @click="handleAddResident">确定</el-button>
       </template>
     </el-dialog>
+
+    <!-- 房间预定弹窗 -->
+    <el-dialog v-model="reservationDialogVisible" title="房间预定" width="900px" :close-on-click-modal="false">
+      <el-form :model="reservationForm" label-width="120px">
+        <el-row :gutter="20">
+          <el-col :span="12">
+            <el-form-item label="预定开始时间" required>
+              <el-date-picker
+                v-model="reservationForm.startDate"
+                type="datetime"
+                placeholder="选择开始时间"
+                value-format="YYYY-MM-DD HH:mm:ss"
+                style="width: 100%"
+              />
+            </el-form-item>
+          </el-col>
+          <el-col :span="12">
+            <el-form-item label="预定结束时间" required>
+              <el-date-picker
+                v-model="reservationForm.endDate"
+                type="datetime"
+                placeholder="选择结束时间"
+                value-format="YYYY-MM-DD HH:mm:ss"
+                style="width: 100%"
+              />
+            </el-form-item>
+          </el-col>
+        </el-row>
+        
+        <el-row :gutter="20">
+          <el-col :span="12">
+            <el-form-item label="性别" required>
+              <el-select v-model="reservationForm.gender" placeholder="请选择性别" style="width: 100%" @change="loadAvailableBeds">
+                <el-option label="男" value="MAN" />
+                <el-option label="女" value="WOMAN" />
+              </el-select>
+            </el-form-item>
+          </el-col>
+          <el-col :span="12">
+            <el-form-item label="住户姓名">
+              <el-input v-model="reservationForm.residentName" placeholder="选填" />
+            </el-form-item>
+          </el-col>
+        </el-row>
+        
+        <el-form-item label="选择床位" required>
+          <el-select 
+            v-model="reservationForm.bedId" 
+            placeholder="请先选择日期和性别" 
+            style="width: 100%"
+            :loading="availableBedsLoading"
+            filterable
+          >
+            <el-option 
+              v-for="bed in availableBeds" 
+              :key="bed.bedId" 
+              :label="bed.bedDesc + (bed.positionName ? '/' + bed.positionName : '') + ' (' + bed.genderName + ')'" 
+              :value="bed.bedId"
+            />
+          </el-select>
+          <div v-if="reservationForm.startDate && reservationForm.endDate && reservationForm.gender" style="margin-top: 8px; color: #909399; font-size: 12px;">
+            已筛选出 {{ availableBeds.length }} 个空闲床位
+          </div>
+        </el-form-item>
+        
+        <el-form-item label="备注">
+          <el-input v-model="reservationForm.remark" type="textarea" :rows="3" placeholder="选填" />
+        </el-form-item>
+      </el-form>
+      <template #footer>
+        <el-button @click="reservationDialogVisible = false">取消</el-button>
+        <el-button type="primary" @click="submitReservation" :disabled="!reservationForm.bedId">确认预定</el-button>
+      </template>
+    </el-dialog>
   </div>
 </template>
 
 <script setup lang="ts">
-import { ref, computed, onMounted, reactive } from 'vue'
+import { ref, computed, onMounted, reactive, watch } from 'vue'
 import { ArrowLeft, ArrowRight, Loading, Calendar, Download } from '@element-plus/icons-vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { RoomBusinessApi, type DailyStatsSummaryVO, type RoomBusinessDetailVO } from '@/api/fabaosi/accommodation/roomBusiness'
@@ -874,6 +954,103 @@ async function handleReservedCheckIn(bedId: number) {
   await loadMonthlyStats()
 }
 
+// ========== 房屋预定相关 ==========
+const reservationDialogVisible = ref(false)
+const availableBedsLoading = ref(false)
+const availableBeds = ref<any[]>([])
+const reservationForm = reactive({
+  startDate: '',
+  endDate: '',
+  gender: 'MAN',
+  bedId: undefined as number | undefined,
+  residentName: '',
+  remark: ''
+})
+
+// 打开预定弹窗
+function openReservation() {
+  // 重置表单
+  reservationForm.startDate = ''
+  reservationForm.endDate = ''
+  reservationForm.gender = 'MAN'
+  reservationForm.bedId = undefined
+  reservationForm.residentName = ''
+  reservationForm.remark = ''
+  availableBeds.value = []
+  reservationDialogVisible.value = true
+}
+
+// 加载空闲床位
+async function loadAvailableBeds() {
+  if (!reservationForm.startDate || !reservationForm.endDate || !reservationForm.gender) {
+    availableBeds.value = []
+    return
+  }
+  
+  // 验证日期
+  if (new Date(reservationForm.startDate) >= new Date(reservationForm.endDate)) {
+    ElMessage.warning('开始时间必须早于结束时间')
+    availableBeds.value = []
+    return
+  }
+  
+  availableBedsLoading.value = true
+  try {
+    const beds = await RoomBusinessApi.getAvailableBeds(
+      reservationForm.startDate,
+      reservationForm.endDate,
+      reservationForm.gender
+    )
+    availableBeds.value = beds || []
+    reservationForm.bedId = undefined
+  } catch (e) {
+    console.error('加载空闲床位失败', e)
+    availableBeds.value = []
+  } finally {
+    availableBedsLoading.value = false
+  }
+}
+
+// 提交预定
+async function submitReservation() {
+  if (!reservationForm.bedId) {
+    ElMessage.warning('请选择床位')
+    return
+  }
+  if (!reservationForm.startDate || !reservationForm.endDate) {
+    ElMessage.warning('请选择预定时间')
+    return
+  }
+  if (!reservationForm.gender) {
+    ElMessage.warning('请选择性别')
+    return
+  }
+  
+  try {
+    await RoomBusinessApi.reserveBed({
+      bedId: reservationForm.bedId,
+      startDate: reservationForm.startDate,
+      endDate: reservationForm.endDate,
+      residentName: reservationForm.residentName || undefined,
+      residentGender: reservationForm.gender,
+      remark: reservationForm.remark || undefined
+    })
+    ElMessage.success('预定成功')
+    reservationDialogVisible.value = false
+    await loadRoomList()
+    await loadMonthlyStats()
+  } catch (e) {
+    // 错误已由拦截器处理
+  }
+}
+
+// 监听日期变化，自动加载空闲床位
+watch(() => [reservationForm.startDate, reservationForm.endDate, reservationForm.gender], () => {
+  if (reservationForm.startDate && reservationForm.endDate && reservationForm.gender) {
+    loadAvailableBeds()
+  }
+})
+
 onMounted(() => {
   loadTodayData()
   loadMonthlyStats()
@@ -941,6 +1118,22 @@ onMounted(() => {
     font-weight: 600;
     color: #303133;
     margin-bottom: 10px;
+    display: flex;
+    align-items: center;
+    gap: 12px;
+  }
+  
+  .stat-total {
+    font-size: 20px;
+    font-weight: 800;
+    color: #409eff;
+    
+    em {
+      font-size: 13px;
+      font-style: normal;
+      font-weight: 600;
+      margin-left: 2px;
+    }
   }
 }
 
@@ -981,6 +1174,7 @@ onMounted(() => {
 .card-mf { .sc-val { color: #e6a23c; } }
 .card-lm { .sc-val { color: #909399; } }
 .card-lf { .sc-val { color: #f56c6c; } }
+.card-temp-leave { .sc-val { color: #909399; } }
 
 .card-occ { background: #e1f3d8; .sc-val { color: #67c23a; } }
 .card-dirty { background: #fdf6ec; .sc-val { color: #e6a23c; } }

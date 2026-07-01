@@ -106,4 +106,49 @@ public class ResidentRespVO {
     @ExcelProperty("创建时间")
     private LocalDateTime createTime;
 
+    @Schema(description = "移动端注册信息（当来源为活动报名或住宿申请时）")
+    private AppUserDetailVO appUserDetail;
+
+    /**
+     * 移动端用户详情
+     */
+    @Data
+    public static class AppUserDetailVO {
+        @Schema(description = "用户ID")
+        private Long id;
+
+        @Schema(description = "姓名")
+        private String name;
+
+        @Schema(description = "手机号")
+        private String mobile;
+
+        @Schema(description = "昵称")
+        private String nickname;
+
+        @Schema(description = "性别")
+        private String gender;
+
+        @Schema(description = "出生年月日")
+        private String birthday;
+
+        @Schema(description = "文化程度")
+        private String education;
+
+        @Schema(description = "地址")
+        private String address;
+
+        @Schema(description = "学佛经历")
+        private String buddhistExperience;
+
+        @Schema(description = "审核状态")
+        private String auditStatus;
+
+        @Schema(description = "用户状态")
+        private String status;
+
+        @Schema(description = "注册时间")
+        private LocalDateTime createTime;
+    }
+
 }

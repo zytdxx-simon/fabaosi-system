@@ -827,7 +827,7 @@
           <div class="message-detail-meta" v-if="zhunianDetail.rejectReason">
             <span class="message-detail-reason">拒绝原因：{{ zhunianDetail.rejectReason }}</span>
           </div>
-          <div class="message-detail-meta" v-if="zhunianDetail.remark">
+          <div class="message-detail-meta" v-if="zhunianDetail.remark && zhunianDetail.status !== 'REJECTED'">
             <span class="message-detail-remark">备注：{{ zhunianDetail.remark }}</span>
           </div>
           <!-- 字段值列表 -->
@@ -899,7 +899,7 @@
           <div class="message-detail-meta" v-if="feedbackDetail.rejectReason">
             <span class="message-detail-reason">拒绝原因：{{ feedbackDetail.rejectReason }}</span>
           </div>
-          <div class="message-detail-meta" v-if="feedbackDetail.remark">
+          <div class="message-detail-meta" v-if="feedbackDetail.remark && feedbackDetail.status !== 'REJECTED'">
             <span class="message-detail-remark">备注：{{ feedbackDetail.remark }}</span>
           </div>
           <!-- 字段值列表 -->

@@ -17,7 +17,9 @@ import javax.annotation.Resource;
 import javax.servlet.http.HttpServletResponse;
 import java.io.IOException;
 import java.time.LocalDate;
+import java.time.LocalDateTime;
 import java.util.List;
+import java.util.Map;
 
 import static cn.iocoder.yudao.framework.common.pojo.CommonResult.success;
 
@@ -110,6 +112,43 @@ public class RoomBusinessController {
     @PreAuthorize("@ss.hasPermission('fabaosi:accommodation:room-business:operate')")
     public CommonResult<Boolean> reservedCheckIn(@RequestParam("bedId") Long bedId) {
         roomBusinessService.reservedCheckIn(bedId);
+        return success(true);
+    }
+
+    @GetMapping("/available-beds")
+    @Operation(summary = "查询空闲床位（用于预定）")
+    @Parameters({
+            @Parameter(name = "startDate", description = "开始时间", required = true),
+            @Parameter(name = "endDate", description = "结束时间", required = true),
+            @Parameter(name = "gender", description = "性别：MAN/WOMAN/NOLIMIT")
+    })
+    @PreAuthorize("@ss.hasPermission('fabaosi:accommodation:room-business:query')")
+    public CommonResult<List<Map<String, Object>>> getAvailableBeds(
+            @RequestParam("startDate") @DateTimeFormat(pattern = "yyyy-MM-dd HH:mm:ss") LocalDateTime startDate,
+            @RequestParam("endDate") @DateTimeFormat(pattern = "yyyy-MM-dd HH:mm:ss") LocalDateTime endDate,
+            @RequestParam(value = "gender", required = false) String gender) {
+        return success(roomBusinessService.getAvailableBeds(startDate, endDate, gender));
+    }
+
+    @PostMapping("/reserve")
+    @Operation(summary = "预定床位")
+    @Parameters({
+            @Parameter(name = "bedId", description = "床位ID", required = true),
+            @Parameter(name = "startDate", description = "开始时间", required = true),
+            @Parameter(name = "endDate", description = "结束时间", required = true),
+            @Parameter(name = "residentName", description = "住户姓名"),
+            @Parameter(name = "residentGender", description = "住户性别", required = true),
+            @Parameter(name = "remark", description = "备注")
+    })
+    @PreAuthorize("@ss.hasPermission('fabaosi:accommodation:room-business:operate')")
+    public CommonResult<Boolean> reserveBed(
+            @RequestParam("bedId") Long bedId,
+            @RequestParam("startDate") @DateTimeFormat(pattern = "yyyy-MM-dd HH:mm:ss") LocalDateTime startDate,
+            @RequestParam("endDate") @DateTimeFormat(pattern = "yyyy-MM-dd HH:mm:ss") LocalDateTime endDate,
+            @RequestParam(value = "residentName", required = false) String residentName,
+            @RequestParam("residentGender") String residentGender,
+            @RequestParam(value = "remark", required = false) String remark) {
+        roomBusinessService.reserveBed(bedId, startDate, endDate, residentName, residentGender, remark);
         return success(true);
     }
 

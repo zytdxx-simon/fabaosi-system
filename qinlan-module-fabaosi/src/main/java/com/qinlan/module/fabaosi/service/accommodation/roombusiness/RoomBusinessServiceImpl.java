@@ -472,6 +472,214 @@ public class RoomBusinessServiceImpl implements RoomBusinessService {
     }
 
     @Override
+    public List<Map<String, Object>> getAvailableBeds(LocalDateTime startDate, LocalDateTime endDate, String gender) {
+        // 查询空闲且性别匹配的床位
+        LambdaQueryWrapper<BedDO> query = new LambdaQueryWrapper<BedDO>()
+                .eq(BedDO::getStatus, BedStatusEnum.VACANT);
+        
+        if (StrUtil.isNotBlank(gender) && !"NOLIMIT".equals(gender)) {
+            query.and(w -> w.eq(BedDO::getGender, gender).or().eq(BedDO::getGender, "NOLIMIT"));
+        }
+        
+        List<BedDO> vacantBeds = bedMapper.selectList(query);
+        if (CollUtil.isEmpty(vacantBeds)) {
+            return Collections.emptyList();
+        }
+        
+        // 检查时间段冲突：排除在指定时间段内有在住/暂时离寺记录的床位
+        List<Long> vacantBedIds = vacantBeds.stream().map(BedDO::getId).collect(Collectors.toList());
+        List<BedOccupancyDO> conflicts = bedOccupancyMapper.selectList(
+                new LambdaQueryWrapper<BedOccupancyDO>()
+                        .in(BedOccupancyDO::getBedId, vacantBedIds)
+                        .in(BedOccupancyDO::getStatus, BedOccupancyStatusEnum.ACTIVE, 2)
+                        .and(w -> w
+                                .apply("check_in_time < {0}", endDate)
+                                .apply("check_out_time > {0}", startDate)
+                        )
+        );
+        
+        Set<Long> conflictBedIds = conflicts.stream()
+                .map(BedOccupancyDO::getBedId)
+                .collect(Collectors.toSet());
+        
+        List<BedDO> availableBeds = vacantBeds.stream()
+                .filter(b -> !conflictBedIds.contains(b.getId()))
+                .collect(Collectors.toList());
+        
+        if (CollUtil.isEmpty(availableBeds)) {
+            return Collections.emptyList();
+        }
+        
+        // 构建床位路径描述
+        Map<Long, RoomDO> roomMap = roomMapper.selectList(new LambdaQueryWrapper<>())
+                .stream().collect(Collectors.toMap(RoomDO::getId, r -> r));
+        Map<Long, UnitDO> unitMap = unitMapper.selectList(new LambdaQueryWrapper<>())
+                .stream().collect(Collectors.toMap(UnitDO::getId, u -> u));
+        Map<Long, BuildingDO> buildingMap = buildingMapper.selectList(new LambdaQueryWrapper<>())
+                .stream().collect(Collectors.toMap(BuildingDO::getId, b -> b));
+        
+        List<Map<String, Object>> result = new ArrayList<>();
+        for (BedDO bed : availableBeds) {
+            String bedDesc = buildBedPath(bed, roomMap, unitMap, buildingMap);
+            Map<String, Object> item = new LinkedHashMap<>();
+            item.put("bedId", bed.getId());
+            item.put("bedNo", bed.getBedNo());
+            item.put("position", bed.getPosition());
+            item.put("positionName", BedPositionEnum.getPositionName(bed.getPosition()));
+            item.put("bedDesc", bedDesc);
+            item.put("gender", bed.getGender());
+            item.put("genderName", GenderEnum.getGenderName(bed.getGender()));
+            result.add(item);
+        }
+        
+        return result;
+    }
+    
+    /**
+     * 构建床位完整路径描述
+     */
+    private String buildBedPath(BedDO bed, Map<Long, RoomDO> roomMap, Map<Long, UnitDO> unitMap, Map<Long, BuildingDO> buildingMap) {
+        StringBuilder desc = new StringBuilder();
+        
+        if ("ROOM".equals(bed.getParentType())) {
+            RoomDO room = roomMap.get(bed.getParentId());
+            if (room != null) {
+                UnitDO unit = unitMap.get(room.getUnitId());
+                if (unit != null) {
+                    BuildingDO building = buildingMap.get(unit.getBuildingId());
+                    if (building != null) {
+                        desc.append(building.getName());
+                    }
+                    if (desc.length() > 0) desc.append("/");
+                    desc.append(unit.getName());
+                }
+                if (room.getRoomNo() != null) {
+                    if (desc.length() > 0) desc.append("/");
+                    desc.append(room.getRoomNo());
+                }
+            }
+        } else if ("UNIT".equals(bed.getParentType())) {
+            UnitDO unit = unitMap.get(bed.getParentId());
+            if (unit != null) {
+                BuildingDO building = buildingMap.get(unit.getBuildingId());
+                if (building != null) {
+                    desc.append(building.getName());
+                }
+                if (desc.length() > 0) desc.append("/");
+                desc.append(unit.getName());
+            }
+        } else if ("BUILDING".equals(bed.getParentType())) {
+            BuildingDO building = buildingMap.get(bed.getParentId());
+            if (building != null) {
+                desc.append(building.getName());
+            }
+        }
+        
+        if (bed.getBedNo() != null) {
+            if (desc.length() > 0) desc.append("/");
+            desc.append(bed.getBedNo());
+        }
+        
+        // 添加铺位位置
+        if (bed.getPosition() != null && !BedPositionEnum.DEFAULT.equals(bed.getPosition())) {
+            String positionName = BedPositionEnum.getPositionName(bed.getPosition());
+            if (positionName != null) {
+                if (desc.length() > 0) desc.append("/");
+                desc.append(positionName);
+            }
+        }
+        
+        return desc.toString();
+    }
+
+    @Override
+    @Transactional(rollbackFor = Exception.class)
+    public void reserveBed(Long bedId, LocalDateTime startDate, LocalDateTime endDate, String residentName, String residentGender, String remark) {
+        BedDO bed = bedMapper.selectById(bedId);
+        if (bed == null) {
+            throw exception(BED_NOT_EXISTS);
+        }
+        if (!BedStatusEnum.isVacant(bed.getStatus())) {
+            throw new IllegalArgumentException("只能预定空闲的床位");
+        }
+        if (StrUtil.isBlank(residentGender) || "NOLIMIT".equals(residentGender)) {
+            throw new IllegalArgumentException("预定必须指定性别");
+        }
+        // 验证性别匹配
+        if (!"NOLIMIT".equals(bed.getGender()) && !bed.getGender().equals(residentGender)) {
+            throw new IllegalArgumentException("住户性别与床位性别限制不匹配");
+        }
+        if (startDate == null || endDate == null || !startDate.isBefore(endDate)) {
+            throw new IllegalArgumentException("预定开始时间必须早于结束时间");
+        }
+        
+        // 再次检查时间段冲突
+        List<BedOccupancyDO> conflicts = bedOccupancyMapper.selectList(
+                new LambdaQueryWrapper<BedOccupancyDO>()
+                        .eq(BedOccupancyDO::getBedId, bedId)
+                        .in(BedOccupancyDO::getStatus, BedOccupancyStatusEnum.ACTIVE, 2)
+                        .and(w -> w
+                                .apply("check_in_time < {0}", endDate)
+                                .apply("check_out_time > {0}", startDate)
+                        )
+        );
+        if (!conflicts.isEmpty()) {
+            throw new IllegalArgumentException("该床位在指定时间段内已有预定或在住记录");
+        }
+        
+        // 创建或查找住户记录
+        Long residentId = null;
+        if (StrUtil.isNotBlank(residentName)) {
+            // 查找是否已有同名住户
+            List<ResidentDO> existingResidents = residentMapper.selectList(
+                    new LambdaQueryWrapper<ResidentDO>()
+                            .eq(ResidentDO::getName, residentName.trim())
+                            .eq(ResidentDO::getGender, residentGender)
+            );
+            if (!existingResidents.isEmpty()) {
+                residentId = existingResidents.get(0).getId();
+            } else {
+                // 创建新住户记录
+                ResidentDO resident = ResidentDO.builder()
+                        .name(residentName.trim())
+                        .gender(residentGender)
+                        .sourceType("MANUAL")
+                        .registerDate(LocalDate.now())
+                        .status("APPROVED")
+                        .build();
+                residentMapper.insert(resident);
+                residentId = resident.getId();
+            }
+        }
+        
+        // 创建占用记录
+        if (residentId != null) {
+            BedOccupancyDO occupancy = BedOccupancyDO.builder()
+                    .bedId(bedId)
+                    .residentId(residentId)
+                    .checkInTime(startDate)
+                    .checkOutTime(endDate)
+                    .status(BedOccupancyStatusEnum.ACTIVE)
+                    .remark(remark)
+                    .build();
+            bedOccupancyMapper.insert(occupancy);
+        }
+        
+        // 更新床位状态为已预定
+        bedMapper.update(new LambdaUpdateWrapper<BedDO>()
+                .eq(BedDO::getId, bedId)
+                .set(BedDO::getStatus, BedStatusEnum.RESERVED)
+                .set(BedDO::getCurrentResidentId, residentId)
+                .set(BedDO::getCurrentCheckInTime, startDate)
+                .set(BedDO::getExpectedCheckOutTime, endDate)
+                .set(BedDO::getExpectedCheckInTime, startDate)
+                .set(BedDO::getReservedResidentName, residentName));
+        
+        log.info("房间业务管理-预定: bedId={}, residentName={}, startDate={}, endDate={}", 
+                bedId, residentName, startDate, endDate);
+    }
+
+    @Override
     @Transactional(rollbackFor = Exception.class)
     public void generateDailySnapshot(LocalDate date) {
         log.info("开始生成房间每日快照: date={}", date);
@@ -567,6 +775,7 @@ public class RoomBusinessServiceImpl implements RoomBusinessService {
                 .femaleMonkCount(peopleCounts[2])
                 .maleLaityCount(peopleCounts[3])
                 .femaleLaityCount(peopleCounts[4])
+                .temporaryLeaveCount(peopleCounts[5])
                 .build();
         summaryMapper.upsert(summary);
 
@@ -744,6 +953,7 @@ public class RoomBusinessServiceImpl implements RoomBusinessService {
                 .femaleMonkCount(peopleCounts[2])
                 .maleLaityCount(peopleCounts[3])
                 .femaleLaityCount(peopleCounts[4])
+                .temporaryLeaveCount(peopleCounts[5])
                 .build();
     }
 
@@ -768,19 +978,48 @@ public class RoomBusinessServiceImpl implements RoomBusinessService {
                 .in(BedDO::getStatus, BedStatusEnum.OCCUPIED, BedStatusEnum.RESERVED)
                 .isNotNull(BedDO::getCurrentResidentId));
 
-        if (CollUtil.isEmpty(occupiedBeds)) {
-            return new int[]{0, 0, 0, 0, 0};
+        // 查询所有暂时离寺的占用记录
+        List<BedOccupancyDO> temporaryLeaveRecords = bedOccupancyMapper.selectList(
+                new LambdaQueryWrapper<BedOccupancyDO>()
+                        .eq(BedOccupancyDO::getStatus, 2) // 暂时离寺状态
+        );
+
+        if (CollUtil.isEmpty(occupiedBeds) && CollUtil.isEmpty(temporaryLeaveRecords)) {
+            return new int[]{0, 0, 0, 0, 0, 0};
         }
 
-        Set<Long> residentIds = occupiedBeds.stream()
-                .map(BedDO::getCurrentResidentId)
-                .collect(Collectors.toSet());
+        Set<Long> residentIds = new HashSet<>();
+        if (!CollUtil.isEmpty(occupiedBeds)) {
+            residentIds.addAll(occupiedBeds.stream()
+                    .map(BedDO::getCurrentResidentId)
+                    .collect(Collectors.toSet()));
+        }
+        if (!CollUtil.isEmpty(temporaryLeaveRecords)) {
+            residentIds.addAll(temporaryLeaveRecords.stream()
+                    .map(BedOccupancyDO::getResidentId)
+                    .collect(Collectors.toSet()));
+        }
+
         List<ResidentDO> residents = residentMapper.selectListByIds(residentIds);
 
         int total = residents.size();
         int maleMonk = 0, femaleMonk = 0, maleLaity = 0, femaleLaity = 0;
+        int temporaryLeaveCount = temporaryLeaveRecords.size();
+
+        // 只统计在住和已预定的人员分类（不包括暂时离寺）
+        Set<Long> activeResidentIds = new HashSet<>();
+        if (!CollUtil.isEmpty(occupiedBeds)) {
+            activeResidentIds.addAll(occupiedBeds.stream()
+                    .map(BedDO::getCurrentResidentId)
+                    .collect(Collectors.toSet()));
+        }
 
         for (ResidentDO r : residents) {
+            // 如果是暂时离寺的人员，不计入分类统计
+            if (!activeResidentIds.contains(r.getId())) {
+                continue;
+            }
+
             boolean monastic = isMonastic(r.getCategory());
             boolean isMale = "MAN".equalsIgnoreCase(r.getGender());
             boolean isFemale = "WOMAN".equalsIgnoreCase(r.getGender());
@@ -791,7 +1030,8 @@ public class RoomBusinessServiceImpl implements RoomBusinessService {
             else if (!monastic && isFemale) femaleLaity++;
         }
 
-        return new int[]{total, maleMonk, femaleMonk, maleLaity, femaleLaity};
+        // 返回数组：[总人数, 出家男众, 出家女众, 在家男众, 在家女众, 暂时离寺]
+        return new int[]{total, maleMonk, femaleMonk, maleLaity, femaleLaity, temporaryLeaveCount};
     }
 
     /**
@@ -831,6 +1071,7 @@ public class RoomBusinessServiceImpl implements RoomBusinessService {
                 .femaleMonkCount(entity.getFemaleMonkCount())
                 .maleLaityCount(entity.getMaleLaityCount())
                 .femaleLaityCount(entity.getFemaleLaityCount())
+                .temporaryLeaveCount(entity.getTemporaryLeaveCount())
                 .build();
     }
 

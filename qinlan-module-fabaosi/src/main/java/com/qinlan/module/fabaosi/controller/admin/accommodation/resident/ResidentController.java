@@ -11,8 +11,10 @@ import com.qinlan.module.fabaosi.controller.admin.accommodation.vo.resident.Resi
 import com.qinlan.module.fabaosi.controller.admin.accommodation.vo.resident.ResidentSaveReqVO;
 import com.qinlan.module.fabaosi.controller.admin.accommodation.vo.audit.AccommodationAuditRespVO;
 import com.qinlan.module.fabaosi.dal.dataobject.accommodation.ResidentDO;
+import com.qinlan.module.fabaosi.dal.dataobject.appuser.AppUserDO;
 import com.qinlan.module.fabaosi.service.accommodation.resident.ResidentService;
 import com.qinlan.module.fabaosi.service.accommodation.audit.AccommodationAuditService;
+import com.qinlan.module.fabaosi.service.appuser.AppUserService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.tags.Tag;
@@ -43,6 +45,9 @@ public class ResidentController {
 
     @Resource
     private AccommodationAuditService accommodationAuditService;
+
+    @Resource
+    private AppUserService appUserService;
 
     @PostMapping("/create")
     @Operation(summary = "创建住宿人员")
@@ -83,7 +88,33 @@ public class ResidentController {
     @PreAuthorize("@ss.hasPermission('fabaosi:resident:query')")
     public CommonResult<ResidentRespVO> getResident(@RequestParam("id") Long id) {
         ResidentDO resident = residentService.getResident(id);
-        return success(BeanUtils.toBean(resident, ResidentRespVO.class));
+        ResidentRespVO respVO = BeanUtils.toBean(resident, ResidentRespVO.class);
+        
+        // 如果不是手动建档，查询移动端注册信息
+        if (respVO != null && respVO.getSourceType() != null && !"MANUAL".equals(respVO.getSourceType())) {
+            // 通过手机号查询AppUser信息
+            if (respVO.getPhone() != null && !respVO.getPhone().isEmpty()) {
+                AppUserDO appUser = appUserService.getUserByMobile(respVO.getPhone());
+                if (appUser != null) {
+                    ResidentRespVO.AppUserDetailVO appUserDetail = new ResidentRespVO.AppUserDetailVO();
+                    appUserDetail.setId(appUser.getId());
+                    appUserDetail.setName(appUser.getName());
+                    appUserDetail.setMobile(appUser.getMobile());
+                    appUserDetail.setNickname(appUser.getNickname());
+                    appUserDetail.setGender(appUser.getGender());
+                    appUserDetail.setBirthday(appUser.getBirthday() != null ? appUser.getBirthday().toString() : null);
+                    appUserDetail.setEducation(appUser.getEducation());
+                    appUserDetail.setAddress(appUser.getAddress());
+                    appUserDetail.setBuddhistExperience(appUser.getBuddhistExperience());
+                    appUserDetail.setAuditStatus(appUser.getAuditStatus());
+                    appUserDetail.setStatus(appUser.getStatus() != null ? (appUser.getStatus() == 0 ? "NORMAL" : "DISABLED") : null);
+                    appUserDetail.setCreateTime(appUser.getCreateTime());
+                    respVO.setAppUserDetail(appUserDetail);
+                }
+            }
+        }
+        
+        return success(respVO);
     }
 
     @GetMapping("/page")

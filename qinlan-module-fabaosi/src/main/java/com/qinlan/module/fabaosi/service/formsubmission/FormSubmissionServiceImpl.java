@@ -2689,15 +2689,27 @@ public class FormSubmissionServiceImpl implements FormSubmissionService {
                 fv.setFieldName(fieldNameMap.getOrDefault(fieldCode, fieldCode));
                 
                 // 根据数据类型获取值
+                String fieldValue = "";
                 if ("STRING".equals(value.getDataType())) {
-                    fv.setFieldValue(value.getValueString());
+                    fieldValue = value.getValueString();
                 } else if ("NUMBER".equals(value.getDataType())) {
-                    fv.setFieldValue(value.getValueNumber() != null ? value.getValueNumber().toString() : "");
+                    fieldValue = value.getValueNumber() != null ? value.getValueNumber().toString() : "";
                 } else if ("DATE".equals(value.getDataType())) {
                     if (value.getValueDate() != null) {
-                        fv.setFieldValue(value.getValueDate().format(DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss")));
+                        fieldValue = value.getValueDate().format(DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss"));
                     }
                 }
+                
+                // 特殊字段翻译：性别字段 man/woman -> 男/女
+                if ("gender".equals(fieldCode) || "xingbie".equals(fieldCode)) {
+                    if ("man".equalsIgnoreCase(fieldValue) || "male".equalsIgnoreCase(fieldValue)) {
+                        fieldValue = "男";
+                    } else if ("woman".equalsIgnoreCase(fieldValue) || "female".equalsIgnoreCase(fieldValue)) {
+                        fieldValue = "女";
+                    }
+                }
+                
+                fv.setFieldValue(fieldValue);
                 fieldValues.add(fv);
             }
         }
@@ -2966,15 +2978,32 @@ public class FormSubmissionServiceImpl implements FormSubmissionService {
                 fv.setFieldName(fieldNameMap.getOrDefault(fieldCode, fieldCode));
                 
                 // 根据数据类型获取值
+                String fieldValue = "";
                 if ("STRING".equals(value.getDataType())) {
-                    fv.setFieldValue(value.getValueString());
+                    fieldValue = value.getValueString();
                 } else if ("NUMBER".equals(value.getDataType())) {
-                    fv.setFieldValue(value.getValueNumber() != null ? value.getValueNumber().toString() : "");
+                    fieldValue = value.getValueNumber() != null ? value.getValueNumber().toString() : "";
                 } else if ("DATE".equals(value.getDataType())) {
                     if (value.getValueDate() != null) {
-                        fv.setFieldValue(value.getValueDate().format(DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss")));
+                        fieldValue = value.getValueDate().format(DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss"));
                     }
                 }
+                
+                // 特殊字段翻译
+                // 1. 性别字段：man/woman -> 男/女
+                if ("gender".equals(fieldCode) || "xingbie".equals(fieldCode)) {
+                    if ("man".equalsIgnoreCase(fieldValue) || "male".equalsIgnoreCase(fieldValue)) {
+                        fieldValue = "男";
+                    } else if ("woman".equalsIgnoreCase(fieldValue) || "female".equalsIgnoreCase(fieldValue)) {
+                        fieldValue = "女";
+                    }
+                }
+                // 2. 上报类型字段：使用数据字典翻译
+                else if ("feedbacktype".equals(fieldCode) || "feedback_type".equals(fieldCode) || "type".equals(fieldCode)) {
+                    fieldValue = convertDictValueToLabel("fabaosi_feedback_type", fieldValue);
+                }
+                
+                fv.setFieldValue(fieldValue);
                 fieldValues.add(fv);
             }
         }

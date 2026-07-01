@@ -28,14 +28,27 @@
   </ContentWrap>
 
   <ContentWrap>
-    <div class="mb-15px">
-      <el-button v-hasPermi="['fabaosi:course:create']" type="primary" plain @click="openForm('create')">
-        <Icon class="mr-5px" icon="ep:plus" />新增
+    <div class="action-bar">
+      <!-- 学修班筛选标签 -->
+      <div class="training-tabs">
+        <span
+          v-for="tab in trainingList"
+          :key="tab.id"
+          class="training-tab"
+          :class="{ active: selectedTrainingId === tab.id }"
+          @click="tab.id && selectTraining(tab.id)"
+        >
+          {{ tab.title }}
+        </span>
+      </div>
+      <!-- 新增课程按钮 -->
+      <el-button v-hasPermi="['fabaosi:course:create']" type="primary" plain @click="openForm('create')" style="margin-left: 120px;">
+        新增课程
       </el-button>
     </div>
 
     <el-table v-loading="loading" :data="list" :show-overflow-tooltip="true" :stripe="true">
-      <el-table-column align="center" label="编号" prop="id" width="80" />
+      <el-table-column align="center" label="标题" prop="title" min-width="160" />
       <el-table-column align="center" label="封面" width="100">
         <template #default="scope">
           <el-image
@@ -48,7 +61,6 @@
           <span v-else class="text-gray-400">-</span>
         </template>
       </el-table-column>
-      <el-table-column align="center" label="标题" prop="title" min-width="160" />
       <el-table-column align="center" label="作者" prop="author" width="120" />
       <el-table-column align="center" label="所属学修班" prop="trainingName" min-width="120">
         <template #default="scope">
@@ -76,7 +88,7 @@
         </template>
       </el-table-column>
       <el-table-column align="center" label="创建时间" prop="createTime" width="160" :formatter="dateFormatter" />
-      <el-table-column align="center" fixed="right" label="操作" width="280">
+      <el-table-column align="center" fixed="right" label="操作" width="270">
         <template #default="scope">
           <el-button v-hasPermi="['fabaosi:course:query']" link type="success" @click="openViewRecords(scope.row.id, scope.row.title)">
             浏览记录
@@ -100,6 +112,7 @@
 <script lang="ts" setup>
 import { dateFormatter } from '@/utils/formatTime'
 import { CourseApi, CourseVO } from '@/api/fabaosi/course'
+import { TrainingApi, TrainingVO } from '@/api/fabaosi/training'
 import CourseForm from './CourseForm.vue'
 import StudyRecordsDialog from './StudyRecordsDialog.vue'
 import ViewRecordsDialog from './ViewRecordsDialog.vue'
@@ -114,6 +127,8 @@ const loading = ref(true)
 const list = ref<CourseVO[]>([])
 const total = ref(0)
 const queryFormRef = ref()
+const trainingList = ref<TrainingVO[]>([])
+const selectedTrainingId = ref<number | undefined>(undefined)
 
 const courseTypeDicts = getStrDictOptions(DICT_TYPE.FABAOSI_COURSE_TYPE)
 
@@ -121,9 +136,33 @@ const queryParams = reactive({
   pageNo: 1,
   pageSize: 10,
   title: undefined as string | undefined,
+  trainingId: undefined as number | undefined,
   courseType: undefined as string | undefined,
   status: undefined as string | undefined
 })
+
+// 加载学修班列表
+const loadTrainingList = async () => {
+  try {
+    const data = await TrainingApi.getTrainingPage({ pageNo: 1, pageSize: 100, status: 'ENABLE' })
+    trainingList.value = data.list || []
+    // 默认选择第一个学修班
+    if (trainingList.value.length > 0) {
+      selectedTrainingId.value = trainingList.value[0].id
+      queryParams.trainingId = trainingList.value[0].id
+    }
+  } catch (e) {
+    console.error('加载学修班列表失败:', e)
+  }
+}
+
+// 选择学修班
+const selectTraining = (id: number) => {
+  selectedTrainingId.value = id
+  queryParams.trainingId = id
+  queryParams.pageNo = 1
+  getList()
+}
 
 const getList = async () => {
   loading.value = true
@@ -200,7 +239,43 @@ const formatDuration = (seconds: number): string => {
   return parts.join('')
 }
 
-onMounted(() => {
-  getList()
+onMounted(async () => {
+  await loadTrainingList()
+  await getList()
 })
 </script>
+
+<style scoped lang="scss">
+.action-bar {
+  display: flex;
+  align-items: center;
+  margin-bottom: 15px;
+}
+
+.training-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.training-tab {
+  padding: 6px 14px;
+  border-radius: 16px;
+  font-size: 13px;
+  cursor: pointer;
+  background: #f5f7fa;
+  color: #606266;
+  border: 1px solid transparent;
+  transition: all 0.2s;
+
+  &:hover {
+    opacity: 0.8;
+  }
+
+  &.active {
+    background: #e1f3d8;
+    color: #67c23a;
+    border-color: #67c23a;
+  }
+}
+</style>

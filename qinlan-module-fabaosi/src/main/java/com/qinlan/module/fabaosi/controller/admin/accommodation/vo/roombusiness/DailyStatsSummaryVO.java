@@ -68,4 +68,7 @@ public class DailyStatsSummaryVO {
     @Schema(description = "在家女众")
     private Integer femaleLaityCount;
 
+    @Schema(description = "暂时离寺人数")
+    private Integer temporaryLeaveCount;
+
 }

@@ -3,12 +3,15 @@ package com.qinlan.module.fabaosi.service.accommodation.resident;
 import cn.iocoder.yudao.framework.common.pojo.PageResult;
 import cn.iocoder.yudao.framework.common.util.object.BeanUtils;
 import com.qinlan.module.fabaosi.controller.admin.accommodation.vo.resident.ResidentPageReqVO;
+import com.qinlan.module.fabaosi.controller.admin.accommodation.vo.resident.ResidentRespVO;
 import com.qinlan.module.fabaosi.controller.admin.accommodation.vo.resident.ResidentSaveReqVO;
 import com.qinlan.module.fabaosi.dal.dataobject.accommodation.BedDO;
 import com.qinlan.module.fabaosi.dal.dataobject.accommodation.ResidentDO;
+import com.qinlan.module.fabaosi.dal.dataobject.appuser.AppUserDO;
 import com.qinlan.module.fabaosi.dal.mysql.accommodation.BedMapper;
 import com.qinlan.module.fabaosi.dal.mysql.accommodation.BedOccupancyMapper;
 import com.qinlan.module.fabaosi.dal.mysql.accommodation.ResidentMapper;
+import com.qinlan.module.fabaosi.dal.mysql.appuser.AppUserMapper;
 import com.qinlan.module.fabaosi.enums.BedStatusEnum;
 import com.qinlan.module.fabaosi.enums.ResidentStatusEnum;
 import org.springframework.stereotype.Service;
@@ -38,6 +41,9 @@ public class ResidentServiceImpl implements ResidentService {
 
     @Resource
     private BedMapper bedMapper;
+
+    @Resource
+    private AppUserMapper appUserMapper;
 
     @Override
     public Long createResident(ResidentSaveReqVO reqVO) {

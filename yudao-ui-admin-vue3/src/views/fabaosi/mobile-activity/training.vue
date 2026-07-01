@@ -6,19 +6,6 @@
         <p>从结缘到信仰，从学习到实修，从自利到利他</p>
       </section>
 
-      <section class="path-card">
-        <h2>修学路线</h2>
-        <div class="path-steps">
-          <template v-for="(step, index) in studyPath" :key="step.name">
-            <div class="path-step">
-              <span class="step-dot">{{ step.index }}</span>
-              <span class="step-name">{{ step.name }}</span>
-            </div>
-            <van-icon v-if="index < studyPath.length - 1" class="step-arrow" name="arrow" />
-          </template>
-        </div>
-      </section>
-
       <section class="course-list" v-loading="loading">
         <article
           v-for="course in courses"
@@ -90,13 +77,6 @@ const router = useRouter()
 const loading = ref(false)
 const courses = ref<MobileTrainingVO[]>([])
 const submittedMap = reactive<Record<number, boolean>>({})
-
-const studyPath = [
-  { index: 1, name: '净缘' },
-  { index: 2, name: '净信' },
-  { index: 3, name: '净行' },
-  { index: 4, name: '净果' }
-]
 
 // 加载课程列表
 const loadCourses = async () => {
@@ -170,32 +150,6 @@ onMounted(async () => {
   h1 { margin: 0; font-size: 18px; font-weight: 700; line-height: 25px; color: #2b1409; }
   p  { margin: 8px 18px 0; font-size: 13px; line-height: 20px; color: #80634e; }
 }
-
-.path-card {
-  position: relative; z-index: 1;
-  padding: 16px 15px 13px; margin: -22px 16px 15px;
-  background: #fffefb; border: 1px solid #eee3d4; border-radius: 12px;
-  box-shadow: 0 2px 6px rgb(73 47 27 / 16%);
-
-  h2 {
-    position: relative; padding-left: 11px; margin: 0 0 17px;
-    font-size: 15px; font-weight: 700; line-height: 20px; color: #1f130d;
-    &::before { position: absolute; top: 2px; left: 0; width: 3px; height: 15px; background: #a74f05; border-radius: 2px; content: ''; }
-  }
-}
-
-.path-steps { display: grid; grid-template-columns: 1fr 18px 1fr 18px 1fr 18px 1fr; align-items: start; }
-.path-step  { display: flex; align-items: center; min-width: 0; flex-direction: column; }
-
-.step-dot {
-  display: inline-flex; width: 37px; height: 37px;
-  font-size: 14px; font-weight: 700; line-height: 1;
-  color: #6f5f52; background: #f2ede5; border-radius: 50%;
-  align-items: center; justify-content: center;
-}
-
-.step-name  { margin-top: 9px; font-size: 12px; line-height: 16px; color: #6c5b4d; }
-.step-arrow { margin-top: 17px; font-size: 13px; color: #a9998a; }
 
 .course-list { padding: 0 16px; }
 

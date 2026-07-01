@@ -22,6 +22,18 @@ public interface BedOccupancyMapper extends BaseMapperX<BedOccupancyDO> {
                 .eqIfPresent(BedOccupancyDO::getResidentId, reqVO.getResidentId())
                 .eqIfPresent(BedOccupancyDO::getStatus, reqVO.getStatus())
                 .betweenIfPresent(BedOccupancyDO::getCheckInTime, reqVO.getCheckInTime())
+                .betweenIfPresent(BedOccupancyDO::getCheckOutTime, reqVO.getCheckOutTime())
+                .orderByDesc(BedOccupancyDO::getCheckInTime)
+                .orderByDesc(BedOccupancyDO::getId));
+    }
+
+    default PageResult<BedOccupancyDO> selectPageByResidentIds(BedOccupancyPageReqVO reqVO, java.util.Set<Long> residentIds) {
+        return selectPage(reqVO, new LambdaQueryWrapperX<BedOccupancyDO>()
+                .eqIfPresent(BedOccupancyDO::getBedId, reqVO.getBedId())
+                .in(BedOccupancyDO::getResidentId, residentIds)
+                .eqIfPresent(BedOccupancyDO::getStatus, reqVO.getStatus())
+                .betweenIfPresent(BedOccupancyDO::getCheckInTime, reqVO.getCheckInTime())
+                .betweenIfPresent(BedOccupancyDO::getCheckOutTime, reqVO.getCheckOutTime())
                 .orderByDesc(BedOccupancyDO::getCheckInTime)
                 .orderByDesc(BedOccupancyDO::getId));
     }

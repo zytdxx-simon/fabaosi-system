@@ -452,8 +452,26 @@
           </template>
         </el-table-column>
         <el-table-column label="当前住户" prop="currentResidentName" />
-        <el-table-column label="操作" width="180" fixed="right">
+        <el-table-column label="操作" width="240" fixed="right">
           <template #default="{ row }">
+            <el-button 
+              v-if="row.currentResidentId"
+              type="info" 
+              link 
+              size="small" 
+              @click="handleViewCurrentResident(row)"
+            >
+              <Icon icon="ep:view" /> 查看
+            </el-button>
+            <el-button 
+              v-if="row.currentResidentId"
+              type="warning" 
+              link 
+              size="small" 
+              @click="handleCheckOutFromManage(row)"
+            >
+              <Icon icon="ep:switch-button" /> 退房
+            </el-button>
             <el-button type="primary" link size="small" :disabled="row.status === BED_STATUS.OCCUPIED" @click="handleEditBedInManage(row)">
               <Icon icon="ep:edit" /> 编辑
             </el-button>
@@ -477,6 +495,43 @@
   <!-- 入住历史弹窗 -->
   <el-dialog v-model="occupancyHistoryVisible" :title="`${currentBedPositionLabel} - 入住历史`" width="900px" top="5vh">
     <div class="occupancy-history-container">
+      <!-- 搜索栏 -->
+      <div class="search-bar" style="margin-bottom: 16px; display: flex; flex-wrap: wrap; gap: 8px; align-items: center;">
+        <el-input
+          v-model="occupancyHistoryQuery.residentName"
+          placeholder="请输入入住人姓名"
+          clearable
+          style="width: 200px;"
+          @keyup.enter="handleSearchOccupancyHistory"
+        />
+        <el-date-picker
+          v-model="occupancyHistoryQuery.checkInTime"
+          type="daterange"
+          range-separator="至"
+          start-placeholder="入住开始"
+          end-placeholder="入住结束"
+          value-format="YYYY-MM-DD HH:mm:ss"
+          :default-time="[new Date(2000, 1, 1, 0, 0, 0), new Date(2000, 1, 1, 23, 59, 59)]"
+          style="width: 260px;"
+        />
+        <el-date-picker
+          v-model="occupancyHistoryQuery.checkOutTime"
+          type="daterange"
+          range-separator="至"
+          start-placeholder="退房开始"
+          end-placeholder="退房结束"
+          value-format="YYYY-MM-DD HH:mm:ss"
+          :default-time="[new Date(2000, 1, 1, 0, 0, 0), new Date(2000, 1, 1, 23, 59, 59)]"
+          style="width: 260px;"
+        />
+        <el-button type="primary" @click="handleSearchOccupancyHistory">
+          <Icon icon="ep:search" /> 搜索
+        </el-button>
+        <el-button @click="handleResetOccupancyHistory">
+          <Icon icon="ep:refresh" /> 重置
+        </el-button>
+      </div>
+      
       <el-table v-loading="occupancyHistoryLoading" :data="occupancyHistoryList" border stripe>
         <el-table-column label="入住人" prop="residentName" min-width="120" show-overflow-tooltip />
         <el-table-column label="入住时间" min-width="180">
@@ -496,7 +551,14 @@
             </el-tag>
           </template>
         </el-table-column>
-        <el-table-column label="备注" prop="remark" min-width="200" show-overflow-tooltip />
+        <el-table-column label="备注" prop="remark" min-width="150" show-overflow-tooltip />
+        <el-table-column label="操作" width="80" align="center" fixed="right">
+          <template #default="{ row }">
+            <el-button type="primary" link size="small" @click="handleViewResidentDetail(row)">
+              查看
+            </el-button>
+          </template>
+        </el-table-column>
       </el-table>
       <div class="pagination-wrapper">
         <Pagination
@@ -507,6 +569,82 @@
         />
       </div>
     </div>
+  </el-dialog>
+
+  <!-- 住宿人员详情弹窗 -->
+  <el-dialog v-model="residentDetailVisible" :title="residentDetailTitle" width="700px">
+    <!-- 手动建档：显示住宿登记信息 -->
+    <template v-if="residentDetailData.sourceType === 'MANUAL' || !residentDetailData.sourceType">
+      <el-descriptions :column="2" border>
+        <el-descriptions-item label="姓名">{{ residentDetailData.name || '-' }}</el-descriptions-item>
+        <el-descriptions-item label="性别">
+          {{ residentDetailData.gender === 'MAN' ? '男' : residentDetailData.gender === 'WOMAN' ? '女' : '-' }}
+        </el-descriptions-item>
+        <el-descriptions-item label="年龄">{{ residentDetailData.age || '-' }}</el-descriptions-item>
+        <el-descriptions-item label="民族">{{ residentDetailData.nation || '-' }}</el-descriptions-item>
+        <el-descriptions-item label="身份证号" :span="2">{{ residentDetailData.idCard || '-' }}</el-descriptions-item>
+        <el-descriptions-item label="身份证有效期限" :span="2">{{ residentDetailData.idCardValidity || '-' }}</el-descriptions-item>
+        <el-descriptions-item label="出生日期">{{ residentDetailData.birthDate || '-' }}</el-descriptions-item>
+        <el-descriptions-item label="登记日期">{{ residentDetailData.registerDate || '-' }}</el-descriptions-item>
+        <el-descriptions-item label="联系电话">{{ residentDetailData.phone || '-' }}</el-descriptions-item>
+        <el-descriptions-item label="分类">{{ getCategoryText(residentDetailData.category) }}</el-descriptions-item>
+        <el-descriptions-item label="地址" :span="2">{{ residentDetailData.address || '-' }}</el-descriptions-item>
+        <el-descriptions-item label="收缴火种">{{ residentDetailData.fireSeedCollection || '-' }}</el-descriptions-item>
+        <el-descriptions-item label="状态">
+          <el-tag v-if="residentDetailData.status === 'PENDING'" type="warning" size="small">待审核</el-tag>
+          <el-tag v-else-if="residentDetailData.status === 'APPROVED'" type="success" size="small">已通过</el-tag>
+          <el-tag v-else-if="residentDetailData.status === 'REJECTED'" type="danger" size="small">已拒绝</el-tag>
+          <el-tag v-else-if="residentDetailData.status === 'CHECKED_IN'" type="primary" size="small">已入住</el-tag>
+          <el-tag v-else-if="residentDetailData.status === 'CHECKED_OUT'" type="info" size="small">已离开</el-tag>
+          <span v-else>-</span>
+        </el-descriptions-item>
+        <el-descriptions-item label="当前床位" :span="2">{{ residentDetailData.currentBedDesc || '-' }}</el-descriptions-item>
+        <el-descriptions-item label="入住开始时间">{{ residentDetailData.liveBeginDate || '-' }}</el-descriptions-item>
+        <el-descriptions-item label="入住离开时间">{{ residentDetailData.liveEndDate || '-' }}</el-descriptions-item>
+        <el-descriptions-item label="来源">
+          {{ residentDetailData.sourceType === 'ACTIVITY' ? '活动报名' : residentDetailData.sourceType === 'MANUAL' ? '手动建档' : '手工录入' }}
+        </el-descriptions-item>
+        <el-descriptions-item label="备注" :span="2">{{ residentDetailData.remark || '-' }}</el-descriptions-item>
+      </el-descriptions>
+    </template>
+
+    <!-- 活动报名/住宿申请：显示移动端注册信息 -->
+    <template v-else>
+      <el-alert v-if="residentDetailData.appUserDetail" :title="'来源：' + (residentDetailData.sourceType === 'ACTIVITY' ? '活动报名' : '住宿申请')" type="info" :closable="false" show-icon class="mb-15px" />
+      <el-alert v-else title="未找到移动端注册信息" type="warning" :closable="false" show-icon class="mb-15px" />
+      
+      <template v-if="residentDetailData.appUserDetail">
+        <el-descriptions :column="2" border>
+          <el-descriptions-item label="用户ID">{{ residentDetailData.appUserDetail.id || '-' }}</el-descriptions-item>
+          <el-descriptions-item label="姓名">{{ residentDetailData.appUserDetail.name || '-' }}</el-descriptions-item>
+          <el-descriptions-item label="手机号" :span="2">{{ residentDetailData.appUserDetail.mobile || '-' }}</el-descriptions-item>
+          <el-descriptions-item label="昵称">{{ residentDetailData.appUserDetail.nickname || '-' }}</el-descriptions-item>
+          <el-descriptions-item label="性别">
+            {{ residentDetailData.appUserDetail.gender === 'male' ? '男' : residentDetailData.appUserDetail.gender === 'female' ? '女' : '-' }}
+          </el-descriptions-item>
+          <el-descriptions-item label="出生年月日">{{ residentDetailData.appUserDetail.birthday || '-' }}</el-descriptions-item>
+          <el-descriptions-item label="文化程度">{{ getEducationText(residentDetailData.appUserDetail.education) }}</el-descriptions-item>
+          <el-descriptions-item label="地址" :span="2">{{ residentDetailData.appUserDetail.address || '-' }}</el-descriptions-item>
+          <el-descriptions-item label="学佛经历" :span="2">{{ residentDetailData.appUserDetail.buddhistExperience || '-' }}</el-descriptions-item>
+          <el-descriptions-item label="审核状态">
+            <el-tag v-if="residentDetailData.appUserDetail.auditStatus === 'PENDING'" type="warning" size="small">待审核</el-tag>
+            <el-tag v-else-if="residentDetailData.appUserDetail.auditStatus === 'APPROVED'" type="success" size="small">已通过</el-tag>
+            <el-tag v-else-if="residentDetailData.appUserDetail.auditStatus === 'REJECTED'" type="danger" size="small">已拒绝</el-tag>
+            <span v-else>-</span>
+          </el-descriptions-item>
+          <el-descriptions-item label="用户状态">
+            <el-tag v-if="residentDetailData.appUserDetail.status === 'NORMAL'" type="success" size="small">正常</el-tag>
+            <el-tag v-else-if="residentDetailData.appUserDetail.status === 'DISABLED'" type="danger" size="small">禁用</el-tag>
+            <span v-else>-</span>
+          </el-descriptions-item>
+          <el-descriptions-item label="注册时间" :span="2">{{ formatDateTime(residentDetailData.appUserDetail.createTime) }}</el-descriptions-item>
+        </el-descriptions>
+      </template>
+    </template>
+
+    <template #footer>
+      <el-button @click="residentDetailVisible = false">关 闭</el-button>
+    </template>
   </el-dialog>
 
   <!-- 新增住宿人员弹窗 -->
@@ -756,8 +894,16 @@ const currentBedPositionLabel = ref('')
 const occupancyHistoryQuery = reactive({
   pageNo: 1,
   pageSize: 10,
-  bedId: undefined as number | undefined
+  bedId: undefined as number | undefined,
+  residentName: undefined as string | undefined,
+  checkInTime: undefined as string[] | undefined,
+  checkOutTime: undefined as string[] | undefined
 })
+
+// 住宿人员详情相关
+const residentDetailVisible = ref(false)
+const residentDetailTitle = ref('住宿人员信息')
+const residentDetailData = ref<any>({})
 
 // 新增住宿人员相关
 const addResidentVisible = ref(false)
@@ -1039,6 +1185,61 @@ const handleViewOccupancyHistory = async (bed: BedVO) => {
   await loadOccupancyHistory()
 }
 
+// 查看住宿人员详情
+const handleViewResidentDetail = async (row: BedOccupancyVO) => {
+  if (!row.residentId) {
+    ElMessage.warning('该记录没有关联住宿人员信息')
+    return
+  }
+  
+  try {
+    const data = await ResidentApi.get(row.residentId)
+    residentDetailData.value = data
+    
+    // 根据来源设置不同的标题
+    if (data.sourceType === 'MANUAL' || !data.sourceType) {
+      residentDetailTitle.value = '住宿登记信息'
+    } else if (data.sourceType === 'ACTIVITY') {
+      residentDetailTitle.value = '活动报名用户信息'
+    } else {
+      residentDetailTitle.value = '住宿申请用户信息'
+    }
+    
+    residentDetailVisible.value = true
+  } catch (error) {
+    ElMessage.error('获取住宿人员详情失败')
+  }
+}
+
+// 获取文化程度文本
+const getEducationText = (education: string) => {
+  if (!education) return '-'
+  const educationMap: Record<string, string> = {
+    'primary': '小学',
+    'junior': '初中',
+    'senior': '高中',
+    'college': '大专',
+    'bachelor': '本科',
+    'master': '硕士',
+    'doctor': '博士',
+    'other': '其他'
+  }
+  return educationMap[education] || education
+}
+
+// 获取分类文本
+const getCategoryText = (category: string) => {
+  if (!category) return '-'
+  const categoryMap: Record<string, string> = {
+    'fashi': '法师',
+    'jushi': '居士',
+    'yigong': '义工',
+    'fangke': '访客',
+    'qita': '其他'
+  }
+  return categoryMap[category] || category
+}
+
 // 加载入住历史
 const loadOccupancyHistory = async () => {
   occupancyHistoryLoading.value = true
@@ -1049,6 +1250,21 @@ const loadOccupancyHistory = async () => {
   } finally {
     occupancyHistoryLoading.value = false
   }
+}
+
+// 搜索入住历史
+const handleSearchOccupancyHistory = () => {
+  occupancyHistoryQuery.pageNo = 1
+  loadOccupancyHistory()
+}
+
+// 重置入住历史搜索
+const handleResetOccupancyHistory = () => {
+  occupancyHistoryQuery.residentName = undefined
+  occupancyHistoryQuery.checkInTime = undefined
+  occupancyHistoryQuery.checkOutTime = undefined
+  occupancyHistoryQuery.pageNo = 1
+  loadOccupancyHistory()
 }
 
 // 格式化日期时间
@@ -1886,6 +2102,51 @@ const handleAddBedInManage = () => {
 
 const handleEditBedInManage = (row: BedVO) => {
   bedFormRef.value?.open('update', row.id)
+}
+
+// 查看当前住户详情
+const handleViewCurrentResident = async (row: BedVO) => {
+  if (!row.currentResidentId) {
+    ElMessage.warning('该床位没有住户')
+    return
+  }
+  
+  try {
+    const data = await ResidentApi.get(row.currentResidentId)
+    residentDetailData.value = data
+    
+    // 根据来源设置不同的标题
+    if (data.sourceType === 'MANUAL' || !data.sourceType) {
+      residentDetailTitle.value = '住宿登记信息'
+    } else if (data.sourceType === 'ACTIVITY') {
+      residentDetailTitle.value = '活动报名用户信息'
+    } else if (data.sourceType === 'ACCOMMODATION') {
+      residentDetailTitle.value = '住宿申请用户信息'
+    } else {
+      residentDetailTitle.value = '住宿人员信息'
+    }
+    
+    residentDetailVisible.value = true
+  } catch (error) {
+    console.error('获取住宿人员详情失败:', error)
+    ElMessage.error('获取住宿人员详情失败')
+  }
+}
+
+// 从管理床位弹窗退房
+const handleCheckOutFromManage = (row: BedVO) => {
+  if (!row.currentResidentId) {
+    ElMessage.warning('该床位没有住户')
+    return
+  }
+  
+  // 打开退房弹窗
+  bedPositionCheckOutForm.bedId = row.id!
+  bedPositionCheckOutForm.bedDesc = row.bedNo
+  bedPositionCheckOutForm.residentName = row.currentResidentName || ''
+  bedPositionCheckOutForm.checkOutTime = formatDateTime(new Date())
+  bedPositionCheckOutForm.remark = ''
+  bedPositionCheckOutVisible.value = true
 }
 
 const handleDeleteBedInManage = async (row: BedVO) => {

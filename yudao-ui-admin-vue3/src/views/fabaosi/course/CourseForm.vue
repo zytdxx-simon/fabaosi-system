@@ -281,6 +281,9 @@ const resetForm = () => {
   }
   formRef.value?.resetFields()
   
+  // 重新生成 editor-id，确保编辑器实例完全重置，不携带上次的内容
+  currentEditorId.value = 'course-content-' + Date.now()
+  
   // 如果是新增，设置默认值
   if (formType.value === 'create') {
     // 自动设置发布时间为当前时间（时间戳）

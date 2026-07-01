@@ -61,5 +61,10 @@ public class BedOccupancyDO extends BaseDO {
      */
     @TableField(exist = false)
     private String bedDesc;
+    /**
+     * 来源类型（MANUAL-直接登记 ACTIVITY-活动报名 ACCOMMODATION-住宿申请）- 非数据库字段，查询时填充
+     */
+    @TableField(exist = false)
+    private String sourceType;
 
 }

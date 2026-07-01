@@ -20,6 +20,9 @@ public class BedPageReqVO extends PageParam {
     @Schema(description = "床号", example = "1号床")
     private String bedNo;
 
+    @Schema(description = "床位全路径关键字（模糊搜索）", example = "A栋")
+    private String fullPathKeyword;
+
     @Schema(description = "状态：VACANT-空闲 OCCUPIED-已入住 DISABLED-停用", example = "VACANT")
     private String status;
 

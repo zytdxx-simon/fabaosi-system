@@ -6,6 +6,7 @@ export interface BedOccupancyVO {
   bedDesc?: string
   residentId: number
   residentName?: string
+  sourceType?: string
   checkInTime?: Date
   checkOutTime?: Date
   status?: number
@@ -43,5 +44,16 @@ export const BedOccupancyApi = {
   },
   getListByResidentId: async (residentId: number) => {
     return await request.get({ url: '/fabaosi/accommodation/occupancy/list-by-resident-id?residentId=' + residentId })
+  },
+  temporaryLeave: async (id: number) => {
+    return await request.put({ url: '/fabaosi/accommodation/occupancy/temporary-leave?id=' + id })
+  },
+  // 查询可调换的床位列表
+  getSwapAvailableBeds: async (occupancyId: number) => {
+    return await request.get({ url: '/fabaosi/accommodation/occupancy/swap-available-beds?occupancyId=' + occupancyId })
+  },
+  // 调换床位
+  swapBed: async (occupancyId: number, targetBedId: number) => {
+    return await request.put({ url: '/fabaosi/accommodation/occupancy/swap-bed', params: { occupancyId, targetBedId } })
   }
 }

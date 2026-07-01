@@ -75,4 +75,7 @@ public class DailyStatsSummaryDO extends BaseDO {
     /** 在家女众 */
     private Integer femaleLaityCount;
 
+    /** 暂时离寺人数 */
+    private Integer temporaryLeaveCount;
+
 }

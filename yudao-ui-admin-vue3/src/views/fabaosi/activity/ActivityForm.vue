@@ -104,39 +104,7 @@
         />
       </el-form-item>
       
-      <!-- 7. 允许住宿和住宿表单 -->
-      <el-row :gutter="16">
-        <el-col :span="6">
-          <el-form-item label="允许住宿" prop="needAccommodation">
-            <el-switch
-              v-model="formData.needAccommodation"
-              active-text="是"
-              inactive-text="否"
-              @change="handleAccommodationChange"
-            />
-          </el-form-item>
-        </el-col>
-        <el-col :span="18">
-          <el-form-item label="住宿表单" prop="accommodationFormId" v-if="formData.needAccommodation">
-            <el-select
-              v-model="formData.accommodationFormId"
-              placeholder="请选择住宿表单"
-              clearable
-              filterable
-              class="!w-100%"
-            >
-              <el-option
-                v-for="form in formList"
-                :key="form.id"
-                :label="form.name"
-                :value="form.id || 0"
-              />
-            </el-select>
-          </el-form-item>
-        </el-col>
-      </el-row>
-      
-      <!-- 8. 报名表单开关和选择 -->
+      <!-- 7. 报名表单开关和选择 -->
       <el-row :gutter="16">
         <el-col :span="6">
           <el-form-item label="报名表单" prop="hasRegistrationForm">
@@ -153,6 +121,38 @@
             <el-select
               v-model="formData.registrationFormId"
               placeholder="请选择报名表单"
+              clearable
+              filterable
+              class="!w-100%"
+            >
+              <el-option
+                v-for="form in formList"
+                :key="form.id"
+                :label="form.name"
+                :value="form.id || 0"
+              />
+            </el-select>
+          </el-form-item>
+        </el-col>
+      </el-row>
+      
+      <!-- 8. 允许住宿和住宿表单 -->
+      <el-row :gutter="16">
+        <el-col :span="6">
+          <el-form-item label="允许住宿" prop="needAccommodation">
+            <el-switch
+              v-model="formData.needAccommodation"
+              active-text="是"
+              inactive-text="否"
+              @change="handleAccommodationChange"
+            />
+          </el-form-item>
+        </el-col>
+        <el-col :span="18">
+          <el-form-item label="住宿表单" prop="accommodationFormId" v-if="formData.needAccommodation">
+            <el-select
+              v-model="formData.accommodationFormId"
+              placeholder="请选择住宿表单"
               clearable
               filterable
               class="!w-100%"

@@ -66,6 +66,14 @@ public class BedDO extends BaseDO {
      */
     private LocalDateTime expectedCheckOutTime;
     /**
+     * 预计入住时间（预定时设置）
+     */
+    private LocalDateTime expectedCheckInTime;
+    /**
+     * 预定住户姓名（预定时设置）
+     */
+    private String reservedResidentName;
+    /**
      * 当前住户姓名（非数据库字段，查询时填充）
      */
     @TableField(exist = false)

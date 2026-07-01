@@ -1,24 +1,8 @@
 <template>
   <div class="mobile-buddhism">
     <main class="page-content">
-      <section class="panel">
-        <h2>佛事活动</h2>
-        <div class="service-grid">
-          <button
-            v-for="item in services"
-            :key="item.id"
-            class="service-card"
-            type="button"
-            @click="goToDetail(item.id)"
-          >
-            <span class="service-icon">{{ getIcon(item) }}</span>
-            <span class="service-title">{{ item.title }}</span>
-          </button>
-        </div>
-      </section>
-
       <section class="panel schedule-panel">
-        <h2>近期佛事安排</h2>
+        <h2>佛事安排</h2>
         <van-empty v-if="!loading && activities.length === 0" description="暂无佛事活动" />
         <button
           v-for="item in activities"
@@ -47,7 +31,6 @@
 <script setup lang="ts">
 import { onMounted, ref } from 'vue'
 import { useRouter } from 'vue-router'
-import { MobileBuddhismApi, MobileBuddhismVO } from '@/api/fabaosi/mobile-buddhism'
 import { MobileBuddhismActivityApi, MobileBuddhismActivityVO } from '@/api/fabaosi/mobile-buddhism-activity'
 import MobileTabbar from './components/MobileTabbar.vue'
 
@@ -55,35 +38,15 @@ defineOptions({ name: 'MobileBuddhism' })
 
 const router = useRouter()
 const loading = ref(false)
-const services = ref<MobileBuddhismVO[]>([])
 const activities = ref<MobileBuddhismActivityVO[]>([])
-
-const iconMap: Record<string, string> = {
-  pray: '🙏',
-  deliver: '☸',
-  meal: '',
-  temple: '🏛',
-  statue: '🙏',
-  print: '📿',
-  release: '🕊',
-  monk: '🧘',
-  lamp: ''
-}
-
-const getIcon = (item: MobileBuddhismVO) => iconMap[item.icon || item.type] || '☸'
 
 const loadList = async () => {
   loading.value = true
   try {
-    services.value = await MobileBuddhismApi.getPublicList()
     activities.value = await MobileBuddhismActivityApi.getList()
   } finally {
     loading.value = false
   }
-}
-
-const goToDetail = (id: number) => {
-  router.push(`/mobile/buddhism/detail/${id}`)
 }
 
 const goToActivityDetail = (id: number) => {
@@ -145,37 +108,6 @@ onMounted(loadList)
       content: '';
     }
   }
-}
-
-.service-grid {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 10px;
-}
-
-.service-card {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  justify-content: center;
-  min-height: 88px;
-  padding: 12px;
-  border: 1px solid #f0d390;
-  border-radius: 12px;
-  background: #fff9e8;
-  color: #24170f;
-}
-
-.service-icon {
-  height: 32px;
-  font-size: 26px;
-  line-height: 1;
-}
-
-.service-title {
-  margin-top: 8px;
-  font-size: 14px;
-  font-weight: 700;
 }
 
 .schedule-panel {

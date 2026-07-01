@@ -6,7 +6,9 @@ import com.qinlan.module.fabaosi.controller.admin.accommodation.vo.roombusiness.
 import javax.servlet.http.HttpServletResponse;
 import java.io.IOException;
 import java.time.LocalDate;
+import java.time.LocalDateTime;
 import java.util.List;
+import java.util.Map;
 
 /**
  * 房间业务管理 Service
@@ -36,6 +38,12 @@ public interface RoomBusinessService {
 
     /** 已预订房入住（床位 RESERVED → OCCUPIED） */
     void reservedCheckIn(Long bedId);
+
+    /** 查询指定时间段和性别的空闲床位 */
+    List<Map<String, Object>> getAvailableBeds(LocalDateTime startDate, LocalDateTime endDate, String gender);
+
+    /** 预定床位 */
+    void reserveBed(Long bedId, LocalDateTime startDate, LocalDateTime endDate, String residentName, String residentGender, String remark);
 
     /** 生成每日快照（定时任务调用） */
     void generateDailySnapshot(LocalDate date);
