@@ -57,6 +57,9 @@ public class AppUserDO extends BaseDO {
     /** 文化程度（字典：fabaosi_education） */
     private String education;
 
+    /** 籍贯 */
+    private String nativePlace;
+
     /** 地址 */
     private String address;
 

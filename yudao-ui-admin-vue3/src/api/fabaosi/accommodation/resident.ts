@@ -27,6 +27,7 @@ export interface ResidentVO {
   remark?: string
   registerDate?: string
   nation?: string
+  nativePlace?: string
   birthDate?: string
   address?: string
   idCardValidity?: string

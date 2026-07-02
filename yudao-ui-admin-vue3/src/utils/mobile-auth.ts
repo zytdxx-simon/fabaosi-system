@@ -77,9 +77,9 @@ export const setMobileToken = (loginData: LoginRespVO): void => {
   // 存储Token数据到localStorage
   localStorage.setItem(TOKEN_DATA_KEY, JSON.stringify(tokenData))
   
-  // 同时设置Cookie，供后端过滤器读取（30天过期）
+  // 同时设置Cookie，供后端过滤器读取（365天过期）
   const expires = new Date()
-  expires.setDate(expires.getDate() + 30)
+  expires.setDate(expires.getDate() + 365)
   document.cookie = `${TOKEN_KEY}=${loginData.token};path=/;expires=${expires.toUTCString()};SameSite=Lax`
 }
 

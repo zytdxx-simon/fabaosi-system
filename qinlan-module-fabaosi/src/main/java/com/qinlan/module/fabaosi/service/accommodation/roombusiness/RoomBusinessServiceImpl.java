@@ -1510,7 +1510,7 @@ public class RoomBusinessServiceImpl implements RoomBusinessService {
         Cell titleCell = titleRow.createCell(0);
         titleCell.setCellValue("法宝寺住宿人员明细表（" + today + "）");
         titleCell.setCellStyle(headerStyle);
-        sheet.addMergedRegion(new org.apache.poi.ss.util.CellRangeAddress(0, 0, 0, 5));
+        sheet.addMergedRegion(new org.apache.poi.ss.util.CellRangeAddress(0, 0, 0, 6));
         
         // 第二行：统计信息（包含日期）
         Row statsRow = sheet.createRow(1);
@@ -1520,7 +1520,7 @@ public class RoomBusinessServiceImpl implements RoomBusinessService {
         // 第三行：表头
         Row headerRow = sheet.createRow(2);
         headerRow.setHeightInPoints(25);
-        String[] headers = {"姓名", "身份证号", "电话", "性别", "年龄", "住宿房间"};
+        String[] headers = {"姓名", "身份证号", "电话", "性别", "年龄", "籍贯", "住宿房间"};
         for (int i = 0; i < headers.length; i++) {
             Cell cell = headerRow.createCell(i);
             cell.setCellValue(headers[i]);
@@ -1546,8 +1546,10 @@ public class RoomBusinessServiceImpl implements RoomBusinessService {
             // 年龄
             String ageStr = resident.getAge() != null ? String.valueOf(resident.getAge()) : "-";
             createCell(row, 4, ageStr, normalStyle);
+            // 籍贯
+            createCell(row, 5, StrUtil.blankToDefault(resident.getNativePlace(), "-"), normalStyle);
             // 住宿房间
-            createCell(row, 5, StrUtil.blankToDefault(info.getRoomFullPath(), "-"), normalStyle);
+            createCell(row, 6, StrUtil.blankToDefault(info.getRoomFullPath(), "-"), normalStyle);
         }
         
         // 设置列宽
@@ -1556,7 +1558,8 @@ public class RoomBusinessServiceImpl implements RoomBusinessService {
         sheet.setColumnWidth(2, 18 * 256); // 电话
         sheet.setColumnWidth(3, 10 * 256); // 性别
         sheet.setColumnWidth(4, 10 * 256); // 年龄
-        sheet.setColumnWidth(5, 35 * 256); // 住宿房间
+        sheet.setColumnWidth(5, 20 * 256); // 籍贯
+        sheet.setColumnWidth(6, 35 * 256); // 住宿房间
         
         // 输出Excel
         response.setContentType("application/vnd.openxmlformats-officedocument.spreadsheetml.sheet");

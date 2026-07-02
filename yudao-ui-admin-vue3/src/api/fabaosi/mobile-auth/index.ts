@@ -63,6 +63,7 @@ export interface RegisterReqVO {
   birthday?: string
   gender?: string
   education?: string
+  nativePlace?: string
   address?: string
   buddhistExperience?: string
   category?: string

@@ -84,6 +84,11 @@ public class ResidentDO extends BaseDO {
     private String nation;
     
     /**
+     * 籍贯
+     */
+    private String nativePlace;
+    
+    /**
      * 出生日期
      */
     private LocalDate birthDate;

@@ -123,6 +123,15 @@
 
         <div class="form-group">
           <van-field
+            v-model="form.nativePlace"
+            name="nativePlace"
+            label="籍贯"
+            placeholder="请输入籍贯（选填）"
+          />
+        </div>
+
+        <div class="form-group">
+          <van-field
             v-model="form.categoryText"
             name="category"
             label="分类"
@@ -291,6 +300,7 @@ const form = reactive({
   genderText: '',
   education: '',
   educationText: '',
+  nativePlace: '',
   category: '',
   categoryText: '',
   address: '',
@@ -380,6 +390,7 @@ const onRegister = async () => {
       birthday: form.birthday || undefined,
       gender: form.gender || undefined,
       education: form.education || undefined,
+      nativePlace: form.nativePlace || undefined,
       address: form.address || undefined,
       buddhistExperience: form.buddhistExperience || undefined,
       category: form.category || undefined

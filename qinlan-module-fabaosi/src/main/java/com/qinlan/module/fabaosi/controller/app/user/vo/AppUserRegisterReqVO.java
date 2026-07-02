@@ -38,6 +38,9 @@ public class AppUserRegisterReqVO {
     @Schema(description = "文化程度（字典：fabaosi_education）", example = "bachelor")
     private String education;
 
+    @Schema(description = "籍贯", example = "福建泉州")
+    private String nativePlace;
+
     @Schema(description = "地址", example = "北京市朝阳区XX路XX号")
     private String address;
 

@@ -60,6 +60,10 @@ public class ResidentRespVO {
     @ExcelProperty("民族")
     private String nation;
 
+    @Schema(description = "籍贯")
+    @ExcelProperty("籍贯")
+    private String nativePlace;
+
     @Schema(description = "出生日期")
     @ExcelProperty("出生日期")
     private LocalDate birthDate;

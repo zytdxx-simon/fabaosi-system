@@ -755,6 +755,14 @@
           </el-form-item>
         </el-col>
       </el-row>
+
+      <el-row :gutter="20">
+        <el-col :span="12">
+          <el-form-item label="籍贯" prop="nativePlace">
+            <el-input v-model="addResidentForm.nativePlace" placeholder="请输入籍贯" />
+          </el-form-item>
+        </el-col>
+      </el-row>
       
       <el-row :gutter="20">
         <el-col :span="12">
@@ -914,6 +922,7 @@ const addResidentForm = reactive({
   idCard: '',
   phone: '',
   nation: '',
+  nativePlace: '',
   birthDate: '',
   address: '',
   idCardValidity: '',
@@ -1331,6 +1340,7 @@ const openAddResident = () => {
   addResidentForm.idCard = ''
   addResidentForm.phone = ''
   addResidentForm.nation = ''
+  addResidentForm.nativePlace = ''
   addResidentForm.birthDate = ''
   addResidentForm.address = ''
   addResidentForm.idCardValidity = ''

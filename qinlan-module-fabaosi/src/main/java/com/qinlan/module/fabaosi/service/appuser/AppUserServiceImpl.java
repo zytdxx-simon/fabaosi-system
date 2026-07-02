@@ -39,8 +39,8 @@ import static cn.iocoder.yudao.framework.common.exception.util.ServiceExceptionU
 @Slf4j
 public class AppUserServiceImpl implements AppUserService {
 
-    /** Token有效期：30天 */
-    private static final int TOKEN_EXPIRE_DAYS = 30;
+    /** Token有效期：365天（一年免登录） */
+    private static final int TOKEN_EXPIRE_DAYS = 365;
 
     @Resource
     private AppUserMapper appUserMapper;
@@ -95,6 +95,7 @@ public class AppUserServiceImpl implements AppUserService {
                 .birthday(reqVO.getBirthday())
                 .gender(reqVO.getGender())
                 .education(reqVO.getEducation())
+                .nativePlace(reqVO.getNativePlace())
                 .address(reqVO.getAddress())
                 .buddhistExperience(reqVO.getBuddhistExperience())
                 .category(reqVO.getCategory())

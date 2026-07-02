@@ -76,8 +76,8 @@
         <template #default="scope">
           <el-button v-hasPermi="['fabaosi:training:update']" link type="primary" @click="openForm('update', scope.row.id)">编辑</el-button>
           <el-button v-hasPermi="['fabaosi:training:query']" link type="success" @click="openSubmissionList(scope.row)" :disabled="!scope.row.formId">查看报名</el-button>
-          <el-button v-if="scope.row.status === 'ENABLE'" v-hasPermi="['fabaosi:training:update']" link type="warning" @click="handleUpdateStatus(scope.row.id, 'DISABLE')">停用</el-button>
-          <el-button v-else v-hasPermi="['fabaosi:training:update']" link type="success" @click="handleUpdateStatus(scope.row.id, 'ENABLE')">启用</el-button>
+          <!-- <el-button v-if="scope.row.status === 'ENABLE'" v-hasPermi="['fabaosi:training:update']" link type="warning" @click="handleUpdateStatus(scope.row.id, 'DISABLE')">停用</el-button> -->
+          <!-- <el-button v-if="scope.row.status === 'DISABLE'" v-hasPermi="['fabaosi:training:update']" link type="success" @click="handleUpdateStatus(scope.row.id, 'ENABLE')">启用</el-button> -->
           <el-button v-hasPermi="['fabaosi:training:delete']" link type="danger" @click="handleDelete(scope.row.id)">删除</el-button>
         </template>
       </el-table-column>
