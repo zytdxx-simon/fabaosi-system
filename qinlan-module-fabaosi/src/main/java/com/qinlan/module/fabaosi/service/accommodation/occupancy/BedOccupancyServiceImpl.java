@@ -17,6 +17,7 @@ import org.springframework.transaction.annotation.Transactional;
 import org.springframework.validation.annotation.Validated;
 
 import javax.annotation.Resource;
+import java.time.LocalDateTime;
 import java.util.*;
 import java.util.stream.Collectors;
 
@@ -373,6 +374,20 @@ public class BedOccupancyServiceImpl implements BedOccupancyService {
     }
 
     @Override
+    public void returnFromLeave(Long id) {
+        BedOccupancyDO occupancy = validateBedOccupancyExists(id);
+        // 检查当前状态是否为“暂时离寺”
+        if (!STATUS_TEMPORARY_LEAVE.equals(occupancy.getStatus())) {
+            throw new IllegalArgumentException("只有暂时离寺状态才能返回寺庙");
+        }
+        // 更新状态为在住
+        BedOccupancyDO updateDO = new BedOccupancyDO();
+        updateDO.setId(id);
+        updateDO.setStatus(STATUS_ACTIVE);
+        bedOccupancyMapper.updateById(updateDO);
+    }
+
+    @Override
     public List<Map<String, Object>> getSwapAvailableBeds(Long currentOccupancyId) {
         BedOccupancyDO currentOccupancy = validateBedOccupancyExists(currentOccupancyId);
         if (!STATUS_ACTIVE.equals(currentOccupancy.getStatus())) {
@@ -384,96 +399,111 @@ public class BedOccupancyServiceImpl implements BedOccupancyService {
         
         // 获取当前住户的性别
         String residentGender = "NOLIMIT";
-        if (currentResidentId != null) {
+        if (currentResidentId != null && currentResidentId > 0) {
             ResidentDO resident = residentMapper.selectById(currentResidentId);
             if (resident != null) {
                 residentGender = resident.getGender();
             }
         }
+        // 如果住户记录不存在或性别为空，使用当前床位的性别作为 fallback
+        if (residentGender == null || "NOLIMIT".equals(residentGender)) {
+            BedDO currentBed = bedMapper.selectById(currentBedId);
+            if (currentBed != null && currentBed.getGender() != null) {
+                residentGender = currentBed.getGender();
+            }
+        }
         final String finalResidentGender = residentGender;
         
-        // 查询所有空闲和已入住的床位（排除当前床位）
-        List<BedDO> beds = bedMapper.selectList(
+        // 查询所有非停用的床位（排除当前床位）
+        List<BedDO> allBeds = bedMapper.selectList(
                 new LambdaQueryWrapper<BedDO>()
                         .ne(BedDO::getId, currentBedId)
-                        .in(BedDO::getStatus, BedStatusEnum.VACANT, BedStatusEnum.OCCUPIED)
+                        .ne(BedDO::getStatus, BedStatusEnum.DISABLED)
         );
         
-        if (beds.isEmpty()) {
+        if (allBeds.isEmpty()) {
             return Collections.emptyList();
         }
         
-        // 性别过滤：床位性别必须与当前住户匹配（NOLIMIT的床位任何性别都可以住）
+        // 性别过滤：床位性别必须与当前住户匹配（NOLIMIT 的床位任何性别都可以住）
         if (!"NOLIMIT".equals(finalResidentGender)) {
-            beds = beds.stream()
+            allBeds = allBeds.stream()
                     .filter(b -> "NOLIMIT".equals(b.getGender()) || finalResidentGender.equals(b.getGender()))
                     .collect(Collectors.toList());
         }
         
+        if (allBeds.isEmpty()) {
+            return Collections.emptyList();
+        }
+        
+        // 根据当前时间查询每个床位的实际占用情况
+        LocalDateTime now = LocalDateTime.now();
+        Set<Long> bedIds = allBeds.stream().map(BedDO::getId).collect(Collectors.toSet());
+        
+        // 查询当前时间在住中的占用记录：checkInTime <= now AND (checkOutTime IS NULL OR checkOutTime >= now)
+        List<BedOccupancyDO> activeOccupancies = bedOccupancyMapper.selectList(
+                new LambdaQueryWrapper<BedOccupancyDO>()
+                        .in(BedOccupancyDO::getBedId, bedIds)
+                        .eq(BedOccupancyDO::getStatus, STATUS_ACTIVE)
+                        .le(BedOccupancyDO::getCheckInTime, now)
+                        .and(w -> w.isNull(BedOccupancyDO::getCheckOutTime)
+                                 .or().ge(BedOccupancyDO::getCheckOutTime, now))
+        );
+        
+        // 构建床位 ID 到占用记录的映射
+        Map<Long, BedOccupancyDO> bedOccupancyMap = activeOccupancies.stream()
+                .collect(Collectors.toMap(BedOccupancyDO::getBedId, o -> o, (a, b) -> a));
+        
+        // 获取占用床位的住户信息
+        Set<Long> occupiedResidentIds = activeOccupancies.stream()
+                .map(BedOccupancyDO::getResidentId)
+                .filter(Objects::nonNull)
+                .collect(Collectors.toSet());
+        Map<Long, String> residentNameMap = new HashMap<>();
+        if (!occupiedResidentIds.isEmpty()) {
+            residentNameMap = residentMapper.selectBatchIds(occupiedResidentIds).stream()
+                    .collect(Collectors.toMap(ResidentDO::getId, ResidentDO::getName));
+        }
+        
         // 构建路径描述
-        // 收集ROOM层级：优先从parentType=ROOM的parentId获取，兼容老数据从roomId获取
         Set<Long> roomIds = new HashSet<>();
-        beds.stream().filter(b -> "ROOM".equals(b.getParentType())).map(BedDO::getParentId).filter(Objects::nonNull).forEach(roomIds::add);
-        beds.stream().filter(b -> b.getParentType() == null && b.getRoomId() != null).map(BedDO::getRoomId).forEach(roomIds::add);
+        allBeds.stream().filter(b -> "ROOM".equals(b.getParentType())).map(BedDO::getParentId).filter(Objects::nonNull).forEach(roomIds::add);
+        allBeds.stream().filter(b -> b.getParentType() == null && b.getRoomId() != null).map(BedDO::getRoomId).forEach(roomIds::add);
         Map<Long, RoomDO> roomMap = new HashMap<>();
         if (!roomIds.isEmpty()) {
             roomMap = roomMapper.selectBatchIds(roomIds).stream()
                     .collect(Collectors.toMap(RoomDO::getId, r -> r));
         }
-        // 收集UNIT层级：从房间关联的unitId + 床位直接挂载在UNIT的parentId
         Set<Long> unitIds = roomMap.values().stream().map(RoomDO::getUnitId).filter(Objects::nonNull).collect(Collectors.toSet());
-        beds.stream().filter(b -> "UNIT".equals(b.getParentType())).map(BedDO::getParentId).filter(Objects::nonNull).forEach(unitIds::add);
+        allBeds.stream().filter(b -> "UNIT".equals(b.getParentType())).map(BedDO::getParentId).filter(Objects::nonNull).forEach(unitIds::add);
         Map<Long, UnitDO> unitMap = new HashMap<>();
         if (!unitIds.isEmpty()) {
             unitMap = unitMapper.selectBatchIds(unitIds).stream()
                     .collect(Collectors.toMap(UnitDO::getId, u -> u));
         }
-        // 收集BUILDING层级：从单元关联的buildingId + 床位直接挂载在BUILDING的parentId
         Set<Long> buildingIds = unitMap.values().stream().map(UnitDO::getBuildingId).filter(Objects::nonNull).collect(Collectors.toSet());
-        beds.stream().filter(b -> "BUILDING".equals(b.getParentType())).map(BedDO::getParentId).filter(Objects::nonNull).forEach(buildingIds::add);
+        allBeds.stream().filter(b -> "BUILDING".equals(b.getParentType())).map(BedDO::getParentId).filter(Objects::nonNull).forEach(buildingIds::add);
         Map<Long, BuildingDO> buildingMap = new HashMap<>();
         if (!buildingIds.isEmpty()) {
             buildingMap = buildingMapper.selectBatchIds(buildingIds).stream()
                     .collect(Collectors.toMap(BuildingDO::getId, b -> b));
         }
         
-        // 查询已入住床位的住户信息
-        Set<Long> occupiedBedIds = beds.stream()
-                .filter(b -> BedStatusEnum.OCCUPIED.equals(b.getStatus()))
-                .map(BedDO::getId)
-                .collect(Collectors.toSet());
-        Map<Long, String> bedResidentMap = new HashMap<>();
-        if (!occupiedBedIds.isEmpty()) {
-            List<BedOccupancyDO> activeOccupancies = bedOccupancyMapper.selectList(
-                    new LambdaQueryWrapper<BedOccupancyDO>()
-                            .in(BedOccupancyDO::getBedId, occupiedBedIds)
-                            .eq(BedOccupancyDO::getStatus, STATUS_ACTIVE)
-            );
-            Set<Long> residentIds = activeOccupancies.stream()
-                    .map(BedOccupancyDO::getResidentId)
-                    .filter(Objects::nonNull)
-                    .collect(Collectors.toSet());
-            if (!residentIds.isEmpty()) {
-                Map<Long, String> nameMap = residentMapper.selectBatchIds(residentIds).stream()
-                        .collect(Collectors.toMap(ResidentDO::getId, ResidentDO::getName));
-                for (BedOccupancyDO occ : activeOccupancies) {
-                    if (occ.getResidentId() != null) {
-                        bedResidentMap.put(occ.getBedId(), nameMap.getOrDefault(occ.getResidentId(), "未知"));
-                    }
-                }
-            }
-        }
-        
-        // 构建结果
+        // 构建结果：根据当前时间判断床位状态（有空闲记录=在住，否则=空闲）
         List<Map<String, Object>> result = new ArrayList<>();
-        for (BedDO bed : beds) {
+        for (BedDO bed : allBeds) {
             String bedDesc = buildSwapBedPath(bed, roomMap, unitMap, buildingMap);
+            BedOccupancyDO occupancy = bedOccupancyMap.get(bed.getId());
+            boolean isOccupied = occupancy != null;
+            
             Map<String, Object> item = new LinkedHashMap<>();
             item.put("bedId", bed.getId());
             item.put("bedDesc", bedDesc);
             item.put("status", bed.getStatus());
-            item.put("statusName", BedStatusEnum.isVacant(bed.getStatus()) ? "空闲" : "在住");
-            item.put("residentName", bedResidentMap.getOrDefault(bed.getId(), null));
+            item.put("statusName", isOccupied ? "在住" : "空闲");
+            item.put("residentName", isOccupied && occupancy.getResidentId() != null 
+                    ? residentNameMap.getOrDefault(occupancy.getResidentId(), "未知") 
+                    : null);
             item.put("gender", bed.getGender());
             result.add(item);
         }
@@ -555,8 +585,9 @@ public class BedOccupancyServiceImpl implements BedOccupancyService {
     @Transactional(rollbackFor = Exception.class)
     public void swapBed(Long occupancyId, Long targetBedId) {
         BedOccupancyDO currentOccupancy = validateBedOccupancyExists(occupancyId);
-        if (!STATUS_ACTIVE.equals(currentOccupancy.getStatus())) {
-            throw new IllegalArgumentException("只有在住状态才能调换床位");
+        // 允许在住或暂离状态调换床位
+        if (!STATUS_ACTIVE.equals(currentOccupancy.getStatus()) && !STATUS_TEMPORARY_LEAVE.equals(currentOccupancy.getStatus())) {
+            throw new IllegalArgumentException("只有在住或暂离状态才能调换床位");
         }
         
         Long currentBedId = currentOccupancy.getBedId();
@@ -610,12 +641,14 @@ public class BedOccupancyServiceImpl implements BedOccupancyService {
             bedOccupancyMapper.updateById(currentOccupancy);
             
         } else {
-            // 情况2：目标床位有人住，交换
-            // 查找目标床位的占用记录
+            // 情况 2：目标床位有人住，交换
+            // 查找目标床位的占用记录（取最新的一条）
             BedOccupancyDO targetOccupancy = bedOccupancyMapper.selectOne(
                     new LambdaQueryWrapper<BedOccupancyDO>()
                             .eq(BedOccupancyDO::getBedId, targetBedId)
                             .eq(BedOccupancyDO::getStatus, STATUS_ACTIVE)
+                            .orderByDesc(BedOccupancyDO::getCreateTime)
+                            .last("LIMIT 1")
             );
             if (targetOccupancy == null) {
                 throw new IllegalArgumentException("目标床位占用记录不存在");

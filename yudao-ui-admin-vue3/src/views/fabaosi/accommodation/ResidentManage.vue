@@ -167,6 +167,9 @@
       <el-form-item label="出生日期" prop="birthDate">
         <el-date-picker v-model="formData.birthDate" type="date" placeholder="请选择出生日期" class="w-100%" />
       </el-form-item>
+      <el-form-item label="籍贯" prop="nativePlace">
+        <el-input v-model="formData.nativePlace" placeholder="请输入籍贯" />
+      </el-form-item>
       <el-form-item label="登记日期" prop="registerDate">
         <el-date-picker v-model="formData.registerDate" type="date" placeholder="请选择登记日期" class="w-100%" />
       </el-form-item>
@@ -258,6 +261,7 @@ const formData = ref<ResidentVO>({
   remark: '',
   registerDate: undefined,
   nation: '',
+  nativePlace: '',
   birthDate: undefined,
   address: '',
   idCardValidity: '',
@@ -286,6 +290,7 @@ const openForm = (type: string, id?: number) => {
       remark: '',
       registerDate: undefined,
       nation: '',
+      nativePlace: '',
       birthDate: undefined,
       address: '',
       idCardValidity: '',

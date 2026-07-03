@@ -23,7 +23,7 @@ public class MessageCreateReqVO {
     @NotBlank(message = "消息内容不能为空")
     private String content;
 
-    @Schema(description = "发送目标：ALL-全部, ACTIVITY-活动人员, SELECTED-指定用户", required = true, example = "ALL")
+    @Schema(description = "发送目标：ALL-全部, ACTIVITY-活动人员, RESIDENT-住宿人员, SELECTED-指定用户", required = true, example = "ALL")
     @NotBlank(message = "发送目标不能为空")
     private String sendTarget;
 

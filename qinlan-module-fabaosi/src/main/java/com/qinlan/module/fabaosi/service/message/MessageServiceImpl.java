@@ -11,11 +11,13 @@ import com.qinlan.module.fabaosi.controller.app.message.vo.AppMessageDetailRespV
 import com.qinlan.module.fabaosi.controller.app.message.vo.AppMessageRespVO;
 import com.qinlan.module.fabaosi.dal.dataobject.activity.ActivityDO;
 import com.qinlan.module.fabaosi.dal.dataobject.appuser.AppUserDO;
+import com.qinlan.module.fabaosi.dal.dataobject.accommodation.ResidentDO;
 import com.qinlan.module.fabaosi.dal.dataobject.formsubmission.FormSubmissionDO;
 import com.qinlan.module.fabaosi.dal.dataobject.message.MessageDO;
 import com.qinlan.module.fabaosi.dal.dataobject.message.MessageUserDO;
 import com.qinlan.module.fabaosi.dal.mysql.activity.ActivityMapper;
 import com.qinlan.module.fabaosi.dal.mysql.appuser.AppUserMapper;
+import com.qinlan.module.fabaosi.dal.mysql.accommodation.ResidentMapper;
 import com.qinlan.module.fabaosi.dal.mysql.formsubmission.FormSubmissionMapper;
 import com.qinlan.module.fabaosi.dal.mysql.message.MessageMapper;
 import com.qinlan.module.fabaosi.dal.mysql.message.MessageUserMapper;
@@ -54,6 +56,9 @@ public class MessageServiceImpl implements MessageService {
 
     @Resource
     private FormSubmissionMapper formSubmissionMapper;
+
+    @Resource
+    private ResidentMapper residentMapper;
 
     @Override
     @Transactional(rollbackFor = Exception.class)
@@ -119,6 +124,12 @@ public class MessageServiceImpl implements MessageService {
                     throw exception(MESSAGE_USERS_REQUIRED);
                 }
                 return reqVO.getSelectedUserIds();
+            case "RESIDENT":
+                // 住宿人员 - selectedUserIds存储的是resident ID，需要转换为app_user ID
+                if (CollUtil.isEmpty(reqVO.getSelectedUserIds())) {
+                    throw exception(MESSAGE_USERS_REQUIRED);
+                }
+                return convertResidentIdsToAppUserIds(reqVO.getSelectedUserIds());
             case "SELECTED":
                 // 指定用户
                 if (CollUtil.isEmpty(reqVO.getSelectedUserIds())) {
@@ -165,6 +176,49 @@ public class MessageServiceImpl implements MessageService {
                 .collect(Collectors.toSet());
 
         return new ArrayList<>(userIds);
+    }
+
+    /**
+     * 将住宿人员ID（resident ID）转换为app_user ID
+     * 通过手机号匹配：resident.phone -> app_user.mobile
+     */
+    private List<Long> convertResidentIdsToAppUserIds(List<Long> residentIds) {
+        if (CollUtil.isEmpty(residentIds)) {
+            return Collections.emptyList();
+        }
+        
+        // 1. 查询住宿人员记录
+        List<ResidentDO> residents = residentMapper.selectBatchIds(residentIds);
+        if (CollUtil.isEmpty(residents)) {
+            return Collections.emptyList();
+        }
+        
+        // 2. 收集所有手机号
+        List<String> phones = residents.stream()
+                .map(ResidentDO::getPhone)
+                .filter(StrUtil::isNotBlank)
+                .distinct()
+                .collect(Collectors.toList());
+        
+        if (CollUtil.isEmpty(phones)) {
+            log.warn("[消息] 住宿人员均无手机号，无法转换为app_user");
+            return Collections.emptyList();
+        }
+        
+        // 3. 根据手机号查询对应的app_user
+        List<AppUserDO> appUsers = appUserMapper.selectList(
+                com.baomidou.mybatisplus.core.toolkit.Wrappers.<AppUserDO>lambdaQuery()
+                        .in(AppUserDO::getMobile, phones)
+        );
+        
+        List<Long> appUserIds = appUsers.stream()
+                .map(AppUserDO::getId)
+                .collect(Collectors.toList());
+        
+        log.info("[消息] 住宿人员转app_user: residentIds={}, phones={}, appUserIds={}", 
+                residentIds.size(), phones.size(), appUserIds.size());
+        
+        return appUserIds;
     }
 
     @Override

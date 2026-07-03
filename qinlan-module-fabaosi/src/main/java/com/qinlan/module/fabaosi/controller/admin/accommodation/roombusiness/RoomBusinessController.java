@@ -124,8 +124,8 @@ public class RoomBusinessController {
     })
     @PreAuthorize("@ss.hasPermission('fabaosi:accommodation:room-business:query')")
     public CommonResult<List<Map<String, Object>>> getAvailableBeds(
-            @RequestParam("startDate") @DateTimeFormat(pattern = "yyyy-MM-dd HH:mm:ss") LocalDateTime startDate,
-            @RequestParam("endDate") @DateTimeFormat(pattern = "yyyy-MM-dd HH:mm:ss") LocalDateTime endDate,
+            @RequestParam("startDate") LocalDateTime startDate,
+            @RequestParam("endDate") LocalDateTime endDate,
             @RequestParam(value = "gender", required = false) String gender) {
         return success(roomBusinessService.getAvailableBeds(startDate, endDate, gender));
     }
@@ -143,8 +143,8 @@ public class RoomBusinessController {
     @PreAuthorize("@ss.hasPermission('fabaosi:accommodation:room-business:operate')")
     public CommonResult<Boolean> reserveBed(
             @RequestParam("bedId") Long bedId,
-            @RequestParam("startDate") @DateTimeFormat(pattern = "yyyy-MM-dd HH:mm:ss") LocalDateTime startDate,
-            @RequestParam("endDate") @DateTimeFormat(pattern = "yyyy-MM-dd HH:mm:ss") LocalDateTime endDate,
+            @RequestParam("startDate") LocalDateTime startDate,
+            @RequestParam("endDate") LocalDateTime endDate,
             @RequestParam(value = "residentName", required = false) String residentName,
             @RequestParam("residentGender") String residentGender,
             @RequestParam(value = "remark", required = false) String remark) {

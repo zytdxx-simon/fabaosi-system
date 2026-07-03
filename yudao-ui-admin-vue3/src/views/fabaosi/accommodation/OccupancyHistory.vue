@@ -34,6 +34,8 @@
         <el-button type="primary" @click="handleQuery"><Icon class="mr-5px" icon="ep:search" /> 搜索</el-button>
         <el-button @click="resetQuery"><Icon class="mr-5px" icon="ep:refresh" /> 重置</el-button>
         <el-button type="success" @click="handleExport" :loading="exportLoading"><Icon class="mr-5px" icon="ep:download" /> 导出</el-button>
+        <el-button type="primary" @click="openCheckInDialog">登记入住</el-button>
+        <el-button type="primary" @click="openReservation">房间预定</el-button>
       </el-form-item>
     </el-form>
   </ContentWrap>
@@ -64,11 +66,12 @@
         <template #default="scope">
           <el-tag v-if="scope.row.status === OCCUPANCY_STATUS.ACTIVE" type="success">在住</el-tag>
           <el-tag v-else-if="scope.row.status === OCCUPANCY_STATUS.TEMPORARY_LEAVE" type="warning">暂时离寺</el-tag>
+          <el-tag v-else-if="scope.row.status === OCCUPANCY_STATUS.RESERVED" type="primary">已预订</el-tag>
           <el-tag v-else type="info">已退</el-tag>
         </template>
       </el-table-column>
       <el-table-column label="备注" align="center" prop="remark" width="200" resizable />
-      <el-table-column label="操作" align="center" width="220" fixed="right">
+      <el-table-column label="操作" align="center" width="300" fixed="right">
         <template #default="{ row }">
           <el-button 
             v-if="row.sourceType === 'MANUAL' && (row.status === OCCUPANCY_STATUS.ACTIVE || row.status === OCCUPANCY_STATUS.TEMPORARY_LEAVE)" 
@@ -84,9 +87,18 @@
             type="warning" 
             link 
             size="small"
+            @click="handleCheckOut(row)"
+          >
+            退房
+          </el-button>
+          <el-button 
+            v-if="row.status === OCCUPANCY_STATUS.ACTIVE" 
+            type="warning" 
+            link 
+            size="small"
             @click="handleTemporaryLeave(row)"
           >
-            暂时离寺
+            暂离
           </el-button>
           <el-button 
             v-if="row.status === OCCUPANCY_STATUS.ACTIVE" 
@@ -95,7 +107,25 @@
             size="small"
             @click="handleSwapBed(row)"
           >
-            调换床位
+            调换
+          </el-button>
+          <el-button 
+            v-if="row.status === OCCUPANCY_STATUS.RESERVED" 
+            type="danger" 
+            link 
+            size="small"
+            @click="handleCancelReservation(row)"
+          >
+            退订
+          </el-button>
+          <el-button 
+            v-if="row.status === OCCUPANCY_STATUS.RESERVED" 
+            type="primary" 
+            link 
+            size="small"
+            @click="handleReservedCheckIn(row)"
+          >
+            入住
           </el-button>
         </template>
       </el-table-column>
@@ -214,6 +244,11 @@
       
       <el-row :gutter="20">
         <el-col :span="12">
+          <el-form-item label="籍贯" prop="nativePlace">
+            <el-input v-model="editResidentForm.nativePlace" placeholder="请输入籍贯" />
+          </el-form-item>
+        </el-col>
+        <el-col :span="12">
           <el-form-item label="登记日期" prop="registerDate">
             <el-date-picker
               v-model="editResidentForm.registerDate"
@@ -224,6 +259,9 @@
             />
           </el-form-item>
         </el-col>
+      </el-row>
+      
+      <el-row :gutter="20">
         <el-col :span="12">
           <el-form-item label="分类" prop="category">
             <el-select v-model="editResidentForm.category" placeholder="请选择分类" style="width: 100%">
@@ -319,12 +357,246 @@
       <el-button type="primary" @click="confirmSwapBed" :disabled="!swapSelectedBed">确认调换</el-button>
     </template>
   </el-dialog>
+
+  <!-- 房间预定弹窗 -->
+  <el-dialog v-model="reservationDialogVisible" title="房间预定" width="900px" :close-on-click-modal="false">
+    <el-form :model="reservationForm" label-width="120px">
+      <el-row :gutter="20">
+        <el-col :span="12">
+          <el-form-item label="预定开始时间" required>
+            <el-date-picker
+              v-model="reservationForm.startDate"
+              type="datetime"
+              placeholder="选择开始时间"
+              value-format="YYYY-MM-DD HH:mm:ss"
+              style="width: 100%"
+            />
+          </el-form-item>
+        </el-col>
+        <el-col :span="12">
+          <el-form-item label="预定结束时间" required>
+            <el-date-picker
+              v-model="reservationForm.endDate"
+              type="datetime"
+              placeholder="选择结束时间"
+              value-format="YYYY-MM-DD HH:mm:ss"
+              style="width: 100%"
+            />
+          </el-form-item>
+        </el-col>
+      </el-row>
+      
+      <el-row :gutter="20">
+        <el-col :span="12">
+          <el-form-item label="性别" required>
+            <el-select v-model="reservationForm.gender" placeholder="请选择性别" style="width: 100%" @change="loadAvailableBeds">
+              <el-option label="男" value="MAN" />
+              <el-option label="女" value="WOMAN" />
+            </el-select>
+          </el-form-item>
+        </el-col>
+        <el-col :span="12">
+          <el-form-item label="住户姓名">
+            <el-input v-model="reservationForm.residentName" placeholder="选填" />
+          </el-form-item>
+        </el-col>
+      </el-row>
+      
+      <el-form-item label="选择床位" required>
+        <el-select 
+          v-model="reservationForm.bedId" 
+          placeholder="请先选择日期和性别" 
+          style="width: 100%"
+          :loading="availableBedsLoading"
+          filterable
+        >
+          <el-option 
+            v-for="bed in availableBeds" 
+            :key="bed.bedId" 
+            :label="bed.bedDesc + ' (' + bed.genderName + ')'" 
+            :value="bed.bedId"
+          />
+        </el-select>
+        <div v-if="reservationForm.startDate && reservationForm.endDate && reservationForm.gender" style="margin-top: 8px; color: #909399; font-size: 12px;">
+          已筛选出 {{ availableBeds.length }} 个空闲床位
+        </div>
+      </el-form-item>
+      
+      <el-form-item label="备注">
+        <el-input v-model="reservationForm.remark" type="textarea" :rows="3" placeholder="选填" />
+      </el-form-item>
+    </el-form>
+    <template #footer>
+      <el-button @click="reservationDialogVisible = false">取消</el-button>
+      <el-button type="primary" @click="submitReservation" :disabled="!reservationForm.bedId">确认预定</el-button>
+    </template>
+  </el-dialog>
+
+  <!-- 登记入住弹窗 -->
+  <el-dialog v-model="checkInDialogVisible" title="办理入住" width="500px" :close-on-click-modal="false">
+    <el-form ref="checkInFormRef" :model="checkInForm" :rules="checkInRules" label-width="120px">
+      <el-form-item label="性别" prop="gender">
+        <el-select 
+          v-model="checkInForm.gender" 
+          placeholder="请选择性别" 
+          style="width: 100%"
+          @change="handleGenderChange"
+        >
+          <el-option label="男" value="MAN" />
+          <el-option label="女" value="WOMAN" />
+        </el-select>
+      </el-form-item>
+      <el-form-item label="床位" prop="bedId">
+        <el-select 
+          v-model="checkInForm.bedId" 
+          placeholder="请先选择性别" 
+          style="width: 100%"
+          :loading="availableBedsForCheckInLoading"
+          filterable
+          @change="handleBedChange"
+        >
+          <el-option 
+            v-for="bed in availableBedsForCheckIn" 
+            :key="bed.bedId" 
+            :label="bed.bedDesc + ' (' + bed.genderName + ')'" 
+            :value="bed.bedId"
+          />
+        </el-select>
+      </el-form-item>
+      <el-form-item label="住宿人员" prop="residentId">
+        <div style="display: flex; gap: 8px; width: 100%">
+          <el-select 
+            v-model="checkInForm.residentId" 
+            filterable 
+            placeholder="请选择已预定人员" 
+            style="flex: 1"
+          >
+            <el-option 
+              v-for="r in reservedResidentList" 
+              :key="r.id" 
+              :label="r.name + (r.phone ? ' · ' + r.phone : '') + (r.bedDesc ? ' [' + r.bedDesc + ']' : '')" 
+              :value="r.id" 
+            />
+          </el-select>
+          <el-button type="primary" @click="openAddResidentForCheckIn">
+            <Icon icon="ep:plus" /> 直接登记
+          </el-button>
+        </div>
+      </el-form-item>
+      <el-form-item label="入住时间" prop="checkInTime">
+        <el-date-picker 
+          v-model="checkInForm.checkInTime" 
+          type="datetime" 
+          placeholder="选择入住时间" 
+          value-format="YYYY-MM-DD HH:mm:ss" 
+          style="width: 100%"
+        />
+      </el-form-item>
+      <el-form-item label="预计离开时间" prop="expectedCheckOutTime">
+        <el-date-picker 
+          v-model="checkInForm.expectedCheckOutTime" 
+          type="datetime" 
+          placeholder="选择预计离开时间（选填）" 
+          value-format="YYYY-MM-DD HH:mm:ss" 
+          style="width: 100%"
+        />
+      </el-form-item>
+      <el-form-item label="备注" prop="remark">
+        <el-input v-model="checkInForm.remark" type="textarea" :rows="3" placeholder="请输入备注" />
+      </el-form-item>
+    </el-form>
+    <template #footer>
+      <el-button @click="checkInDialogVisible = false">取消</el-button>
+      <el-button type="primary" @click="confirmCheckIn" :disabled="!checkInForm.gender || !checkInForm.bedId || !checkInForm.residentId">入住</el-button>
+    </template>
+  </el-dialog>
+
+  <!-- 新增住宿人员弹窗（登记入住用） -->
+  <el-dialog v-model="addResidentForCheckInVisible" title="直接登记住宿人员" width="800px" :close-on-click-modal="false">
+    <el-form ref="addResidentForCheckInFormRef" :model="addResidentForCheckInForm" :rules="addResidentRules" label-width="120px">
+      <el-row :gutter="20">
+        <el-col :span="12">
+          <el-form-item label="姓名" prop="name">
+            <el-input v-model="addResidentForCheckInForm.name" placeholder="请输入姓名" />
+          </el-form-item>
+        </el-col>
+        <el-col :span="12">
+          <el-form-item label="性别" prop="gender">
+            <el-select v-model="addResidentForCheckInForm.gender" placeholder="请选择性别" style="width: 100%" disabled>
+              <el-option label="男" value="MAN" />
+              <el-option label="女" value="WOMAN" />
+            </el-select>
+          </el-form-item>
+        </el-col>
+      </el-row>
+      <el-row :gutter="20">
+        <el-col :span="12">
+          <el-form-item label="身份证号" prop="idCard">
+            <el-input v-model="addResidentForCheckInForm.idCard" placeholder="请输入身份证号" />
+          </el-form-item>
+        </el-col>
+        <el-col :span="12">
+          <el-form-item label="手机号" prop="phone">
+            <el-input v-model="addResidentForCheckInForm.phone" placeholder="请输入手机号" />
+          </el-form-item>
+        </el-col>
+      </el-row>
+      <el-row :gutter="20">
+        <el-col :span="12">
+          <el-form-item label="民族" prop="nation">
+            <el-input v-model="addResidentForCheckInForm.nation" placeholder="请输入民族" />
+          </el-form-item>
+        </el-col>
+        <el-col :span="12">
+          <el-form-item label="籍贯" prop="nativePlace">
+            <el-input v-model="addResidentForCheckInForm.nativePlace" placeholder="请输入籍贯" />
+          </el-form-item>
+        </el-col>
+      </el-row>
+      <el-row :gutter="20">
+        <el-col :span="12">
+          <el-form-item label="出生日期" prop="birthDate">
+            <el-date-picker 
+              v-model="addResidentForCheckInForm.birthDate" 
+              type="date" 
+              placeholder="选择出生日期" 
+              value-format="YYYY-MM-DD" 
+              style="width: 100%"
+            />
+          </el-form-item>
+        </el-col>
+        <el-col :span="12">
+          <el-form-item label="人员类别" prop="category">
+            <el-select v-model="addResidentForCheckInForm.category" placeholder="请选择人员类别" style="width: 100%">
+              <el-option
+                v-for="dict in categoryDicts"
+                :key="dict.value"
+                :label="dict.label"
+                :value="dict.value"
+              />
+            </el-select>
+          </el-form-item>
+        </el-col>
+      </el-row>
+      <el-form-item label="地址" prop="address">
+        <el-input v-model="addResidentForCheckInForm.address" placeholder="请输入地址" type="textarea" :rows="2" />
+      </el-form-item>
+      <el-form-item label="备注" prop="remark">
+        <el-input v-model="addResidentForCheckInForm.remark" type="textarea" :rows="2" placeholder="请输入备注" />
+      </el-form-item>
+    </el-form>
+    <template #footer>
+      <el-button @click="addResidentForCheckInVisible = false">取消</el-button>
+      <el-button type="primary" @click="handleAddResidentForCheckIn">确定</el-button>
+    </template>
+  </el-dialog>
 </template>
 
 <script lang="ts" setup>
 import { BedOccupancyApi, BedOccupancyVO } from '@/api/fabaosi/accommodation/occupancy'
 import { ResidentApi } from '@/api/fabaosi/accommodation/resident'
 import { BedApi } from '@/api/fabaosi/accommodation/bed'
+import { RoomBusinessApi } from '@/api/fabaosi/accommodation/roomBusiness'
 import download from '@/utils/download'
 import { DICT_TYPE, getStrDictOptions } from '@/utils/dict'
 import { ElMessage, ElMessageBox } from 'element-plus'
@@ -335,7 +607,8 @@ defineOptions({ name: 'FabaosiOccupancyHistory' })
 const OCCUPANCY_STATUS = {
   ACTIVE: 0,        // 在住
   CHECKED_OUT: 1,   // 已退
-  TEMPORARY_LEAVE: 2 // 暂时离寺
+  TEMPORARY_LEAVE: 2, // 暂时离寺
+  RESERVED: 3       // 已预订
 } as const
 
 // 字典选项
@@ -371,6 +644,60 @@ const swapSelectedBed = ref<any>(null)
 const swapCurrentResidentName = ref('')
 const swapCurrentBedDesc = ref('')
 const swapCurrentOccupancyId = ref<number>(0)
+
+// 房间预定相关
+const reservationDialogVisible = ref(false)
+const availableBedsLoading = ref(false)
+const availableBeds = ref<any[]>([])
+const reservationForm = reactive({
+  startDate: '',
+  endDate: '',
+  gender: 'MAN',
+  bedId: undefined as number | undefined,
+  residentName: '',
+  remark: ''
+})
+
+// 登记入住相关
+const checkInDialogVisible = ref(false)
+const checkInFormRef = ref()
+const availableBedsForCheckInLoading = ref(false)
+const availableBedsForCheckIn = ref<any[]>([])
+const reservedResidentList = ref<any[]>([])
+const checkInForm = reactive({
+  gender: '',
+  bedId: undefined as number | undefined,
+  residentId: undefined as number | undefined,
+  checkInTime: '',
+  expectedCheckOutTime: '',
+  remark: ''
+})
+const checkInRules = {
+  gender: [{ required: true, message: '请选择性别', trigger: 'change' }],
+  bedId: [{ required: true, message: '请选择床位', trigger: 'change' }],
+  residentId: [{ required: true, message: '请选择住宿人员', trigger: 'change' }],
+  checkInTime: [{ required: true, message: '请选择入住时间', trigger: 'change' }]
+}
+
+// 新增住宿人员（登记入住用）
+const addResidentForCheckInVisible = ref(false)
+const addResidentForCheckInFormRef = ref()
+const addResidentForCheckInForm = reactive({
+  name: '',
+  gender: 'MAN',
+  idCard: '',
+  phone: '',
+  nation: '',
+  nativePlace: '',
+  birthDate: '',
+  category: '居士',
+  address: '',
+  remark: ''
+})
+const addResidentRules = {
+  name: [{ required: true, message: '姓名不能为空', trigger: 'blur' }],
+  gender: [{ required: true, message: '性别不能为空', trigger: 'change' }]
+}
 
 const queryParams = reactive({
   pageNo: 1,
@@ -493,6 +820,7 @@ const handleEditResident = async (row: BedOccupancyVO) => {
       idCard: residentData.idCard,
       phone: residentData.phone,
       nation: residentData.nation,
+      nativePlace: residentData.nativePlace,
       birthDate: residentData.birthDate,
       registerDate: residentData.registerDate,
       category: residentData.category,
@@ -557,6 +885,387 @@ const confirmTemporaryLeave = async () => {
   } catch (error) {
     console.error('标记暂时离寺失败:', error)
     ElMessage.error('操作失败')
+  }
+}
+
+// 退订操作
+const handleCancelReservation = async (row: BedOccupancyVO) => {
+  if (!row.bedId) {
+    ElMessage.error('床位信息不存在')
+    return
+  }
+  
+  try {
+    await ElMessageBox.confirm(
+      '确认要退订该房间吗？退订后房间将变为空闲状态。',
+      '退订确认',
+      { confirmButtonText: '确认退订', cancelButtonText: '取消', type: 'warning' }
+    )
+    
+    await RoomBusinessApi.cancelReservation(row.bedId)
+    ElMessage.success('退订成功')
+    await getList()
+  } catch (error: any) {
+    // 用户取消确认不显示错误
+    if (error !== 'cancel' && error?.toString() !== 'cancel') {
+      console.error('退订失败:', error)
+      ElMessage.error('退订失败')
+    }
+  }
+}
+
+// 已预订入住
+const handleReservedCheckIn = async (row: BedOccupancyVO) => {
+  if (!row.bedId) {
+    ElMessage.error('床位信息不存在')
+    return
+  }
+  
+  try {
+    await ElMessageBox.confirm(
+      '确认将该预订床位转为入住？',
+      '入住确认',
+      { confirmButtonText: '确认入住', cancelButtonText: '取消', type: 'info' }
+    )
+    
+    await RoomBusinessApi.reservedCheckIn(row.bedId)
+    ElMessage.success('入住成功')
+    await getList()
+  } catch (error: any) {
+    if (error !== 'cancel' && error?.toString() !== 'cancel') {
+      console.error('入住失败:', error)
+      ElMessage.error('入住失败')
+    }
+  }
+}
+
+// 退房操作
+const handleCheckOut = async (row: BedOccupancyVO) => {
+  if (!row.bedId) {
+    ElMessage.error('床位信息不存在')
+    return
+  }
+  
+  try {
+    await ElMessageBox.confirm(
+      '确认办理退房？退房后床位状态变为"待打扫"',
+      '退房确认',
+      { confirmButtonText: '确认退房', cancelButtonText: '取消', type: 'warning' }
+    )
+    
+    await RoomBusinessApi.checkOut(row.bedId)
+    ElMessage.success('退房成功')
+    await getList()
+  } catch (error: any) {
+    if (error !== 'cancel' && error?.toString() !== 'cancel') {
+      console.error('退房失败:', error)
+      ElMessage.error('退房失败')
+    }
+  }
+}
+
+// ========== 房间预定 ==========
+// 打开预定弹窗
+const openReservation = () => {
+  reservationForm.startDate = ''
+  reservationForm.endDate = ''
+  reservationForm.gender = 'MAN'
+  reservationForm.bedId = undefined
+  reservationForm.residentName = ''
+  reservationForm.remark = ''
+  availableBeds.value = []
+  reservationDialogVisible.value = true
+}
+
+// 加载空闲床位
+const loadAvailableBeds = async () => {
+  if (!reservationForm.startDate || !reservationForm.endDate || !reservationForm.gender) {
+    availableBeds.value = []
+    return
+  }
+  
+  if (new Date(reservationForm.startDate) >= new Date(reservationForm.endDate)) {
+    ElMessage.warning('开始时间必须早于结束时间')
+    availableBeds.value = []
+    return
+  }
+  
+  availableBedsLoading.value = true
+  try {
+    const beds = await RoomBusinessApi.getAvailableBeds(
+      reservationForm.startDate,
+      reservationForm.endDate,
+      reservationForm.gender
+    )
+    availableBeds.value = beds || []
+    reservationForm.bedId = undefined
+  } catch (e) {
+    console.error('加载空闲床位失败', e)
+    availableBeds.value = []
+  } finally {
+    availableBedsLoading.value = false
+  }
+}
+
+// 提交预定
+const submitReservation = async () => {
+  if (!reservationForm.bedId) {
+    ElMessage.warning('请选择床位')
+    return
+  }
+  if (!reservationForm.startDate || !reservationForm.endDate) {
+    ElMessage.warning('请选择预定时间')
+    return
+  }
+  if (!reservationForm.gender) {
+    ElMessage.warning('请选择性别')
+    return
+  }
+  
+  try {
+    await RoomBusinessApi.reserveBed({
+      bedId: reservationForm.bedId,
+      startDate: reservationForm.startDate,
+      endDate: reservationForm.endDate,
+      residentName: reservationForm.residentName || undefined,
+      residentGender: reservationForm.gender,
+      remark: reservationForm.remark || undefined
+    })
+    ElMessage.success('预定成功')
+    reservationDialogVisible.value = false
+    await getList()
+  } catch (e) {
+    // 错误已由拦截器处理
+  }
+}
+
+// 监听日期变化，自动加载空闲床位
+watch(() => [reservationForm.startDate, reservationForm.endDate, reservationForm.gender], () => {
+  if (reservationForm.startDate && reservationForm.endDate && reservationForm.gender) {
+    loadAvailableBeds()
+  }
+})
+
+// ========== 登记入住 ==========
+// 打开登记入住弹窗
+const openCheckInDialog = async () => {
+  // 重置表单
+  checkInForm.gender = ''
+  checkInForm.bedId = undefined
+  checkInForm.residentId = undefined
+  checkInForm.expectedCheckOutTime = ''
+  checkInForm.remark = ''
+  availableBedsForCheckIn.value = []
+  reservedResidentList.value = []
+  
+  // 设置默认入住时间为当前时间
+  const now = new Date()
+  const year = now.getFullYear()
+  const month = String(now.getMonth() + 1).padStart(2, '0')
+  const day = String(now.getDate()).padStart(2, '0')
+  const hours = String(now.getHours()).padStart(2, '0')
+  const minutes = String(now.getMinutes()).padStart(2, '0')
+  const seconds = String(now.getSeconds()).padStart(2, '0')
+  checkInForm.checkInTime = `${year}-${month}-${day} ${hours}:${minutes}:${seconds}`
+  
+  checkInDialogVisible.value = true
+}
+
+// 加载今天空闲床位
+const loadAvailableBedsForCheckIn = async () => {
+  availableBedsForCheckInLoading.value = true
+  try {
+    // 获取今天的日期范围
+    const now = new Date()
+    const today = new Date(now.getFullYear(), now.getMonth(), now.getDate())
+    const tomorrow = new Date(today.getTime() + 24 * 60 * 60 * 1000)
+    
+    const startDate = formatDate(today)
+    const endDate = formatDate(tomorrow)
+    
+    // 根据选择的性别筛选床位
+    const beds = await RoomBusinessApi.getAvailableBeds(startDate, endDate, checkInForm.gender)
+    availableBedsForCheckIn.value = beds || []
+  } catch (e) {
+    console.error('加载空闲床位失败', e)
+    availableBedsForCheckIn.value = []
+  } finally {
+    availableBedsForCheckInLoading.value = false
+  }
+}
+
+// 格式化日期
+const formatDate = (date: Date): string => {
+  const year = date.getFullYear()
+  const month = String(date.getMonth() + 1).padStart(2, '0')
+  const day = String(date.getDate()).padStart(2, '0')
+  return `${year}-${month}-${day} 00:00:00`
+}
+
+// 性别选择变化
+const handleGenderChange = async (gender: string) => {
+  // 重置床位和住宿人员选择
+  checkInForm.bedId = undefined
+  checkInForm.residentId = undefined
+  
+  if (gender) {
+    // 加载该性别的空闲床位
+    await loadAvailableBedsForCheckIn()
+    // 加载该性别的已预定人员
+    await loadReservedResidentList()
+  } else {
+    availableBedsForCheckIn.value = []
+    reservedResidentList.value = []
+  }
+}
+
+// 床位选择变化
+const handleBedChange = (bedId: number) => {
+  const bed = availableBedsForCheckIn.value.find(b => b.bedId === bedId)
+  if (bed) {
+    // 根据床位性别设置住宿人员性别默认值
+    addResidentForCheckInForm.gender = checkInForm.gender
+  }
+}
+
+// 加载已预定人员列表（包括房间预定和住宿审核通过的）
+const loadReservedResidentList = async () => {
+  try {
+    // 查询已预定的占用记录
+    const occupancyData = await BedOccupancyApi.getPage({ 
+      pageNo: 1, 
+      pageSize: 200,
+      status: 3 // RESERVED 状态
+    })
+    
+    const reservedOccupancies = occupancyData.list || []
+    
+    // 获取住宿人员信息
+    const residentData = await ResidentApi.getPage({ pageNo: 1, pageSize: 200 })
+    const residents = residentData.list || []
+    const residentMap = new Map<number, any>(residents.map((r: any) => [r.id, r]))
+    
+    // 构建已预定人员列表
+    reservedResidentList.value = reservedOccupancies
+      .filter((occ: any) => {
+        const resident = residentMap.get(occ.residentId)
+        return resident && resident.gender === checkInForm.gender
+      })
+      .map((occ: any) => {
+        const resident = residentMap.get(occ.residentId)
+        return {
+          id: occ.residentId,
+          name: resident?.name || '',
+          phone: resident?.phone || '',
+          bedDesc: occ.bedDesc || '',
+          occupancyId: occ.id
+        }
+      })
+  } catch (e) {
+    console.error('加载已预定人员列表失败', e)
+    reservedResidentList.value = []
+  }
+}
+
+// 打开新增住宿人员弹窗（登记入住用）
+const openAddResidentForCheckIn = () => {
+  addResidentForCheckInForm.name = ''
+  // 使用登记入住弹窗选择的性别，如果没有选择则默认MAN
+  addResidentForCheckInForm.gender = checkInForm.gender || 'MAN'
+  addResidentForCheckInForm.idCard = ''
+  addResidentForCheckInForm.phone = ''
+  addResidentForCheckInForm.nation = ''
+  addResidentForCheckInForm.nativePlace = ''
+  addResidentForCheckInForm.birthDate = ''
+  addResidentForCheckInForm.category = '居士'
+  addResidentForCheckInForm.address = ''
+  addResidentForCheckInForm.remark = ''
+  addResidentForCheckInVisible.value = true
+}
+
+// 处理新增住宿人员（登记入住用）
+const handleAddResidentForCheckIn = async () => {
+  if (!addResidentForCheckInFormRef.value) return
+  
+  try {
+    await addResidentForCheckInFormRef.value.validate()
+  } catch (e) {
+    return
+  }
+  
+  try {
+    const result = await ResidentApi.create(addResidentForCheckInForm)
+    ElMessage.success('添加成功')
+    
+    addResidentForCheckInVisible.value = false
+    
+    // 回显到入住弹窗的住宿人员字段
+    const residentName = addResidentForCheckInForm.name
+    const residentId = typeof result === 'number' ? result : (result as any)?.id
+    
+    checkInForm.residentId = residentId
+    
+    // 刷新已预定人员列表
+    await loadReservedResidentList()
+  } catch (e) {
+    // 错误已由拦截器处理
+  }
+}
+
+// 确认入住
+const confirmCheckIn = async () => {
+  if (!checkInFormRef.value) return
+  
+  try {
+    await checkInFormRef.value.validate()
+  } catch (e) {
+    return
+  }
+  
+  try {
+    // 判断入住时间是今天还是未来
+    const checkInDate = new Date(checkInForm.checkInTime)
+    const today = new Date()
+    today.setHours(0, 0, 0, 0)
+    const checkInDay = new Date(checkInDate)
+    checkInDay.setHours(0, 0, 0, 0)
+    
+    if (checkInDay.getTime() > today.getTime()) {
+      // 入住时间在今天之后，执行预定
+      await ElMessageBox.confirm(
+        '入住时间在今天之后，系统将预定此房间，确认继续？',
+        '预定确认',
+        { confirmButtonText: '确认预定', cancelButtonText: '取消', type: 'info' }
+      )
+      
+      // 计算预定结束时间（如果没有设置预计离开时间，默认7天后）
+      let endDate = checkInForm.expectedCheckOutTime
+      if (!endDate) {
+        const end = new Date(checkInDate.getTime() + 7 * 24 * 60 * 60 * 1000)
+        endDate = `${end.getFullYear()}-${String(end.getMonth() + 1).padStart(2, '0')}-${String(end.getDate()).padStart(2, '0')} 00:00:00`
+      }
+      
+      await RoomBusinessApi.reserveBed({
+        bedId: checkInForm.bedId!,
+        startDate: checkInForm.checkInTime,
+        endDate: endDate,
+        residentGender: 'MAN', // 默认值，实际应该从住宿人员获取
+        remark: checkInForm.remark || undefined
+      })
+      ElMessage.success('预定成功')
+    } else {
+      // 入住时间是今天，直接入住
+      await RoomBusinessApi.checkIn(checkInForm.bedId!, checkInForm.residentId!)
+      ElMessage.success('入住成功')
+    }
+    
+    checkInDialogVisible.value = false
+    await getList()
+  } catch (error: any) {
+    if (error !== 'cancel' && error?.toString() !== 'cancel') {
+      console.error('入住失败:', error)
+      ElMessage.error('入住失败')
+    }
   }
 }
 

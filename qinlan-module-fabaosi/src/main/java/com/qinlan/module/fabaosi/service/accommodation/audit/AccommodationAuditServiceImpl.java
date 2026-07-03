@@ -377,6 +377,13 @@ public class AccommodationAuditServiceImpl implements AccommodationAuditService 
             // 添加床位号
             pathParts.add(bed.getBedNo());
             
+            // 添加铺位信息（如果有上下铺等，不是单一床铺）
+            if (bed.getPosition() != null && 
+                !com.qinlan.module.fabaosi.enums.BedPositionEnum.DEFAULT.equals(bed.getPosition())) {
+                String positionName = com.qinlan.module.fabaosi.enums.BedPositionEnum.getPositionName(bed.getPosition());
+                pathParts.add(positionName);
+            }
+            
             AccommodationAuditRespVO.RoomInfoVO vo = new AccommodationAuditRespVO.RoomInfoVO();
             vo.setId(bed.getId());
             vo.setRoomNo(bed.getBedNo());
@@ -471,16 +478,13 @@ public class AccommodationAuditServiceImpl implements AccommodationAuditService 
         respVO.setValueMap(valueMap);
 
         // 提取姓名和手机号
-        log.info("开始提取住宿申请ID={} 的姓名和手机号，共{}个字段", submission.getId(), values.size());
         for (FormSubmissionValueDO value : values) {
             String fieldCode = value.getFieldCode();
-            log.info("字段code: [{}], value: [{}]", fieldCode, value.getValueString());
             
             // 匹配姓名字段（zhusuname、name或包含name的字段）
             if (fieldCode != null && (fieldCode.equals("zhusuname") || 
                     fieldCode.toLowerCase().contains("name"))) {
                 respVO.setName(value.getValueString());
-                log.info("✓ 找到姓名: {}", value.getValueString());
             }
             // 匹配手机号字段（mobile、phone、shouji、手机等）
             else if (fieldCode != null && (fieldCode.equalsIgnoreCase("mobile") ||
@@ -494,7 +498,6 @@ public class AccommodationAuditServiceImpl implements AccommodationAuditService 
                     phoneValue = value.getValueNumber().longValue() + "";
                 }
                 respVO.setPhone(phoneValue);
-                log.info("✓ 找到手机号: {}", phoneValue);
             }
             // 提取性别字段（gender、sex、xingbie、性别等）
             else if (fieldCode != null && (fieldCode.equalsIgnoreCase("gender") ||
@@ -510,7 +513,6 @@ public class AccommodationAuditServiceImpl implements AccommodationAuditService 
                 } else if (genderValue != null) {
                     respVO.setGender(genderValue.toUpperCase());
                 }
-                log.info("✓ 找到性别: {} -> {}", genderValue, respVO.getGender());
             }
             // 提取入住开始时间
             else if (fieldCode != null && fieldCode.equalsIgnoreCase("livebegindate")) {
@@ -520,14 +522,6 @@ public class AccommodationAuditServiceImpl implements AccommodationAuditService 
             else if (fieldCode != null && fieldCode.equalsIgnoreCase("ruzhuenddate")) {
                 respVO.setLiveEndDate(value.getValueString());
             }
-        }
-        
-        // 如果没有找到姓名或手机号，记录警告
-        if (respVO.getName() == null || respVO.getPhone() == null) {
-            log.warn("住宿申请ID={} 未能提取姓名或手机号, 当前name={}, phone={}", 
-                    submission.getId(), respVO.getName(), respVO.getPhone());
-        } else {
-            log.info("✓ 成功提取 - 姓名: {}, 手机号: {}", respVO.getName(), respVO.getPhone());
         }
 
         // 查询表单名称

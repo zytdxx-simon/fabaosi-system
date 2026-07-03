@@ -14,6 +14,7 @@
         <el-select v-model="queryParams.sendTarget" placeholder="全部" clearable class="!w-150px">
           <el-option label="全部人员" value="ALL" />
           <el-option label="活动人员" value="ACTIVITY" />
+          <el-option label="住宿人员" value="RESIDENT" />
           <el-option label="指定用户" value="SELECTED" />
         </el-select>
       </el-form-item>
@@ -44,6 +45,7 @@
         <template #default="scope">
           <el-tag v-if="scope.row.sendTarget === 'ALL'" type="info">全部人员</el-tag>
           <el-tag v-else-if="scope.row.sendTarget === 'ACTIVITY'" type="warning">活动人员</el-tag>
+          <el-tag v-else-if="scope.row.sendTarget === 'RESIDENT'" type="danger">住宿人员</el-tag>
           <el-tag v-else type="success">指定用户</el-tag>
         </template>
       </el-table-column>
@@ -88,6 +90,7 @@
         <el-radio-group v-model="formData.sendTarget" @change="handleSendTargetChange">
           <el-radio label="ALL">全部人员</el-radio>
           <el-radio label="ACTIVITY">活动报名人员</el-radio>
+          <el-radio label="RESIDENT">住宿人员</el-radio>
           <el-radio label="SELECTED">指定用户</el-radio>
         </el-radio-group>
       </el-form-item>
@@ -99,8 +102,8 @@
         </el-select>
       </el-form-item>
 
-      <!-- 选择用户 - 活动报名人员和指定用户都需要 -->
-      <el-form-item v-if="(formData.sendTarget === 'ACTIVITY' || formData.sendTarget === 'SELECTED') && !isEdit" label="选择用户" prop="selectedUserIds">
+      <!-- 选择用户 - 活动报名人员、住宿人员和指定用户都需要 -->
+      <el-form-item v-if="(formData.sendTarget === 'ACTIVITY' || formData.sendTarget === 'RESIDENT' || formData.sendTarget === 'SELECTED') && !isEdit" label="选择用户" prop="selectedUserIds">
         <div style="display: flex; align-items: flex-start; gap: 10px; width: 100%;">
           <div style="flex: 1;">
             <el-tag
@@ -120,6 +123,9 @@
         </div>
         <div v-if="formData.sendTarget === 'ACTIVITY'" style="color: #909399; font-size: 12px; margin-top: 5px;">
           已默认选择该活动的所有报名人员，您可以取消或添加其他用户
+        </div>
+        <div v-if="formData.sendTarget === 'RESIDENT'" style="color: #909399; font-size: 12px; margin-top: 5px;">
+          已默认选择所有在住状态的住宿人员，您可以取消或添加其他用户
         </div>
       </el-form-item>
 
@@ -151,7 +157,7 @@
   </el-dialog>
 
   <!-- 用户选择弹窗 -->
-  <el-dialog v-model="userSelectDialogVisible" :title="formData.sendTarget === 'ACTIVITY' ? '选择用户 - 活动报名人员' : '选择用户'" width="1000px" :close-on-click-modal="false">
+  <el-dialog v-model="userSelectDialogVisible" :title="getUserSelectDialogTitle()" width="1000px" :close-on-click-modal="false">
     <div style="margin-bottom: 12px; display: flex; align-items: center; gap: 12px;">
       <el-input v-model="userSearchKeyword" placeholder="请输入姓名、手机号、法名等搜索" clearable @input="debounceSearchUsers" style="flex: 1;">
         <template #prefix><Icon icon="ep:search" /></template>
@@ -173,7 +179,7 @@
       <el-table-column label="法名" prop="nickname" width="90" />
       <el-table-column label="性别" width="60">
         <template #default="scope">
-          <span>{{ scope.row.gender === 'male' ? '男' : scope.row.gender === 'female' ? '女' : '-' }}</span>
+          <span>{{ formatGender(scope.row.gender) }}</span>
         </template>
       </el-table-column>
       <el-table-column label="生日" width="110">
@@ -181,7 +187,8 @@
           <span>{{ formatBirthday(scope.row.birthday) }}</span>
         </template>
       </el-table-column>
-      <el-table-column label="学历" width="90">
+      <el-table-column v-if="formData.sendTarget === 'RESIDENT'" label="床位" prop="liveRoomDesc" min-width="180" show-overflow-tooltip />
+      <el-table-column v-else label="学历" width="90">
         <template #default="scope">
           <span>{{ getEducationLabel(scope.row.education) }}</span>
         </template>
@@ -203,6 +210,7 @@ import { MessageApi, MessageVO, MessageCreateReqVO, MessageUpdateReqVO } from '@
 import { ActivityApi } from '@/api/fabaosi/activity'
 import { getAppUserPage } from '@/api/fabaosi/appuser'
 import { FormSubmissionApi } from '@/api/fabaosi/formsubmission'
+import { ResidentApi } from '@/api/fabaosi/accommodation/resident'
 import { DICT_TYPE, getStrDictOptions, getDictLabel } from '@/utils/dict'
 import { Editor } from '@/components/Editor'
 
@@ -316,17 +324,19 @@ const removeSelectedUser = (uid: number) => {
 }
 
 const openUserSelectDialog = async () => {
-  userSelectTempIds.value = [...formData.selectedUserIds]
+  userSelectTempIds.value = [...(formData.selectedUserIds || [])]
   userSearchKeyword.value = ''
   // 根据发送目标加载不同的用户列表
   if (formData.sendTarget === 'ACTIVITY' && formData.activityId) {
     await loadActivityUsers(formData.activityId)
+  } else if (formData.sendTarget === 'RESIDENT') {
+    await loadResidentUsers()
   } else {
     await loadAllUsers()
   }
   // 设置默认全选
-  if (formData.sendTarget === 'ACTIVITY') {
-    // 活动模式：默认全选活动所有人员
+  if (formData.sendTarget === 'ACTIVITY' || formData.sendTarget === 'RESIDENT') {
+    // 活动/住宿人员模式：默认全选所有人员
     userSelectTempIds.value = [...formData.selectedUserIds]
     isSelectAll.value = userSelectTempIds.value.length === filteredUserList.value.length && filteredUserList.value.length > 0
     isSelectAllIndeterminate.value = userSelectTempIds.value.length > 0 && userSelectTempIds.value.length < filteredUserList.value.length
@@ -419,6 +429,52 @@ const loadActivityUsers = async (activityId: number) => {
     isSelectAllIndeterminate.value = false
   } catch (e) {
     console.error('加载活动报名人员失败', e)
+  }
+}
+
+// 加载在住住宿人员
+const loadResidentUsers = async () => {
+  try {
+    // 获取所有状态为CHECKED_IN的住宿人员
+    const data = await ResidentApi.getPage({ pageNo: 1, pageSize: 200, status: 'CHECKED_IN' })
+    const residents = data.list || []
+    
+    // 将住宿人员转换为用户列表格式（使用负数ID表示住宿人员，以区分app_user）
+    // 但实际发送时需要通过后端转换为app_user ID
+    userList.value = residents.map((r: any) => ({
+      id: r.id, // 使用resident ID
+      name: r.name || '',
+      mobile: r.phone || '',
+      nickname: '',
+      gender: r.gender || '',
+      birthday: r.birthDate || '',
+      education: '',
+      address: r.address || '',
+      liveRoomDesc: r.liveRoomDesc || '' // 床位描述
+    }))
+    
+    // 构建用户信息缓存
+    userList.value.forEach((u: any) => {
+      userInfoMap.value[u.id] = { 
+        name: u.name, 
+        mobile: u.mobile, 
+        nickname: u.nickname, 
+        gender: u.gender, 
+        birthday: u.birthday, 
+        education: u.education, 
+        address: u.address 
+      }
+    })
+    filteredUserList.value = [...userList.value]
+    
+    // 默认全选
+    const loadedIds = userList.value.map((u: any) => u.id)
+    formData.selectedUserIds = [...loadedIds]
+    userSelectTempIds.value = [...loadedIds]
+    isSelectAll.value = loadedIds.length > 0
+    isSelectAllIndeterminate.value = false
+  } catch (e) {
+    console.error('加载在住住宿人员失败', e)
   }
 }
 
@@ -540,11 +596,15 @@ const openEditDialog = async (row: MessageVO) => {
   dialogVisible.value = true
 }
 
-const handleSendTargetChange = (val: string) => {
+const handleSendTargetChange = async (val: string) => {
   if (val === 'ACTIVITY') {
     loadActivityList()
     formData.selectedUserIds = []
     formData.activityId = undefined
+  } else if (val === 'RESIDENT') {
+    formData.activityId = undefined
+    // 自动加载在住住宿人员
+    await loadResidentUsers()
   } else if (val === 'SELECTED') {
     formData.activityId = undefined
     formData.selectedUserIds = []
@@ -666,6 +726,21 @@ const formatBirthday = (birthday: any): string => {
 const getEducationLabel = (education: string | undefined | null): string => {
   if (!education) return '-'
   return getDictLabel('fabaosi_education', education) || education
+}
+
+// 格式化性别显示
+const formatGender = (gender: string | undefined | null): string => {
+  if (!gender) return '-'
+  if (gender === 'male' || gender === 'MAN') return '男'
+  if (gender === 'female' || gender === 'WOMAN') return '女'
+  return gender
+}
+
+// 获取用户选择弹窗标题
+const getUserSelectDialogTitle = (): string => {
+  if (formData.sendTarget === 'ACTIVITY') return '选择用户 - 活动报名人员'
+  if (formData.sendTarget === 'RESIDENT') return '选择用户 - 在住住宿人员'
+  return '选择用户'
 }
 
 onMounted(() => { getList() })

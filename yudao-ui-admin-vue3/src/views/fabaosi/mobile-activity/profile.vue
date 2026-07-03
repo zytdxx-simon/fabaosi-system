@@ -34,7 +34,7 @@
             <span class="stat-num">{{ displayStats.zhunianCount }}</span>
             <span class="stat-label">助念申请记录</span>
           </div>
-          <div class="stat-item" @click="openFeedbackList" style="cursor: pointer;">
+          <div class="stat-item" v-if="isActiveResident" @click="openFeedbackList" style="cursor: pointer;">
             <span class="stat-num">{{ displayStats.feedbackCount }}</span>
             <span class="stat-label">寺务上报记录</span>
           </div>
@@ -71,6 +71,7 @@
           <span class="feature-label">助念申请</span>
         </button>
         <button
+          v-if="isActiveResident"
           class="feature-item"
           type="button"
           @click="onFeatureClick({ label: '寺务上报', icon: '', className: '' })"
@@ -1082,6 +1083,7 @@ const router = useRouter()
 const loading = ref(false)
 const logoutLoading = ref(false)
 const showLogoutConfirm = ref(false)
+const isActiveResident = ref(false)
 
 // 报名详情弹层
 const showDetailDialog = ref(false)
@@ -1474,6 +1476,12 @@ onMounted(async () => {
   loading.value = true
   await Promise.all([loadUserInfo(), loadMySubmissions(), loadMyAccommodations(), loadMyZhunianList(), loadMyFeedbackList()])
   await Promise.all([loadUnreadCount(), loadTotalMessageCount()])
+  // 最后检查是否为在住人员
+  try {
+    isActiveResident.value = await MobileProfileApi.checkActiveResident()
+  } catch {
+    isActiveResident.value = false
+  }
   loading.value = false
 })
 

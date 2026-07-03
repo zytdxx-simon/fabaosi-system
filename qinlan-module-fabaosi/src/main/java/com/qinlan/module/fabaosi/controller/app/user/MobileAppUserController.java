@@ -2,13 +2,18 @@ package com.qinlan.module.fabaosi.controller.app.user;
 
 import cn.iocoder.yudao.framework.common.pojo.CommonResult;
 import cn.iocoder.yudao.framework.security.core.util.SecurityFrameworkUtils;
+import cn.iocoder.yudao.framework.tenant.core.aop.TenantIgnore;
+import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.qinlan.module.fabaosi.controller.app.user.vo.AppUserLoginReqVO;
 import com.qinlan.module.fabaosi.controller.app.user.vo.AppUserLoginRespVO;
 import com.qinlan.module.fabaosi.controller.app.user.vo.AppUserProfileRespVO;
 import com.qinlan.module.fabaosi.controller.app.user.vo.AppUserRegisterReqVO;
 import com.qinlan.module.fabaosi.controller.app.user.vo.AppUserUpdateReqVO;
 import com.qinlan.module.fabaosi.controller.app.user.vo.AppUserUpdatePasswordReqVO;
+import com.qinlan.module.fabaosi.dal.dataobject.accommodation.ResidentDO;
 import com.qinlan.module.fabaosi.dal.dataobject.appuser.AppUserDO;
+import com.qinlan.module.fabaosi.dal.mysql.accommodation.BedOccupancyMapper;
+import com.qinlan.module.fabaosi.dal.mysql.accommodation.ResidentMapper;
 import com.qinlan.module.fabaosi.service.appuser.AppUserService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
@@ -39,6 +44,12 @@ public class MobileAppUserController {
 
     @Resource
     private AppUserService appUserService;
+
+    @Resource
+    private ResidentMapper residentMapper;
+
+    @Resource
+    private BedOccupancyMapper bedOccupancyMapper;
 
     @PostMapping("/login")
     @PermitAll
@@ -118,5 +129,32 @@ public class MobileAppUserController {
         }
         appUserService.updatePassword(userId, reqVO);
         return success(true);
+    }
+
+    @GetMapping("/check-active-resident")
+    @Operation(summary = "检查当前用户是否为在住人员")
+    @TenantIgnore
+    public CommonResult<Boolean> checkActiveResident() {
+        Long userId = SecurityFrameworkUtils.getLoginUserId();
+        if (userId == null) {
+            return success(false);
+        }
+        // 获取当前用户信息
+        AppUserDO user = appUserService.getUserById(userId);
+        if (user == null || user.getMobile() == null) {
+            return success(false);
+        }
+        // 根据手机号查找住宿人员记录（忽略租户过滤，因为app_user和resident可能属于不同租户）
+        String mobile = user.getMobile();
+        ResidentDO resident = residentMapper.selectOne(
+                new LambdaQueryWrapper<ResidentDO>()
+                        .eq(ResidentDO::getPhone, mobile)
+                        .last("LIMIT 1"));
+        if (resident == null) {
+            return success(false);
+        }
+        // 检查是否有在住的床位占用记录（status=0表示在住）
+        Long activeCount = bedOccupancyMapper.selectActiveCountByResidentId(resident.getId());
+        return success(activeCount != null && activeCount > 0);
     }
 }

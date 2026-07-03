@@ -47,6 +47,9 @@ public class ResidentSaveReqVO {
     @Schema(description = "民族")
     private String nation;
 
+    @Schema(description = "籍贯")
+    private String nativePlace;
+
     @Schema(description = "出生日期")
     private LocalDate birthDate;
 

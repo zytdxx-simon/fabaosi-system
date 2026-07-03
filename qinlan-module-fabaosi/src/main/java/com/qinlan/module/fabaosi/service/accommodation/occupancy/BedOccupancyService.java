@@ -30,6 +30,9 @@ public interface BedOccupancyService {
 
     void temporaryLeave(Long id);
 
+    /** 返回寺庙：将暂离的占用记录状态恢复为在住 */
+    void returnFromLeave(Long id);
+
     /** 查询可调换的床位列表（空闲+已入住，排除当前床位） */
     List<Map<String, Object>> getSwapAvailableBeds(Long currentOccupancyId);
 

@@ -14,7 +14,6 @@ import com.qinlan.module.fabaosi.service.accommodation.bed.BedService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.tags.Tag;
-import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.validation.annotation.Validated;
 import org.springframework.web.bind.annotation.*;
@@ -108,8 +107,8 @@ public class BedController {
     public CommonResult<Boolean> checkIn(
             @RequestParam("bedId") Long bedId,
             @RequestParam("residentId") Long residentId,
-            @RequestParam(value = "checkInTime", required = false) @DateTimeFormat(pattern = "yyyy-MM-dd HH:mm:ss") LocalDateTime checkInTime,
-            @RequestParam(value = "expectedCheckOutTime", required = false) @DateTimeFormat(pattern = "yyyy-MM-dd HH:mm:ss") LocalDateTime expectedCheckOutTime,
+            @RequestParam(value = "checkInTime", required = false) LocalDateTime checkInTime,
+            @RequestParam(value = "expectedCheckOutTime", required = false) LocalDateTime expectedCheckOutTime,
             @RequestParam(value = "remark", required = false) String remark) {
         if (checkInTime == null) {
             checkInTime = LocalDateTime.now();
@@ -123,7 +122,7 @@ public class BedController {
     @PreAuthorize("@ss.hasPermission('fabaosi:accommodation:bed:check-out')")
     public CommonResult<Boolean> checkOut(
             @RequestParam("bedId") Long bedId,
-            @RequestParam(value = "checkOutTime", required = false) @DateTimeFormat(pattern = "yyyy-MM-dd HH:mm:ss") LocalDateTime checkOutTime,
+            @RequestParam(value = "checkOutTime", required = false) LocalDateTime checkOutTime,
             @RequestParam(value = "remark", required = false) String remark) {
         if (checkOutTime == null) {
             checkOutTime = LocalDateTime.now();

@@ -62,16 +62,16 @@ public interface BedOccupancyMapper extends BaseMapperX<BedOccupancyDO> {
     }
 
     default void updateActiveToCheckedOut(Long bedId, LocalDateTime checkOutTime, String remark) {
-        // 查询所有活跃记录（可能存在多条异常数据）
+        // 查询所有活跃或暂离记录（可能存在多条异常数据）
         List<BedOccupancyDO> activeList = selectList(new LambdaQueryWrapperX<BedOccupancyDO>()
                 .eq(BedOccupancyDO::getBedId, bedId)
-                .eq(BedOccupancyDO::getStatus, 0));
+                .in(BedOccupancyDO::getStatus, 0, 2)); // 0=在住, 2=暂离
         
         if (activeList.isEmpty()) {
             return;
         }
         
-        // 如果有多条活跃记录，全部标记为退房（修复脏数据）
+        // 如果有多条记录，全部标记为退房（修复脏数据）
         for (BedOccupancyDO active : activeList) {
             BedOccupancyDO updateObj = new BedOccupancyDO();
             updateObj.setId(active.getId());

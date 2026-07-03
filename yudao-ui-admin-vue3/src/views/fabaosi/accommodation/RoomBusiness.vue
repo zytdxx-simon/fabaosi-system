@@ -426,7 +426,7 @@
             <el-option 
               v-for="bed in availableBeds" 
               :key="bed.bedId" 
-              :label="bed.bedDesc + (bed.positionName ? '/' + bed.positionName : '') + ' (' + bed.genderName + ')'" 
+              :label="bed.bedDesc + ' (' + bed.genderName + ')'" 
               :value="bed.bedId"
             />
           </el-select>

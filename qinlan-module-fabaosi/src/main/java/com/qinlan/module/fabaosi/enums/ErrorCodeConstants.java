@@ -109,4 +109,12 @@ public interface ErrorCodeConstants {
     ErrorCode MESSAGE_ACTIVITY_REQUIRED = new ErrorCode(1_200_016_002, "发送给活动人员时必须选择活动");
     ErrorCode MESSAGE_USERS_REQUIRED = new ErrorCode(1_200_016_003, "指定用户发送时必须选择至少一个用户");
 
+    // ========== Event Record 1-200-017-000 ==========
+    ErrorCode EVENT_RECORD_NOT_EXISTS = new ErrorCode(1_200_017_000, "大事记录不存在");
+
+    // ========== Checkin Order 1-200-018-000 ==========
+    ErrorCode CHECKIN_ORDER_NOT_EXISTS = new ErrorCode(1_200_018_000, "入住订单不存在");
+    ErrorCode CHECKIN_ORDER_STATUS_ERROR = new ErrorCode(1_200_018_001, "订单当前状态不允许此操作");
+    ErrorCode CHECKIN_ORDER_BED_OCCUPIED = new ErrorCode(1_200_018_002, "该床位当前已被占用");
+
 }

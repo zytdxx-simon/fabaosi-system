@@ -62,6 +62,8 @@ public class RoomBusinessServiceImpl implements RoomBusinessService {
     private RoomDailySnapshotMapper snapshotMapper;
     @Resource
     private DailyStatsSummaryMapper summaryMapper;
+    @Resource
+    private CheckinOrderMapper checkinOrderMapper;
 
     @Override
     public List<DailyStatsSummaryVO> getMonthlyStats(int year, int month) {
@@ -123,6 +125,23 @@ public class RoomBusinessServiceImpl implements RoomBusinessService {
             return Collections.emptyList();
         }
 
+        // 查询指定日期的占用记录
+        // 条件：checkInTime < dayEnd AND (checkOutTime IS NULL OR checkOutTime >= dayStart)
+        // 即预定/入住的时间段覆盖了查询日期当天
+        LocalDateTime dayStart = date.atStartOfDay();
+        LocalDateTime dayEnd = date.plusDays(1).atStartOfDay();
+        List<BedOccupancyDO> occupancyRecords = bedOccupancyMapper.selectList(
+                new LambdaQueryWrapper<BedOccupancyDO>()
+                        .apply("check_in_time < {0}", dayEnd)
+                        .and(w -> w.isNull(BedOccupancyDO::getCheckOutTime)
+                                .or().apply("check_out_time >= {0}", dayStart))
+        );
+        // 构建 bedId -> 占用记录 的映射
+        Map<Long, BedOccupancyDO> bedOccupancyMap = new HashMap<>();
+        for (BedOccupancyDO record : occupancyRecords) {
+            bedOccupancyMap.put(record.getBedId(), record);
+        }
+
         // 查询所有在住住户信息
         Set<Long> residentIds = allBeds.stream()
                 .filter(b -> b.getCurrentResidentId() != null)
@@ -168,12 +187,18 @@ public class RoomBusinessServiceImpl implements RoomBusinessService {
                 continue;
             }
 
-            String roomStatus = computeRoomStatusFromBeds(activeBeds);
+            // 计算每个床位在指定日期的状态
+            Map<Long, String> bedStatusForDate = new HashMap<>();
+            for (BedDO bed : activeBeds) {
+                bedStatusForDate.put(bed.getId(), computeBedStatusForDate(bed, date, bedOccupancyMap));
+            }
+
+            String roomStatus = computeRoomStatusFromBedStatusMap(bedStatusForDate);
 
             // 按状态过滤
             if (StrUtil.isNotBlank(status)) {
-                boolean hasMatchingBed = activeBeds.stream()
-                        .anyMatch(bed -> status.equals(bed.getStatus()));
+                boolean hasMatchingBed = bedStatusForDate.values().stream()
+                        .anyMatch(bedStatus -> status.equals(bedStatus));
                 if (!hasMatchingBed) {
                     skippedByStatus++;
                     continue;
@@ -265,7 +290,8 @@ public class RoomBusinessServiceImpl implements RoomBusinessService {
             // 统计各状态床位数
             int occupied = 0, dirty = 0, vacant = 0, reserved = 0;
             for (BedDO bed : activeBeds) {
-                switch (bed.getStatus()) {
+                String bedStatus = bedStatusForDate.get(bed.getId());
+                switch (bedStatus) {
                     case BedStatusEnum.OCCUPIED: occupied++; break;
                     case BedStatusEnum.DIRTY: dirty++; break;
                     case BedStatusEnum.RESERVED: reserved++; break;
@@ -276,13 +302,14 @@ public class RoomBusinessServiceImpl implements RoomBusinessService {
             // 构建床位详情列表
             List<RoomBusinessDetailVO.BedDetailVO> bedDetails = new ArrayList<>();
             for (BedDO bed : activeBeds) {
+                String bedStatus = bedStatusForDate.get(bed.getId());
                 RoomBusinessDetailVO.BedDetailVO.BedDetailVOBuilder bedBuilder = RoomBusinessDetailVO.BedDetailVO.builder()
                         .bedId(bed.getId())
                         .bedNo(bed.getBedNo())
                         .position(bed.getPosition())
                         .positionName(BedPositionEnum.getPositionName(bed.getPosition()))
-                        .status(bed.getStatus())
-                        .statusName(BedStatusEnum.getStatusName(bed.getStatus()));
+                        .status(bedStatus)
+                        .statusName(BedStatusEnum.getStatusName(bedStatus));
 
                 if (bed.getCurrentResidentId() != null) {
                     ResidentDO resident = residentMap.get(bed.getCurrentResidentId());
@@ -429,16 +456,32 @@ public class RoomBusinessServiceImpl implements RoomBusinessService {
         if (bed == null) {
             throw exception(BED_NOT_EXISTS);
         }
-        if (!BedStatusEnum.isReserved(bed.getStatus())) {
+        // 检查是否有已预订的占用记录
+        List<BedOccupancyDO> reservedRecords = bedOccupancyMapper.selectList(
+                new LambdaQueryWrapper<BedOccupancyDO>()
+                        .eq(BedOccupancyDO::getBedId, bedId)
+                        .eq(BedOccupancyDO::getStatus, BedOccupancyStatusEnum.RESERVED)
+        );
+        if (CollUtil.isEmpty(reservedRecords)) {
             throw exception(BED_STATUS_ERROR);
         }
-        // 退订：恢复为空闲
+        
+        // 退订：清空床位预定信息（不改变床位状态，保持VACANT或DIRTY）
         bedMapper.update(new LambdaUpdateWrapper<BedDO>()
                 .eq(BedDO::getId, bedId)
-                .set(BedDO::getStatus, BedStatusEnum.VACANT)
                 .set(BedDO::getCurrentResidentId, null)
                 .set(BedDO::getCurrentCheckInTime, null)
-                .set(BedDO::getExpectedCheckOutTime, null));
+                .set(BedDO::getExpectedCheckOutTime, null)
+                .set(BedDO::getExpectedCheckInTime, null)
+                .set(BedDO::getReservedResidentName, null));
+        
+        // 更新占用记录状态为已退
+        bedOccupancyMapper.update(new LambdaUpdateWrapper<BedOccupancyDO>()
+                .eq(BedOccupancyDO::getBedId, bedId)
+                .eq(BedOccupancyDO::getStatus, BedOccupancyStatusEnum.RESERVED)
+                .set(BedOccupancyDO::getStatus, BedOccupancyStatusEnum.CHECKED_OUT)
+                .set(BedOccupancyDO::getCheckOutTime, LocalDateTime.now()));
+        
         log.info("房间业务管理-退订: bedId={}", bedId);
     }
 
@@ -449,60 +492,73 @@ public class RoomBusinessServiceImpl implements RoomBusinessService {
         if (bed == null) {
             throw exception(BED_NOT_EXISTS);
         }
-        if (!BedStatusEnum.isReserved(bed.getStatus())) {
+        // 检查是否有已预订的占用记录
+        List<BedOccupancyDO> reservedRecords = bedOccupancyMapper.selectList(
+                new LambdaQueryWrapper<BedOccupancyDO>()
+                        .eq(BedOccupancyDO::getBedId, bedId)
+                        .eq(BedOccupancyDO::getStatus, BedOccupancyStatusEnum.RESERVED)
+        );
+        if (CollUtil.isEmpty(reservedRecords)) {
             throw exception(BED_STATUS_ERROR);
         }
-        Long residentId = bed.getCurrentResidentId();
-        // 更新为已入住
+        Long residentId = reservedRecords.get(0).getResidentId();
+        // 更新床位为已入住
         bedMapper.update(new LambdaUpdateWrapper<BedDO>()
                 .eq(BedDO::getId, bedId)
                 .set(BedDO::getStatus, BedStatusEnum.OCCUPIED)
+                .set(BedDO::getCurrentResidentId, residentId)
                 .set(BedDO::getCurrentCheckInTime, LocalDateTime.now()));
-        // 创建占用记录
+        // 将已预订的占用记录更新为在住
         if (residentId != null) {
-            BedOccupancyDO occupancy = BedOccupancyDO.builder()
-                    .bedId(bedId)
-                    .residentId(residentId)
-                    .checkInTime(LocalDateTime.now())
-                    .status(BedOccupancyStatusEnum.ACTIVE)
-                    .build();
-            bedOccupancyMapper.insert(occupancy);
+            bedOccupancyMapper.update(new LambdaUpdateWrapper<BedOccupancyDO>()
+                    .eq(BedOccupancyDO::getBedId, bedId)
+                    .eq(BedOccupancyDO::getStatus, BedOccupancyStatusEnum.RESERVED)
+                    .set(BedOccupancyDO::getStatus, BedOccupancyStatusEnum.ACTIVE)
+                    .set(BedOccupancyDO::getCheckInTime, LocalDateTime.now()));
         }
         log.info("房间业务管理-预订入住: bedId={}, residentId={}", bedId, residentId);
     }
 
     @Override
     public List<Map<String, Object>> getAvailableBeds(LocalDateTime startDate, LocalDateTime endDate, String gender) {
-        // 查询空闲且性别匹配的床位
-        LambdaQueryWrapper<BedDO> query = new LambdaQueryWrapper<BedDO>()
-                .eq(BedDO::getStatus, BedStatusEnum.VACANT);
+        // 查询所有性别匹配的床位（不限状态，后续通过时间段冲突检测来过滤）
+        LambdaQueryWrapper<BedDO> query = new LambdaQueryWrapper<BedDO>();
         
         if (StrUtil.isNotBlank(gender) && !"NOLIMIT".equals(gender)) {
             query.and(w -> w.eq(BedDO::getGender, gender).or().eq(BedDO::getGender, "NOLIMIT"));
         }
         
-        List<BedDO> vacantBeds = bedMapper.selectList(query);
-        if (CollUtil.isEmpty(vacantBeds)) {
+        List<BedDO> allBeds = bedMapper.selectList(query);
+        if (CollUtil.isEmpty(allBeds)) {
             return Collections.emptyList();
         }
         
-        // 检查时间段冲突：排除在指定时间段内有在住/暂时离寺记录的床位
-        List<Long> vacantBedIds = vacantBeds.stream().map(BedDO::getId).collect(Collectors.toList());
+        // 检查时间段冲突：排除在指定时间段内有在住/暂时离寺/已预订记录的床位
+        List<Long> allBedIds = allBeds.stream().map(BedDO::getId).collect(Collectors.toList());
         List<BedOccupancyDO> conflicts = bedOccupancyMapper.selectList(
                 new LambdaQueryWrapper<BedOccupancyDO>()
-                        .in(BedOccupancyDO::getBedId, vacantBedIds)
-                        .in(BedOccupancyDO::getStatus, BedOccupancyStatusEnum.ACTIVE, 2)
-                        .and(w -> w
-                                .apply("check_in_time < {0}", endDate)
-                                .apply("check_out_time > {0}", startDate)
-                        )
+                        .in(BedOccupancyDO::getBedId, allBedIds)
+                        .in(BedOccupancyDO::getStatus, BedOccupancyStatusEnum.ACTIVE, BedOccupancyStatusEnum.TEMPORARY_LEAVE, BedOccupancyStatusEnum.RESERVED)
+                        .apply("check_in_time < {0}", endDate)
+                        .and(w -> w.isNull(BedOccupancyDO::getCheckOutTime).or().apply("check_out_time > {0}", startDate))
         );
         
         Set<Long> conflictBedIds = conflicts.stream()
                 .map(BedOccupancyDO::getBedId)
                 .collect(Collectors.toSet());
         
-        List<BedDO> availableBeds = vacantBeds.stream()
+        // 兜底：同时排除 checkin_order 中 PENDING/CHECKED_IN 的订单（兼容旧数据）
+        List<CheckinOrderDO> orderConflicts = checkinOrderMapper.selectList(
+                new LambdaQueryWrapper<CheckinOrderDO>()
+                        .in(CheckinOrderDO::getBedId, allBedIds)
+                        .in(CheckinOrderDO::getStatus, "PENDING", "CHECKED_IN")
+                        .apply("check_in_date < {0}", endDate)
+                        .and(w -> w.isNull(CheckinOrderDO::getExpectedCheckOutDate)
+                                .or().apply("expected_check_out_date > {0}", startDate))
+        );
+        orderConflicts.forEach(o -> conflictBedIds.add(o.getBedId()));
+        
+        List<BedDO> availableBeds = allBeds.stream()
                 .filter(b -> !conflictBedIds.contains(b.getId()))
                 .collect(Collectors.toList());
         
@@ -599,8 +655,9 @@ public class RoomBusinessServiceImpl implements RoomBusinessService {
         if (bed == null) {
             throw exception(BED_NOT_EXISTS);
         }
-        if (!BedStatusEnum.isVacant(bed.getStatus())) {
-            throw new IllegalArgumentException("只能预定空闲的床位");
+        // 允许空闲或待打扫状态的床位被预定
+        if (!BedStatusEnum.isVacant(bed.getStatus()) && !BedStatusEnum.DIRTY.equals(bed.getStatus())) {
+            throw new IllegalArgumentException("只能预定空闲或待打扫的床位");
         }
         if (StrUtil.isBlank(residentGender) || "NOLIMIT".equals(residentGender)) {
             throw new IllegalArgumentException("预定必须指定性别");
@@ -613,11 +670,11 @@ public class RoomBusinessServiceImpl implements RoomBusinessService {
             throw new IllegalArgumentException("预定开始时间必须早于结束时间");
         }
         
-        // 再次检查时间段冲突
+        // 再次检查时间段冲突（包括已预订记录）
         List<BedOccupancyDO> conflicts = bedOccupancyMapper.selectList(
                 new LambdaQueryWrapper<BedOccupancyDO>()
                         .eq(BedOccupancyDO::getBedId, bedId)
-                        .in(BedOccupancyDO::getStatus, BedOccupancyStatusEnum.ACTIVE, 2)
+                        .in(BedOccupancyDO::getStatus, BedOccupancyStatusEnum.ACTIVE, BedOccupancyStatusEnum.TEMPORARY_LEAVE, BedOccupancyStatusEnum.RESERVED)
                         .and(w -> w
                                 .apply("check_in_time < {0}", endDate)
                                 .apply("check_out_time > {0}", startDate)
@@ -652,25 +709,23 @@ public class RoomBusinessServiceImpl implements RoomBusinessService {
             }
         }
         
-        // 创建占用记录
+        // 创建占用记录（已预订状态）
         if (residentId != null) {
             BedOccupancyDO occupancy = BedOccupancyDO.builder()
                     .bedId(bedId)
                     .residentId(residentId)
                     .checkInTime(startDate)
                     .checkOutTime(endDate)
-                    .status(BedOccupancyStatusEnum.ACTIVE)
+                    .status(BedOccupancyStatusEnum.RESERVED)
                     .remark(remark)
                     .build();
             bedOccupancyMapper.insert(occupancy);
         }
         
-        // 更新床位状态为已预定
+        // 更新床位预定信息，但不改变床位状态（保持VACANT或DIRTY，以便其他时间段仍可预定/入住）
         bedMapper.update(new LambdaUpdateWrapper<BedDO>()
                 .eq(BedDO::getId, bedId)
-                .set(BedDO::getStatus, BedStatusEnum.RESERVED)
                 .set(BedDO::getCurrentResidentId, residentId)
-                .set(BedDO::getCurrentCheckInTime, startDate)
                 .set(BedDO::getExpectedCheckOutTime, endDate)
                 .set(BedDO::getExpectedCheckInTime, startDate)
                 .set(BedDO::getReservedResidentName, residentName));
@@ -877,6 +932,68 @@ public class RoomBusinessServiceImpl implements RoomBusinessService {
         if (hasDirty) return RoomStatusEnum.DIRTY;
         if (allOccupied) return RoomStatusEnum.OCCUPIED;
         if (!hasVacant && hasReserved) return RoomStatusEnum.RESERVED; // 全部为 OCCUPIED 或 RESERVED
+        return RoomStatusEnum.VACANT;
+    }
+
+    /**
+     * 计算床位在指定日期的状态
+     * 如果有占用记录，根据记录状态返回；否则返回床位当前状态
+     * 注意：当床位当前状态为 RESERVED 但无占用记录覆盖查询日期时，
+     * 说明预定尚未开始（或已结束），该日期床位应视为 VACANT
+     */
+    private String computeBedStatusForDate(BedDO bed, LocalDate date, Map<Long, BedOccupancyDO> bedOccupancyMap) {
+        BedOccupancyDO occupancy = bedOccupancyMap.get(bed.getId());
+        if (occupancy != null) {
+            // 根据占用记录状态返回
+            if (occupancy.getStatus() != null) {
+                switch (occupancy.getStatus()) {
+                    case 0: return BedStatusEnum.OCCUPIED;      // 在住
+                    case 1: return BedStatusEnum.VACANT;        // 已退
+                    case 2: return BedStatusEnum.OCCUPIED;      // 暂时离寺（仍算占用）
+                    case 3: return BedStatusEnum.RESERVED;      // 已预定
+                    default: return bed.getStatus();
+                }
+            }
+        }
+        // 没有占用记录，返回床位当前状态
+        // 但如果床位状态为 RESERVED，说明预定覆盖的是其他日期段，
+        // 当前查询日期不在预定范围内，应视为 VACANT
+        if (BedStatusEnum.isReserved(bed.getStatus())) {
+            return BedStatusEnum.VACANT;
+        }
+        return bed.getStatus();
+    }
+
+    /**
+     * 根据床位状态Map计算房间状态
+     */
+    private String computeRoomStatusFromBedStatusMap(Map<Long, String> bedStatusMap) {
+        if (bedStatusMap == null || bedStatusMap.isEmpty()) {
+            return RoomStatusEnum.VACANT;
+        }
+
+        boolean hasDirty = false;
+        boolean hasVacant = false;
+        boolean hasReserved = false;
+        boolean allOccupied = true;
+
+        for (String status : bedStatusMap.values()) {
+            if (BedStatusEnum.isDirty(status)) {
+                hasDirty = true;
+                allOccupied = false;
+            } else if (BedStatusEnum.isVacant(status)) {
+                hasVacant = true;
+                allOccupied = false;
+            } else if (BedStatusEnum.isReserved(status)) {
+                hasReserved = true;
+                allOccupied = false;
+            }
+        }
+
+        // 优先级判定
+        if (hasDirty) return RoomStatusEnum.DIRTY;
+        if (allOccupied) return RoomStatusEnum.OCCUPIED;
+        if (!hasVacant && hasReserved) return RoomStatusEnum.RESERVED;
         return RoomStatusEnum.VACANT;
     }
 

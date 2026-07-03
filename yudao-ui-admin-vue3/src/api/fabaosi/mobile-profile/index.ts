@@ -333,5 +333,10 @@ export const MobileProfileApi = {
   // 获取寺务上报详情
   getFeedbackDetail: async (id: number): Promise<MyFeedbackDetailVO> => {
     return await appRequest.get(`/fabaosi/mobile-form-submission/feedback-detail/${id}`)
+  },
+
+  // 检查当前用户是否为在住人员
+  checkActiveResident: async (): Promise<boolean> => {
+    return await appRequest.get('/fabaosi/app-user/check-active-resident')
   }
 }
