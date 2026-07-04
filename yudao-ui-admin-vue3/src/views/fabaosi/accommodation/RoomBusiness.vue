@@ -36,23 +36,23 @@
           <span class="stat-total">{{ todayStats.totalPeople || 0 }}<em>人</em></span>
         </div>
         <div class="stat-cards">
-          <div class="stat-card card-mm">
+          <div class="stat-card card-mm" :class="{ clickable: todayStats.maleMonkCount > 0 }" @click="todayStats.maleMonkCount > 0 && openResidentDialog('MALE_MONK')">
             <span class="sc-val">{{ todayStats.maleMonkCount || 0 }}</span>
             <span class="sc-lbl">出家男众</span>
           </div>
-          <div class="stat-card card-mf">
+          <div class="stat-card card-mf" :class="{ clickable: todayStats.femaleMonkCount > 0 }" @click="todayStats.femaleMonkCount > 0 && openResidentDialog('FEMALE_MONK')">
             <span class="sc-val">{{ todayStats.femaleMonkCount || 0 }}</span>
             <span class="sc-lbl">出家女众</span>
           </div>
-          <div class="stat-card card-lm">
+          <div class="stat-card card-lm" :class="{ clickable: todayStats.maleLaityCount > 0 }" @click="todayStats.maleLaityCount > 0 && openResidentDialog('MALE_LAITY')">
             <span class="sc-val">{{ todayStats.maleLaityCount || 0 }}</span>
             <span class="sc-lbl">在家男众</span>
           </div>
-          <div class="stat-card card-lf">
+          <div class="stat-card card-lf" :class="{ clickable: todayStats.femaleLaityCount > 0 }" @click="todayStats.femaleLaityCount > 0 && openResidentDialog('FEMALE_LAITY')">
             <span class="sc-val">{{ todayStats.femaleLaityCount || 0 }}</span>
             <span class="sc-lbl">在家女众</span>
           </div>
-          <div class="stat-card card-temp-leave">
+          <div class="stat-card card-temp-leave" :class="{ clickable: todayStats.temporaryLeaveCount > 0 }" @click="todayStats.temporaryLeaveCount > 0 && openResidentDialog('TEMPORARY_LEAVE')">
             <span class="sc-val">{{ todayStats.temporaryLeaveCount || 0 }}</span>
             <span class="sc-lbl">暂时离寺</span>
           </div>
@@ -444,11 +444,34 @@
         <el-button type="primary" @click="submitReservation" :disabled="!reservationForm.bedId">确认预定</el-button>
       </template>
     </el-dialog>
+
+    <!-- 人员列表弹层 -->
+    <el-dialog v-model="residentDialogVisible" :title="residentDialogTitle" width="800px" :close-on-click-modal="false">
+      <el-table :data="residentList" v-loading="residentLoading" stripe border>
+        <el-table-column label="序号" type="index" width="60" align="center" />
+        <el-table-column label="姓名" prop="name" align="center" min-width="100" />
+        <el-table-column label="性别" prop="genderName" align="center" width="80" />
+        <el-table-column label="人员类别" prop="categoryName" align="center" width="100" />
+        <el-table-column label="电话" prop="phone" align="center" min-width="120" />
+        <el-table-column label="入住房间" align="center" min-width="150">
+          <template #default="{ row }">
+            <span v-if="row.roomPath">{{ row.roomPath }}<br/><small style="color: #909399">{{ row.bedNo }}{{ row.positionName }}</small></span>
+            <span v-else style="color: #909399">-</span>
+          </template>
+        </el-table-column>
+        <el-table-column label="操作" align="center" width="100" fixed="right">
+          <template #default="{ row }">
+            <el-button type="primary" link size="small" @click="viewResident(row)">查看</el-button>
+          </template>
+        </el-table-column>
+      </el-table>
+    </el-dialog>
   </div>
 </template>
 
 <script setup lang="ts">
 import { ref, computed, onMounted, reactive, watch } from 'vue'
+import { useRouter } from 'vue-router'
 import { ArrowLeft, ArrowRight, Loading, Calendar, Download } from '@element-plus/icons-vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { RoomBusinessApi, type DailyStatsSummaryVO, type RoomBusinessDetailVO } from '@/api/fabaosi/accommodation/roomBusiness'
@@ -1061,6 +1084,49 @@ watch(() => [reservationForm.startDate, reservationForm.endDate, reservationForm
   }
 })
 
+// ========== 人员列表弹层 ==========
+const router = useRouter()
+const residentDialogVisible = ref(false)
+const residentDialogTitle = ref('')
+const residentList = ref<any[]>([])
+const residentLoading = ref(false)
+
+// 类别标题映射
+const categoryTitleMap: Record<string, string> = {
+  MALE_MONK: '出家男众',
+  FEMALE_MONK: '出家女众',
+  MALE_LAITY: '在家男众',
+  FEMALE_LAITY: '在家女众',
+  TEMPORARY_LEAVE: '暂时离寺'
+}
+
+// 打开人员列表弹层
+async function openResidentDialog(categoryType: string) {
+  residentDialogTitle.value = categoryTitleMap[categoryType] || '人员列表'
+  residentDialogVisible.value = true
+  residentLoading.value = true
+  
+  try {
+    const data = await RoomBusinessApi.getResidentsByCategory(categoryType)
+    residentList.value = data || []
+  } catch (e) {
+    console.error('加载人员列表失败', e)
+    residentList.value = []
+  } finally {
+    residentLoading.value = false
+  }
+}
+
+// 查看人员详情 - 跳转到入住管理页面并搜索
+function viewResident(row: any) {
+  // 跳转到入住管理页面，并通过 URL 参数传递搜索关键词
+  router.push({
+    path: '/accommodation/checkin-management',
+    query: { searchName: row.name }
+  })
+  residentDialogVisible.value = false
+}
+
 onMounted(() => {
   loadTodayData()
   loadMonthlyStats()
@@ -1165,6 +1231,14 @@ onMounted(() => {
   transition: transform 0.2s;
 
   &:hover { transform: translateY(-2px); }
+
+  &.clickable {
+    cursor: pointer;
+    &:hover {
+      background: #ecf5ff;
+      box-shadow: 0 2px 8px rgba(64, 158, 255, 0.2);
+    }
+  }
 
   .sc-val {
     font-size: 22px;

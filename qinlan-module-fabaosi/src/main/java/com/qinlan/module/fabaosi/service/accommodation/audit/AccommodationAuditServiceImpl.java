@@ -258,34 +258,72 @@ public class AccommodationAuditServiceImpl implements AccommodationAuditService 
     }
 
     @Override
-    public List<AccommodationAuditRespVO.RoomInfoVO> getAvailableRooms(String gender) {
-        log.debug("[床位筛选] 申请人性别={}", gender);
+    public List<AccommodationAuditRespVO.RoomInfoVO> getAvailableRooms(String gender, String startDate, String endDate) {
+        log.debug("[床位筛选] 申请人性别={}, 入住={}, 离开={}", gender, startDate, endDate);
         
         // 标准化申请人性别（兼容中文"男"/"女"和英文"MAN"/"WOMAN"）
         String normalizedGender = normalizeGender(gender);
         
-        // 直接在SQL层面过滤：空闲床位 + 性别匹配（使用冗余字段gender）
-        // 执行的SQL: SELECT * FROM fabaosi_bed 
-        //            WHERE status = 'VACANT' 
-        //              AND (gender IS NULL OR gender = 'NOLIMIT' OR gender = ?)
-        //            ORDER BY sort ASC, id DESC
-        log.debug("[床位筛选] 执行SQL: SELECT * FROM fabaosi_bed WHERE status = 'VACANT' AND (gender IS NULL OR gender = 'NOLIMIT' OR gender = '{}')", normalizedGender);
-        
-        List<BedDO> vacantBeds = bedMapper.selectList(
+        // 1. 查询所有性别匹配的床位（不再依赖 bed.status，改由 occupancy 表判断可用性）
+        //    排除已禁用床位（DISABLED 是物理不可用，与占用状态无关）
+        //    寺院系统所有床位都有明确性别限制，仅按性别精确匹配
+        List<BedDO> candidateBeds = bedMapper.selectList(
                 Wrappers.<BedDO>lambdaQuery()
-                        .eq(BedDO::getStatus, "VACANT")  // 只查询空闲床位
-                        .and(wrapper -> wrapper
-                                .isNull(BedDO::getGender)  // gender为null（不限）
-                                .or().eq(BedDO::getGender, "NOLIMIT")  // 或明确标记为不限
-                                .or().eq(BedDO::getGender, normalizedGender)  // 或匹配申请人性别
-                        )
+                        .ne(BedDO::getStatus, "DISABLED")
+                        .apply("LOWER(gender) = LOWER({0})", normalizedGender)
         );
-        log.debug("[床位筛选] SQL执行完毕，查询到 {} 个匹配床位（已过滤性别）", vacantBeds.size());
+        log.debug("[床位筛选] 性别匹配床位数={}（排除已禁用）", candidateBeds.size());
 
-        if (vacantBeds.isEmpty()) {
-            log.debug("[床位筛选] 没有匹配的空闲床位");
+        if (candidateBeds.isEmpty()) {
             return Collections.emptyList();
         }
+
+        // 2. 基于 fabaosi_bed_occupancy 表做时间段冲突检测
+        //    有记录且时间段重叠 → 不可用
+        //    有记录但 checkOutTime 为空 → 长期入住，该时间之后都算占用
+        //    无记录 → 该时间段空闲
+        Set<Long> conflictBedIds = new HashSet<>();
+        if (startDate != null && !startDate.isEmpty()) {
+            List<Long> allBedIds = candidateBeds.stream().map(BedDO::getId).collect(Collectors.toList());
+            if (!allBedIds.isEmpty()) {
+                java.time.LocalDate start = java.time.LocalDate.parse(startDate);
+                java.time.LocalDate end = (endDate != null && !endDate.isEmpty())
+                        ? java.time.LocalDate.parse(endDate)
+                        : null;
+
+                // 查询在指定时间段内有重叠的占用记录（状态为在住/暂离/已预定）
+                // 重叠条件：记录的入住时间 < 申请离开日期 AND (记录离开时间为空 OR 记录离开时间 >= 申请入住日期)
+                List<BedOccupancyDO> conflicts = bedOccupancyMapper.selectList(
+                        Wrappers.<BedOccupancyDO>lambdaQuery()
+                                .in(BedOccupancyDO::getBedId, allBedIds)
+                                .in(BedOccupancyDO::getStatus,
+                                        com.qinlan.module.fabaosi.enums.BedOccupancyStatusEnum.ACTIVE,
+                                        com.qinlan.module.fabaosi.enums.BedOccupancyStatusEnum.TEMPORARY_LEAVE,
+                                        com.qinlan.module.fabaosi.enums.BedOccupancyStatusEnum.RESERVED)
+                                .and(w -> {
+                                    // 入住时间 < 申请离开时间（有离开时间时）
+                                    if (end != null) {
+                                        w.lt(BedOccupancyDO::getCheckInTime,
+                                                end.plusDays(1).atStartOfDay());
+                                    }
+                                    // AND (无离开时间=长期入住 OR 离开时间 >= 申请入住时间)
+                                    w.and(inner -> inner
+                                            .isNull(BedOccupancyDO::getCheckOutTime)
+                                            .or().ge(BedOccupancyDO::getCheckOutTime,
+                                                    start.atStartOfDay())
+                                    );
+                                })
+                );
+                log.debug("[床位筛选] 时间段冲突记录数={}", conflicts.size());
+                conflicts.forEach(c -> conflictBedIds.add(c.getBedId()));
+            }
+        }
+
+        // 3. 过滤掉有冲突的床位
+        List<BedDO> vacantBeds = candidateBeds.stream()
+                .filter(b -> !conflictBedIds.contains(b.getId()))
+                .collect(Collectors.toList());
+        log.debug("[床位筛选] 过滤冲突后可用床位数={}", vacantBeds.size());
 
         // 2. 批量查询房间信息（用于路径拼接）
         List<Long> roomIds = vacantBeds.stream()
@@ -838,7 +876,7 @@ public class AccommodationAuditServiceImpl implements AccommodationAuditService 
                 .bedId(bedId)
                 .residentId(residentId)
                 .checkInTime(java.time.LocalDateTime.now())
-                .status(0)  // 0-在住
+                .status(com.qinlan.module.fabaosi.enums.BedOccupancyStatusEnum.RESERVED)  // 3-已预定（审核通过时尚未实际入住）
                 .build();
         bedOccupancyMapper.insert(occupancy);
     }

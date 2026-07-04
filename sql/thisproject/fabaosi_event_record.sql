@@ -1,5 +1,5 @@
 -- ----------------------------
--- 大事记录表
+-- 大事记录表   
 -- ----------------------------
 DROP TABLE IF EXISTS `fabaosi_event_record`;
 CREATE TABLE `fabaosi_event_record` (

@@ -91,9 +91,14 @@ public class AccommodationAuditController {
     @GetMapping("/available-rooms")
     @Operation(summary = "获取空闲房间列表")
     @Parameter(name = "gender", description = "性别：MAN-男 WOMAN-女", required = true)
+    @Parameter(name = "startDate", description = "入住开始日期 YYYY-MM-DD")
+    @Parameter(name = "endDate", description = "预计离开日期 YYYY-MM-DD")
     @PreAuthorize("@ss.hasPermission('fabaosi:accommodation:audit:query')")
-    public CommonResult<List<AccommodationAuditRespVO.RoomInfoVO>> getAvailableRooms(@RequestParam("gender") String gender) {
-        return success(accommodationAuditService.getAvailableRooms(gender));
+    public CommonResult<List<AccommodationAuditRespVO.RoomInfoVO>> getAvailableRooms(
+            @RequestParam("gender") String gender,
+            @RequestParam(value = "startDate", required = false) String startDate,
+            @RequestParam(value = "endDate", required = false) String endDate) {
+        return success(accommodationAuditService.getAvailableRooms(gender, startDate, endDate));
     }
 
 }

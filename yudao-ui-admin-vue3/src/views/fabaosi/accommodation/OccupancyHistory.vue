@@ -33,7 +33,7 @@
       <el-form-item>
         <el-button type="primary" @click="handleQuery"><Icon class="mr-5px" icon="ep:search" /> 搜索</el-button>
         <el-button @click="resetQuery"><Icon class="mr-5px" icon="ep:refresh" /> 重置</el-button>
-        <el-button type="success" @click="handleExport" :loading="exportLoading"><Icon class="mr-5px" icon="ep:download" /> 导出</el-button>
+        <!-- <el-button type="success" @click="handleExport" :loading="exportLoading"><Icon class="mr-5px" icon="ep:download" /> 导出</el-button> -->
         <el-button type="primary" @click="openCheckInDialog">登记入住</el-button>
         <el-button type="primary" @click="openReservation">房间预定</el-button>
       </el-form-item>
@@ -326,9 +326,10 @@
     <el-table :data="swapBedList" v-loading="swapLoading" max-height="400" border>
       <el-table-column label="选择" width="60" align="center">
         <template #default="{ row }">
-          <el-checkbox 
-            :model-value="swapSelectedBed && swapSelectedBed.bedId === row.bedId" 
-            @change="(val: boolean) => handleSwapCheck(row, val)" 
+          <el-radio 
+            :model-value="swapSelectedBed && swapSelectedBed.bedId === row.bedId ? row.bedId : ''" 
+            :label="row.bedId"
+            @change="() => handleSwapCheck(row)" 
           />
         </template>
       </el-table-column>
@@ -1289,12 +1290,8 @@ const handleSwapBed = async (row: BedOccupancyVO) => {
   }
 }
 
-const handleSwapCheck = (row: any, checked: boolean) => {
-  if (checked) {
-    swapSelectedBed.value = row
-  } else {
-    swapSelectedBed.value = null
-  }
+const handleSwapCheck = (row: any) => {
+  swapSelectedBed.value = row
 }
 
 const confirmSwapBed = async () => {

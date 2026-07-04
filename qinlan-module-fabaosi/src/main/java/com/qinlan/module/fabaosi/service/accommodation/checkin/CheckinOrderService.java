@@ -6,6 +6,8 @@ import com.qinlan.module.fabaosi.controller.admin.accommodation.vo.checkin.Check
 import com.qinlan.module.fabaosi.controller.admin.accommodation.vo.checkin.CheckinOrderSaveReqVO;
 import com.qinlan.module.fabaosi.dal.dataobject.accommodation.CheckinOrderDO;
 
+import org.springframework.web.multipart.MultipartFile;
+
 import javax.servlet.http.HttpServletResponse;
 import javax.validation.Valid;
 import java.io.IOException;
@@ -86,5 +88,11 @@ public interface CheckinOrderService {
      * 调换床位（通过订单ID查找关联占用记录后执行调换，并同步更新订单的bedId/bedDesc）
      */
     void swapBed(Long orderId, Long targetBedId);
+
+    /**
+     * 批量导入入住人员（从Excel读取当前在住人员信息，写入床位占用、订单等表）
+     * @return 导入结果描述（成功X条，失败Y条）
+     */
+    String batchImport(MultipartFile file) throws IOException;
 
 }

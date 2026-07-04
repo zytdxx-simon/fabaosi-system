@@ -46,7 +46,7 @@ public interface AccommodationAuditService {
      * @param gender 性别：MAN-男 WOMAN-女
      * @return 空闲房间列表
      */
-    List<AccommodationAuditRespVO.RoomInfoVO> getAvailableRooms(String gender);
+    List<AccommodationAuditRespVO.RoomInfoVO> getAvailableRooms(String gender, String startDate, String endDate);
 
     /**
      * 批量审核住宿申请

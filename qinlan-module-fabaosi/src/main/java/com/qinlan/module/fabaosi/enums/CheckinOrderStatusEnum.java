@@ -6,8 +6,11 @@ package com.qinlan.module.fabaosi.enums;
  */
 public class CheckinOrderStatusEnum {
 
-    /** 待入住（已预定） */
-    public static final String PENDING = "PENDING";
+    /** 已预定（原PENDING，语义更明确） */
+    public static final String RESERVED = "RESERVED";
+
+    /** @deprecated 使用 RESERVED 代替 */
+    public static final String PENDING = "RESERVED";
 
     /** 已入住 */
     public static final String CHECKED_IN = "CHECKED_IN";
@@ -29,8 +32,9 @@ public class CheckinOrderStatusEnum {
             return "未知";
         }
         switch (status) {
-            case PENDING:
-                return "待入住";
+            case RESERVED:
+            case "PENDING": // 兼容历史数据
+                return "已预定";
             case CHECKED_IN:
                 return "已入住";
             case CHECKED_OUT:
@@ -48,7 +52,7 @@ public class CheckinOrderStatusEnum {
      * 判断是否为待入住状态
      */
     public static boolean isPending(String status) {
-        return PENDING.equals(status);
+        return RESERVED.equals(status) || "PENDING".equals(status);
     }
 
     /**

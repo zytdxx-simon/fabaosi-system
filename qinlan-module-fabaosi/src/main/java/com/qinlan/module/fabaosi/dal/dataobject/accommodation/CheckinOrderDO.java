@@ -30,6 +30,8 @@ public class CheckinOrderDO extends BaseDO {
     private String orderNo;
     /** 入住人姓名 */
     private String residentName;
+    /** 住户ID（关联fabaosi_resident表） */
+    private Long residentId;
     /** 联系电话 */
     private String phone;
     /** 床位ID */

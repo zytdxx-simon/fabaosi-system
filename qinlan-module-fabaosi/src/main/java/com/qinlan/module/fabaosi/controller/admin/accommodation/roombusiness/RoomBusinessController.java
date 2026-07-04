@@ -2,6 +2,7 @@ package com.qinlan.module.fabaosi.controller.admin.accommodation.roombusiness;
 
 import cn.iocoder.yudao.framework.common.pojo.CommonResult;
 import com.qinlan.module.fabaosi.controller.admin.accommodation.vo.roombusiness.DailyStatsSummaryVO;
+import com.qinlan.module.fabaosi.controller.admin.accommodation.vo.roombusiness.ResidentInfoVO;
 import com.qinlan.module.fabaosi.controller.admin.accommodation.vo.roombusiness.RoomBusinessDetailVO;
 import com.qinlan.module.fabaosi.service.accommodation.roombusiness.RoomBusinessService;
 import io.swagger.v3.oas.annotations.Operation;
@@ -120,14 +121,16 @@ public class RoomBusinessController {
     @Parameters({
             @Parameter(name = "startDate", description = "开始时间", required = true),
             @Parameter(name = "endDate", description = "结束时间", required = true),
-            @Parameter(name = "gender", description = "性别：MAN/WOMAN/NOLIMIT")
+            @Parameter(name = "gender", description = "性别：MAN/WOMAN"),
+            @Parameter(name = "excludeResidentId", description = "排除的人员ID（该人员的预定不视为冲突）")
     })
     @PreAuthorize("@ss.hasPermission('fabaosi:accommodation:room-business:query')")
     public CommonResult<List<Map<String, Object>>> getAvailableBeds(
             @RequestParam("startDate") LocalDateTime startDate,
             @RequestParam("endDate") LocalDateTime endDate,
-            @RequestParam(value = "gender", required = false) String gender) {
-        return success(roomBusinessService.getAvailableBeds(startDate, endDate, gender));
+            @RequestParam(value = "gender", required = false) String gender,
+            @RequestParam(value = "excludeResidentId", required = false) Long excludeResidentId) {
+        return success(roomBusinessService.getAvailableBeds(startDate, endDate, gender, excludeResidentId));
     }
 
     @PostMapping("/reserve")
@@ -172,6 +175,14 @@ public class RoomBusinessController {
     @PreAuthorize("@ss.hasPermission('fabaosi:accommodation:room-business:query')")
     public void exportResidents(HttpServletResponse response) throws IOException {
         roomBusinessService.exportResidents(response);
+    }
+
+    @GetMapping("/residents-by-category")
+    @Operation(summary = "按人员类别获取在住人员列表")
+    @Parameter(name = "categoryType", description = "类别类型：MALE_MONK-出家男众, FEMALE_MONK-出家女众, MALE_LAITY-在家男众, FEMALE_LAITY-在家女众, TEMPORARY_LEAVE-暂时离寺", required = true)
+    @PreAuthorize("@ss.hasPermission('fabaosi:accommodation:room-business:query')")
+    public CommonResult<List<ResidentInfoVO>> getResidentsByCategory(@RequestParam("categoryType") String categoryType) {
+        return success(roomBusinessService.getResidentsByCategory(categoryType));
     }
 
 }

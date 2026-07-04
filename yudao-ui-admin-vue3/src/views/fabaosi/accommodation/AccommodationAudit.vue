@@ -412,7 +412,7 @@
 </template>
 
 <script lang="ts" setup>
-import { ref, reactive, onMounted } from 'vue'
+import { ref, reactive, onMounted, watch } from 'vue'
 import { AccommodationAuditApi, AccommodationAuditVO } from '@/api/fabaosi/accommodation/audit'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import download from '@/utils/download'
@@ -568,16 +568,26 @@ const handleApprove = async (row: AccommodationAuditVO) => {
   liveBeginDate.value = parseDate(row.valueMap?.livebegindate || row.valueMap?.liveBeginDate)
   liveEndDate.value = parseDate(row.valueMap?.ruzhuenddate || row.valueMap?.liveEndDate)
   
-  // 加载空闲床位列表
+  // 加载床位列表（传入性别 + 入住时间段）
+  await loadAvailableBeds()
+  
+  // 无论是否有床位，都打开对话框
+  selectedBedId.value = undefined
+  roomSelectVisible.value = true
+}
+
+/** 根据当前性别和日期加载可用床位 */
+const loadAvailableBeds = async () => {
+  const gender = currentApplicant.value.gender
+  if (!gender) return
   try {
     auditLoading.value = true
-    const beds = await AccommodationAuditApi.getAvailableRooms(row.gender)
+    const beds = await AccommodationAuditApi.getAvailableRooms(
+      gender,
+      liveBeginDate.value || undefined,
+      liveEndDate.value || undefined
+    )
     availableBeds.value = beds || []
-    
-    // 无论是否有床位，都打开对话框
-    // 如果列表为空，弹窗内会显示提示
-    selectedBedId.value = undefined
-    roomSelectVisible.value = true
   } catch (error) {
     console.error('加载床位列表失败:', error)
     ElMessage.error('加载床位列表失败')
@@ -585,6 +595,14 @@ const handleApprove = async (row: AccommodationAuditVO) => {
     auditLoading.value = false
   }
 }
+
+// 日期变化时重新加载可用床位（仅在床位选择弹窗打开时生效）
+watch([liveBeginDate, liveEndDate], () => {
+  if (roomSelectVisible.value && currentApplicant.value.gender) {
+    selectedBedId.value = undefined // 清空已选床位，需要重新选择
+    loadAvailableBeds()
+  }
+})
 
 const handleReject = (row: AccommodationAuditVO) => {
   currentAuditId.value = row.id

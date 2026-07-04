@@ -26,6 +26,9 @@ public class CheckinOrderRespVO {
     @ExcelProperty("入住人姓名")
     private String residentName;
 
+    @Schema(description = "住户ID（关联fabaosi_resident表）")
+    private Long residentId;
+
     @Schema(description = "联系电话")
     @ExcelProperty("联系电话")
     private String phone;

@@ -60,6 +60,12 @@ public class AppUserDO extends BaseDO {
     /** 籍贯 */
     private String nativePlace;
 
+    /** 身份证号 */
+    private String idCard;
+
+    /** 年龄 */
+    private Integer age;
+
     /** 地址 */
     private String address;
 

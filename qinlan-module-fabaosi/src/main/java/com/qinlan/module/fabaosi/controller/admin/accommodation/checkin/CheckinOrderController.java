@@ -22,6 +22,8 @@ import java.io.IOException;
 import java.util.List;
 import java.util.Map;
 
+import org.springframework.web.multipart.MultipartFile;
+
 import static cn.iocoder.yudao.framework.apilog.core.enums.OperateTypeEnum.EXPORT;
 import static cn.iocoder.yudao.framework.common.pojo.CommonResult.success;
 
@@ -152,6 +154,13 @@ public class CheckinOrderController {
                                           @RequestParam("targetBedId") Long targetBedId) {
         checkinOrderService.swapBed(id, targetBedId);
         return success(true);
+    }
+
+    @PostMapping("/batch-import")
+    @Operation(summary = "批量导入入住人员（从Excel导入当前在住记录）")
+    @PreAuthorize("@ss.hasPermission('fabaosi:checkin-order:create')")
+    public CommonResult<String> batchImport(@RequestParam("file") MultipartFile file) throws IOException {
+        return success(checkinOrderService.batchImport(file));
     }
 
 }

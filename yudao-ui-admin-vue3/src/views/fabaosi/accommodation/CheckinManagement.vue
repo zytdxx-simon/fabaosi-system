@@ -4,7 +4,7 @@
     <el-form ref="queryFormRef" :inline="true" :model="queryParams" class="-mb-15px" label-width="80px">
       <el-form-item label="订单状态" prop="status">
         <el-select v-model="queryParams.status" class="!w-200px" clearable placeholder="全部">
-          <el-option label="待入住" value="PENDING" />
+          <el-option label="已预定" value="RESERVED" />
           <el-option label="已入住" value="CHECKED_IN" />
           <el-option label="已退房" value="CHECKED_OUT" />
           <el-option label="已退订" value="CANCELLED" />
@@ -42,7 +42,7 @@
       <el-form-item>
         <el-button type="primary" @click="handleQuery"><Icon class="mr-5px" icon="ep:search" /> 搜索</el-button>
         <el-button @click="resetQuery"><Icon class="mr-5px" icon="ep:refresh" /> 重置</el-button>
-        <el-button type="success" @click="handleExport" :loading="exportLoading"><Icon class="mr-5px" icon="ep:download" /> 导出</el-button>
+        <!-- <el-button type="success" @click="handleExport" :loading="exportLoading"><Icon class="mr-5px" icon="ep:download" /> 导出</el-button> -->
       </el-form-item>
     </el-form>
   </ContentWrap>
@@ -53,7 +53,8 @@
       <el-button type="primary" @click="openReservationDialog"><Icon class="mr-5px" icon="ep:plus" /> 新增预定</el-button>
       <el-button type="success" @click="openDirectCheckInDialog"><Icon class="mr-5px" icon="ep:check" /> 直接入住</el-button>
       <el-button type="warning" @click="openReservationStatusDialog"><Icon class="mr-5px" icon="ep:calendar" /> 预定情况</el-button>
-      <el-button type="info" @click="handleBatchExport" :loading="exportLoading"><Icon class="mr-5px" icon="ep:download" /> 批量导出</el-button>
+      <!-- <el-button type="info" @click="handleBatchExport" :loading="exportLoading"><Icon class="mr-5px" icon="ep:download" /> 批量导出</el-button> -->
+      <el-button type="primary" @click="openBatchImportDialog"><Icon class="mr-5px" icon="ep:upload" /> 批量导入</el-button>
     </div>
     <el-table v-loading="loading" :data="list" :stripe="true" :show-overflow-tooltip="true" border ref="tableRef">
       <el-table-column label="订单号" align="center" prop="orderNo" width="60" />
@@ -92,8 +93,8 @@
       <el-table-column label="备注" align="center" prop="remark" width="180" resizable show-overflow-tooltip />
       <el-table-column label="操作" align="center" width="280" fixed="right">
         <template #default="{ row }">
-          <!-- 待入住 -->
-          <template v-if="row.status === 'PENDING'">
+          <!-- 已预定 -->
+          <template v-if="row.status === 'RESERVED' || row.status === 'PENDING'">
             <el-button type="success" link size="small" @click="handleConfirmCheckIn(row)">入住</el-button>
             <el-button type="danger" link size="small" @click="handleCancelOrder(row)">退订</el-button>
             <el-button type="primary" link size="small" @click="openEditDialog(row)">编辑</el-button>
@@ -195,7 +196,20 @@
     <el-form ref="directCheckInFormRef" :model="directCheckInForm" :rules="directCheckInRules" label-width="100px">
       <el-form-item label="住宿人员" prop="residentId">
         <div style="display: flex; gap: 8px; width: 100%">
-          <el-input v-model="directCheckInForm.residentName" placeholder="请点击直接登记添加住宿人员" disabled style="flex: 1" />
+          <el-select
+            v-model="directCheckInForm.residentId"
+            filterable
+            placeholder="请选择已预定人员"
+            style="flex: 1"
+            @change="onDirectResidentChange"
+          >
+            <el-option
+              v-for="r in directPendingResidents"
+              :key="r.id"
+              :label="r.name + (r.phone ? ' · ' + r.phone : '') + (r.bedDesc ? ' [' + r.bedDesc + ']' : '')"
+              :value="r.id"
+            />
+          </el-select>
           <el-button type="primary" @click="openAddResident">
             <Icon icon="ep:plus" /> 直接登记
           </el-button>
@@ -366,9 +380,10 @@
     <el-table :data="swapBedList" v-loading="swapLoading" max-height="400" border>
       <el-table-column label="选择" width="60" align="center">
         <template #default="{ row }">
-          <el-checkbox 
-            :model-value="swapSelectedBed && swapSelectedBed.bedId === row.bedId" 
-            @change="(val: boolean) => handleSwapCheck(row, val)" 
+          <el-radio 
+            :model-value="swapSelectedBed && swapSelectedBed.bedId === row.bedId ? row.bedId : ''" 
+            :label="row.bedId"
+            @change="() => handleSwapCheck(row)" 
           />
         </template>
       </el-table-column>
@@ -456,7 +471,7 @@
         <el-input v-model="editForm.phone" placeholder="请输入联系电话" />
       </el-form-item>
       <!-- 预定状态显示预定日期 -->
-      <template v-if="editForm.status === 'PENDING'">
+      <template v-if="editForm.status === 'RESERVED' || editForm.status === 'PENDING'">
         <el-row :gutter="20">
           <el-col :span="12">
             <el-form-item label="预定开始日期">
@@ -545,15 +560,43 @@
       </el-table-column>
     </el-table>
   </el-dialog>
+
+  <!-- 批量导入弹窗 -->
+  <el-dialog v-model="batchImportVisible" title="批量导入入住人员" width="500px" :close-on-click-modal="false">
+    <div style="margin-bottom: 16px; color: #909399; font-size: 13px;">
+      <p>请上传从"房间业务管理 → 住宿人员导出"下载的Excel文件。</p>
+      <p>系统将读取文件中的入住人员信息、床位ID、入住时间，批量写入入住记录。</p>
+    </div>
+    <el-upload
+      ref="uploadRef"
+      :auto-upload="false"
+      :limit="1"
+      accept=".xlsx"
+      :on-change="handleFileChange"
+      :on-remove="handleFileRemove"
+      drag
+    >
+      <el-icon class="el-icon--upload"><Icon icon="ep:upload-filled" /></el-icon>
+      <div class="el-upload__text">将Excel文件拖到此处，或<em>点击上传</em></div>
+    </el-upload>
+    <template #footer>
+      <el-button @click="batchImportVisible = false">取消</el-button>
+      <el-button type="primary" :loading="batchImportLoading" @click="handleBatchImport" :disabled="!selectedFile">
+        开始导入
+      </el-button>
+    </template>
+  </el-dialog>
 </template>
 
 <script lang="ts" setup>
 import { CheckinOrderApi, CheckinOrderVO, CheckinOrderPageReqVO, CheckinOrderSaveReqVO } from '@/api/fabaosi/accommodation/checkinOrder'
 import { RoomBusinessApi } from '@/api/fabaosi/accommodation/roomBusiness'
 import { ResidentApi } from '@/api/fabaosi/accommodation/resident'
+import { BedOccupancyApi } from '@/api/fabaosi/accommodation/occupancy'
 import download from '@/utils/download'
 import { DICT_TYPE, getStrDictOptions } from '@/utils/dict'
 import { ElMessage, ElMessageBox } from 'element-plus'
+import { useRoute } from 'vue-router'
 
 defineOptions({ name: 'FabaosiCheckinManagement' })
 
@@ -561,7 +604,7 @@ const categoryDicts = getStrDictOptions(DICT_TYPE.FABAOSI_RESIDENT_CATEGORY)
 
 // ========== 订单状态枚举 ==========
 const ORDER_STATUS = {
-  PENDING: 'PENDING',
+  RESERVED: 'RESERVED',
   CHECKED_IN: 'CHECKED_IN',
   CHECKED_OUT: 'CHECKED_OUT',
   CANCELLED: 'CANCELLED',
@@ -571,7 +614,8 @@ const ORDER_STATUS = {
 // ========== 状态标签类型 ==========
 const getStatusTagType = (status: string): 'success' | 'warning' | 'info' | 'danger' => {
   switch (status) {
-    case ORDER_STATUS.PENDING: return 'warning'
+    case ORDER_STATUS.RESERVED:
+    case 'PENDING': return 'warning'  // 兼容历史数据
     case ORDER_STATUS.CHECKED_IN: return 'success'
     case ORDER_STATUS.CHECKED_OUT: return 'info'
     case ORDER_STATUS.CANCELLED: return 'danger'
@@ -671,6 +715,46 @@ const handleExport = async () => {
 
 const handleBatchExport = () => {
   handleExport()
+}
+
+// ========== 批量导入 ==========
+const batchImportVisible = ref(false)
+const batchImportLoading = ref(false)
+const selectedFile = ref<File | null>(null)
+const uploadRef = ref()
+
+const openBatchImportDialog = () => {
+  selectedFile.value = null
+  batchImportVisible.value = true
+}
+
+const handleFileChange = (uploadFile: any) => {
+  selectedFile.value = uploadFile.raw || null
+}
+
+const handleFileRemove = () => {
+  selectedFile.value = null
+}
+
+const handleBatchImport = async () => {
+  if (!selectedFile.value) {
+    ElMessage.warning('请先选择Excel文件')
+    return
+  }
+  batchImportLoading.value = true
+  try {
+    const result = await CheckinOrderApi.batchImport(selectedFile.value)
+    ElMessage.success('批量导入完成！' + result)
+    batchImportVisible.value = false
+    selectedFile.value = null
+    uploadRef.value?.clearFiles()
+    getList()
+  } catch (e: any) {
+    console.error('批量导入失败:', e)
+    ElMessage.error(e?.message || '批量导入失败')
+  } finally {
+    batchImportLoading.value = false
+  }
 }
 
 // ========== 新增预定 ==========
@@ -787,7 +871,7 @@ const directCheckInForm = reactive<{
 })
 const directCheckInRules = {
   bedId: [{ required: true, message: '请选择床位', trigger: 'change' }],
-  residentId: [{ required: true, message: '请点击直接登记添加住宿人员', trigger: 'blur' }],
+  residentId: [{ required: true, message: '请选择或登记住宿人员', trigger: 'change' }],
   checkInDate: [{ required: true, message: '请选择入住时间', trigger: 'change' }]
 }
 
@@ -804,10 +888,48 @@ const openDirectCheckInDialog = async () => {
   directAvailableBeds.value = []
   directPendingResidents.value = []
 
-  // 不预先加载床位，等待选择/登记住宿人员确定性别后再按性别筛选加载
   directCheckInVisible.value = true
+  // 加载已预定人员列表
+  loadDirectReservedResidents()
 }
 
+// 加载直接入住弹窗的已预定人员列表（包括审核通过 + 新增预定的）
+const loadDirectReservedResidents = async () => {
+  try {
+    // 查询所有已预定的床位占用记录（status=3 RESERVED）
+    const occupancyData = await BedOccupancyApi.getPage({
+      pageNo: 1,
+      pageSize: 200,
+      status: 3 // RESERVED
+    })
+    const reservedOccupancies = occupancyData.list || []
+    if (reservedOccupancies.length === 0) {
+      directPendingResidents.value = []
+      return
+    }
+    // 获取住宿人员信息
+    const residentData = await ResidentApi.getPage({ pageNo: 1, pageSize: 200 })
+    const residents = residentData.list || []
+    const residentMap = new Map<number, any>(residents.map((r: any) => [r.id, r]))
+    // 构建已预定人员列表（不过滤性别，展示所有已预定人员）
+    directPendingResidents.value = reservedOccupancies
+      .filter((occ: any) => residentMap.has(occ.residentId))
+      .map((occ: any) => {
+        const resident = residentMap.get(occ.residentId)
+        return {
+          id: occ.residentId,
+          name: resident?.name || '',
+          phone: resident?.phone || '',
+          gender: resident?.gender || '',
+          bedDesc: occ.bedDesc || '',
+          occupancyId: occ.id
+        }
+      })
+  } catch (e) {
+    console.error('加载已预定人员列表失败', e)
+    directPendingResidents.value = []
+  }
+}
 // 选择床位后回显床位描述
 const onDirectBedChange = (val: number | undefined) => {
   if (val) {
@@ -820,21 +942,15 @@ const onDirectBedChange = (val: number | undefined) => {
   }
 }
 
-// 根据性别加载可用床位
-const loadBedsByGender = async (gender: string) => {
+// 根据性别加载可用床位，residentId 用于排除该人员自己的预定冲突
+const loadBedsByGender = async (gender: string, residentId?: number) => {
   const now = new Date()
   const today = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`
-  const endDateObj = new Date(now)
-  endDateObj.setDate(endDateObj.getDate() + 30)
-  const endDate = `${endDateObj.getFullYear()}-${String(endDateObj.getMonth() + 1).padStart(2, '0')}-${String(endDateObj.getDate()).padStart(2, '0')}`
   try {
     directBedsLoading.value = true
-    // 加载对应性别 + 不限性别的床位
-    const [genderBeds, noLimitBeds] = await Promise.all([
-      RoomBusinessApi.getAvailableBeds(today, endDate, gender).catch(() => []),
-      RoomBusinessApi.getAvailableBeds(today, endDate, 'NOLIMIT').catch(() => [])
-    ])
-    directAvailableBeds.value = [...(genderBeds || []), ...(noLimitBeds || [])]
+    // 直接入住只关心今天是否空闲，未来的预定不阻挡今天入住
+    const beds = await RoomBusinessApi.getAvailableBeds(today, today, gender, residentId).catch(() => [])
+    directAvailableBeds.value = beds || []
     // 清空已选床位（因为床位列表已变）
     directCheckInForm.bedId = undefined
     directCheckInForm.bedDesc = ''
@@ -842,6 +958,25 @@ const loadBedsByGender = async (gender: string) => {
     directAvailableBeds.value = []
   } finally {
     directBedsLoading.value = false
+  }
+}
+
+// 选中已预定人员后，自动设置性别并加载床位
+const onDirectResidentChange = (residentId: number | undefined) => {
+  if (!residentId) {
+    directCheckInForm.residentName = ''
+    directCheckInForm.gender = ''
+    directAvailableBeds.value = []
+    return
+  }
+  const resident = directPendingResidents.value.find(r => r.id === residentId)
+  if (resident) {
+    directCheckInForm.residentName = resident.name
+    directCheckInForm.gender = resident.gender
+    // 根据性别加载可用床位，传入 residentId 排除自身预定冲突
+    if (resident.gender) {
+      loadBedsByGender(resident.gender, residentId)
+    }
   }
 }
 
@@ -879,6 +1014,7 @@ const submitDirectCheckIn = async () => {
 const addResidentVisible = ref(false)
 const addResidentFormRef = ref()
 const addResidentForm = reactive({
+  id: null as number | null,
   name: '',
   gender: 'MAN',
   idCard: '',
@@ -897,6 +1033,7 @@ const addResidentRules = {
 }
 
 const openAddResident = () => {
+  addResidentForm.id = null
   addResidentForm.name = ''
   addResidentForm.gender = 'MAN'
   addResidentForm.idCard = ''
@@ -918,10 +1055,20 @@ const handleAddResident = async () => {
   } catch { return }
 
   try {
-    const result = await ResidentApi.create(addResidentForm as any)
-    ElMessage.success('添加成功')
+    const isUpdate = addResidentForm._fromEdit && addResidentForm.id
+    let residentId: number
+    if (isUpdate) {
+      // 更新已有住户
+      await ResidentApi.update(addResidentForm as any)
+      residentId = addResidentForm.id!
+      ElMessage.success('修改成功')
+    } else {
+      // 新建住户
+      const result = await ResidentApi.create(addResidentForm as any)
+      residentId = typeof result === 'number' ? result : (result as any)?.id
+      ElMessage.success('添加成功')
+    }
     const residentName = addResidentForm.name
-    const residentId = typeof result === 'number' ? result : (result as any)?.id
     addResidentVisible.value = false
 
     if (addResidentForm._fromEdit) {
@@ -930,13 +1077,40 @@ const handleAddResident = async () => {
       editForm.residentName = residentName
       editForm.phone = addResidentForm.phone || ''
       addResidentForm._fromEdit = false
+      // 同步更新订单表的resident_name
+      if (editForm.id) {
+        try {
+          await CheckinOrderApi.update({
+            id: editForm.id,
+            residentName: residentName,
+            residentId: residentId,
+            phone: addResidentForm.phone || ''
+          } as any)
+        } catch (e) {
+          // 订单同步失败不影响住户修改
+        }
+      }
     } else {
       // 回显到直接入住弹窗
       directCheckInForm.residentId = residentId
       directCheckInForm.residentName = residentName
-      // 回传性别并筛选床位
+      // 回传性别并筛选床位，新创建的人员无历史预定，residentId 可为空
       directCheckInForm.gender = addResidentForm.gender
-      await loadBedsByGender(addResidentForm.gender)
+      await loadBedsByGender(addResidentForm.gender, residentId)
+      // 将新创建的人员添加到已预定人员列表，确保 el-select 能显示名字
+      const newResident = {
+        id: residentId,
+        name: residentName,
+        phone: addResidentForm.phone || '',
+        gender: addResidentForm.gender || '',
+        bedDesc: ''
+      }
+      // 避免重复添加
+      if (!directPendingResidents.value.find(r => r.id === residentId)) {
+        directPendingResidents.value.push(newResident)
+      }
+      // 刷新已预定人员列表
+      loadDirectReservedResidents()
     }
   } catch (e) {
     // 拦截器已处理
@@ -1131,12 +1305,8 @@ const handleSwapBed = async (row: CheckinOrderVO) => {
   }
 }
 
-const handleSwapCheck = (row: any, checked: boolean) => {
-  if (checked) {
-    swapSelectedBed.value = row
-  } else {
-    swapSelectedBed.value = null
-  }
+const handleSwapCheck = (row: any) => {
+  swapSelectedBed.value = row
 }
 
 const confirmSwapBed = async () => {
@@ -1212,6 +1382,7 @@ const openEditDialog = (row: CheckinOrderVO) => {
 // 编辑弹窗：打开新增住宿人员
 const openEditAddResident = async () => {
   // 重置表单
+  addResidentForm.id = editForm.residentId || null
   addResidentForm.idCard = ''
   addResidentForm.phone = ''
   addResidentForm.nation = ''
@@ -1225,11 +1396,19 @@ const openEditAddResident = async () => {
   // 带入当前入住人姓名
   addResidentForm.name = editForm.residentName || ''
   
-  // 获取入住人性别
+  // 从resident表加载完整信息
   if (editForm.residentId) {
     try {
       const resident = await ResidentApi.get(editForm.residentId)
       addResidentForm.gender = resident?.gender || 'MAN'
+      addResidentForm.idCard = resident?.idCard || ''
+      addResidentForm.phone = resident?.phone || ''
+      addResidentForm.nation = resident?.nation || ''
+      addResidentForm.nativePlace = resident?.nativePlace || ''
+      addResidentForm.birthDate = resident?.birthDate || ''
+      addResidentForm.category = resident?.category || '居士'
+      addResidentForm.address = resident?.address || ''
+      addResidentForm.remark = resident?.remark || ''
     } catch (e) {
       addResidentForm.gender = 'MAN'
     }
@@ -1278,6 +1457,12 @@ watch(
 
 // ========== 初始化 ==========
 onMounted(() => {
+  // 检查 URL 参数中是否有 searchName，如果有则自动填充搜索
+  const route = useRoute()
+  const searchName = route.query.searchName as string
+  if (searchName) {
+    queryParams.residentName = searchName
+  }
   getList()
 })
 

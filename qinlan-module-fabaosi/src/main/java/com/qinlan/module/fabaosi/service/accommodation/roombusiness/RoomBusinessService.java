@@ -1,6 +1,7 @@
 package com.qinlan.module.fabaosi.service.accommodation.roombusiness;
 
 import com.qinlan.module.fabaosi.controller.admin.accommodation.vo.roombusiness.DailyStatsSummaryVO;
+import com.qinlan.module.fabaosi.controller.admin.accommodation.vo.roombusiness.ResidentInfoVO;
 import com.qinlan.module.fabaosi.controller.admin.accommodation.vo.roombusiness.RoomBusinessDetailVO;
 
 import javax.servlet.http.HttpServletResponse;
@@ -39,8 +40,8 @@ public interface RoomBusinessService {
     /** 已预订房入住（床位 RESERVED → OCCUPIED） */
     void reservedCheckIn(Long bedId);
 
-    /** 查询指定时间段和性别的空闲床位 */
-    List<Map<String, Object>> getAvailableBeds(LocalDateTime startDate, LocalDateTime endDate, String gender);
+    /** 查询指定时间段和性别的空闲床位，excludeResidentId 为该人员自己的预定不视为冲突 */
+    List<Map<String, Object>> getAvailableBeds(LocalDateTime startDate, LocalDateTime endDate, String gender, Long excludeResidentId);
 
     /** 预定床位 */
     void reserveBed(Long bedId, LocalDateTime startDate, LocalDateTime endDate, String residentName, String residentGender, String remark);
@@ -58,5 +59,11 @@ public interface RoomBusinessService {
      * 导出住宿人员Excel
      */
     void exportResidents(HttpServletResponse response) throws IOException;
+
+    /**
+     * 按人员类别获取在住人员列表
+     * @param categoryType 类别类型：MALE_MONK-出家男众, FEMALE_MONK-出家女众, MALE_LAITY-在家男众, FEMALE_LAITY-在家女众, TEMPORARY_LEAVE-暂时离寺
+     */
+    List<ResidentInfoVO> getResidentsByCategory(String categoryType);
 
 }

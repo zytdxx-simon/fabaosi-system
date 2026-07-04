@@ -97,11 +97,11 @@ export const RoomBusinessApi = {
     return await request.put({ url: '/fabaosi/accommodation/room-business/reserved-check-in', params: { bedId } })
   },
 
-  // 查询空闲床位（用于预定）
-  getAvailableBeds: async (startDate: string, endDate: string, gender?: string) => {
+  // 查询空闲床位（用于预定），excludeResidentId 为该人员自己的预定不视为冲突
+  getAvailableBeds: async (startDate: string, endDate: string, gender?: string, excludeResidentId?: number) => {
     return await request.get({ 
       url: '/fabaosi/accommodation/room-business/available-beds', 
-      params: { startDate, endDate, gender } 
+      params: { startDate, endDate, gender, excludeResidentId } 
     })
   },
 
@@ -130,5 +130,10 @@ export const RoomBusinessApi = {
   // 导出住宿人员Excel
   exportResidents: async () => {
     return await request.download({ url: '/fabaosi/accommodation/room-business/export-residents' })
+  },
+
+  // 按人员类别获取在住人员列表
+  getResidentsByCategory: async (categoryType: string) => {
+    return await request.get({ url: '/fabaosi/accommodation/room-business/residents-by-category', params: { categoryType } })
   }
 }

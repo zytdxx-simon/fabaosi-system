@@ -108,6 +108,7 @@
 import * as echarts from 'echarts'
 import { getEventRecordStatistics, exportEventRecordStatistics, EventRecordStatisticsVO } from '@/api/fabaosi/eventRecord'
 import { DICT_TYPE, getStrDictOptions } from '@/utils/dict'
+import download from '@/utils/download'
 
 defineOptions({ name: 'FabaosiEventRecordStatistics' })
 
@@ -226,17 +227,21 @@ const handleExport = async () => {
   try {
     await message.exportConfirm()
     exportLoading.value = true
-    
+
     // 处理日期范围
-    if (queryParams.value.dateRange && queryParams.value.dateRange.length === 2) {
-      queryParams.value.startDate = queryParams.value.dateRange[0]
-      queryParams.value.endDate = queryParams.value.dateRange[1]
-    } else {
-      queryParams.value.startDate = undefined
-      queryParams.value.endDate = undefined
+    const exportParams: any = {
+      eventType: queryParams.value.eventType,
+      tag: queryParams.value.tag,
+      dimension: queryParams.value.dimension
     }
-    
-    await exportEventRecordStatistics(queryParams.value)
+    if (queryParams.value.dateRange && queryParams.value.dateRange.length === 2) {
+      exportParams.startDate = queryParams.value.dateRange[0]
+      exportParams.endDate = queryParams.value.dateRange[1]
+    }
+
+    const data = await exportEventRecordStatistics(exportParams)
+    download.excel(data, '大事统计.xls')
+  } catch {
   } finally {
     exportLoading.value = false
   }

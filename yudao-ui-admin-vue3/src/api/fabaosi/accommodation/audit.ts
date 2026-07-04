@@ -72,8 +72,8 @@ export const AccommodationAuditApi = {
     return await request.download({ url: '/fabaosi/accommodation/audit/export-excel', params })
   },
 
-  // 获取空闲床位列表（根据性别过滤）
-  getAvailableRooms: async (gender: string): Promise<AvailableBedVO[]> => {
-    return await request.get({ url: '/fabaosi/accommodation/audit/available-rooms', params: { gender } })
+  // 获取空闲床位列表（根据性别 + 入住时间段过滤）
+  getAvailableRooms: async (gender: string, startDate?: string, endDate?: string): Promise<AvailableBedVO[]> => {
+    return await request.get({ url: '/fabaosi/accommodation/audit/available-rooms', params: { gender, startDate, endDate } })
   }
 }

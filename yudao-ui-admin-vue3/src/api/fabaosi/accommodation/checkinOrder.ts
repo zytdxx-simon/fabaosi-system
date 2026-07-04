@@ -137,5 +137,12 @@ export const CheckinOrderApi = {
   // 调换床位
   swapBed: async (id: number, targetBedId: number) => {
     return await request.put({ url: '/fabaosi/accommodation/checkin-order/swap-bed', params: { id, targetBedId } })
+  },
+
+  // 批量导入入住人员
+  batchImport: async (file: File): Promise<string> => {
+    const formData = new FormData()
+    formData.append('file', file)
+    return await request.post({ url: '/fabaosi/accommodation/checkin-order/batch-import', data: formData, headers: { 'Content-Type': 'multipart/form-data' } })
   }
 }

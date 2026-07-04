@@ -156,7 +156,7 @@
                         </div>
                       </div>
 
-                      <!-- 快捷操作 -->
+                      <!-- 快捷操作（入住逻辑与checkin-management不一致，暂时注释）
                       <div class="bed-actions">
                         <el-button 
                           :type="bedGroup.isFullyOccupied ? 'info' : 'primary'"
@@ -165,7 +165,7 @@
                           round
                           @click.stop="handleQuickCheckIn(bedGroup)"
                         >
-                          入住
+                          <Icon icon="ep:plus" /> 入住
                         </el-button>
                         <el-button 
                           v-if="bedGroup.hasDirty"
@@ -174,7 +174,7 @@
                           round
                           @click.stop="handleQuickMarkCleaned(bedGroup)"
                         >
-                          打扫完成
+                          <Icon icon="ep:check" /> 打扫完成
                         </el-button>
                         <el-button 
                           :type="bedGroup.hasOccupied ? 'warning' : 'info'"
@@ -183,9 +183,10 @@
                           round
                           @click.stop="handleQuickCheckOut(bedGroup)"
                         >
-                          离开
+                          <Icon icon="ep:minus" /> 离开
                         </el-button>
                       </div>
+                      -->
                     </div>
                   </el-card>
                 </el-col>
@@ -241,7 +242,7 @@
                     </div>
                   </div>
 
-                  <!-- 快捷操作 -->
+                  <!-- 快捷操作（入住逻辑与checkin-management不一致，暂时注释）
                   <div class="bed-actions">
                     <el-button 
                       :type="bedGroup.isFullyOccupied ? 'info' : 'primary'"
@@ -250,7 +251,7 @@
                       round
                       @click.stop="handleQuickCheckIn(bedGroup)"
                     >
-                      入住
+                      <Icon icon="ep:plus" /> 入住
                     </el-button>
                     <el-button 
                       v-if="bedGroup.hasDirty"
@@ -259,7 +260,7 @@
                       round
                       @click.stop="handleQuickMarkCleaned(bedGroup)"
                     >
-                      打扫完成
+                      <Icon icon="ep:check" /> 打扫完成
                     </el-button>
                     <el-button 
                       :type="bedGroup.hasOccupied ? 'warning' : 'info'"
@@ -268,9 +269,10 @@
                       round
                       @click.stop="handleQuickCheckOut(bedGroup)"
                     >
-                      离开
+                      <Icon icon="ep:minus" /> 离开
                     </el-button>
                   </div>
+                  -->
                 </div>
               </el-card>
             </el-col>
@@ -314,22 +316,7 @@
                 <span v-else>-</span>
               </template>
             </el-table-column>
-            <el-table-column label="操作" width="180" fixed="right" align="center">
-              <template #default="{ row }">
-                <el-button v-if="row.status === BED_STATUS.VACANT" type="success" link size="small" @click="handleBedPositionCheckIn(row)">
-                  入住
-                </el-button>
-                <el-button v-if="row.status === BED_STATUS.OCCUPIED" type="warning" link size="small" @click="handleBedPositionCheckOut(row)">
-                  离开
-                </el-button>
-                <el-button v-if="row.status === BED_STATUS.DIRTY" type="success" link size="small" @click="handleBedPositionMarkCleaned(row)">
-                  打扫完成
-                </el-button>
-                <el-button type="primary" link size="small" @click="handleViewOccupancyHistory(row)">
-                  历史
-                </el-button>
-              </template>
-            </el-table-column>
+            <!-- 操作列（该页面仅管理房间增删改查，操作按钮已隐藏） -->
           </el-table>
         </div>
       </el-card>

@@ -36,10 +36,17 @@ import javax.servlet.http.HttpServletResponse;
 import java.io.IOException;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
 import java.util.Map;
+
+import org.apache.poi.ss.usermodel.*;
+import org.apache.poi.xssf.usermodel.XSSFWorkbook;
+import org.springframework.web.multipart.MultipartFile;
+
+import lombok.extern.slf4j.Slf4j;
 
 import static cn.iocoder.yudao.framework.common.exception.util.ServiceExceptionUtil.exception;
 import static com.qinlan.module.fabaosi.enums.ErrorCodeConstants.*;
@@ -49,6 +56,7 @@ import static com.qinlan.module.fabaosi.enums.ErrorCodeConstants.*;
  */
 @Service
 @Validated
+@Slf4j
 public class CheckinOrderServiceImpl implements CheckinOrderService {
 
     @Resource
@@ -146,6 +154,7 @@ public class CheckinOrderServiceImpl implements CheckinOrderService {
     @Override
     @Transactional(rollbackFor = Exception.class)
     public Long createReservation(CheckinOrderSaveReqVO reqVO) {
+        Long residentId = reqVO.getResidentId(); // 优先使用传入的 residentId
         // 如果指定了床位，校验并标记为已预定
         if (reqVO.getBedId() != null) {
             BedDO bed = bedMapper.selectById(reqVO.getBedId());
@@ -171,12 +180,12 @@ public class CheckinOrderServiceImpl implements CheckinOrderService {
                 if (!conflicts.isEmpty()) {
                     throw new IllegalArgumentException("该床位在指定时间段内已有预定或在住记录");
                 }
-                // 兜底：同时检查 checkin_order 表中的 PENDING/CHECKED_IN 订单
+                // 兆底：同时检查 checkin_order 表中的 RESERVED/CHECKED_IN 订单
                 List<CheckinOrderDO> orderConflicts = checkinOrderMapper.selectList(
                         new LambdaQueryWrapper<CheckinOrderDO>()
                                 .eq(CheckinOrderDO::getBedId, reqVO.getBedId())
                                 .in(CheckinOrderDO::getStatus,
-                                        CheckinOrderStatusEnum.PENDING,
+                                        CheckinOrderStatusEnum.RESERVED,
                                         CheckinOrderStatusEnum.CHECKED_IN)
                                 .apply("check_in_date < {0}", reqVO.getExpectedCheckOutDate())
                                 .and(w -> w.isNull(CheckinOrderDO::getExpectedCheckOutDate)
@@ -192,7 +201,6 @@ public class CheckinOrderServiceImpl implements CheckinOrderService {
                     .set(BedDO::getStatus, BedStatusEnum.RESERVED)
                     .set(BedDO::getExpectedCheckOutTime, reqVO.getExpectedCheckOutDate()));
             // 创建或查找住户记录
-            Long residentId = reqVO.getResidentId(); // 优先使用传入的 residentId
             if (residentId == null && StrUtil.isNotBlank(reqVO.getResidentName())) {
                 // 查找是否已有同名住户
                 List<ResidentDO> existingResidents = residentMapper.selectList(
@@ -229,6 +237,7 @@ public class CheckinOrderServiceImpl implements CheckinOrderService {
 
         CheckinOrderDO order = CheckinOrderDO.builder()
                 .residentName(reqVO.getResidentName())
+                .residentId(residentId)
                 .phone(reqVO.getPhone())
                 .bedId(reqVO.getBedId())
                 .bedDesc(reqVO.getBedDesc() != null ? reqVO.getBedDesc() : 
@@ -236,7 +245,7 @@ public class CheckinOrderServiceImpl implements CheckinOrderService {
                 .checkInDate(reqVO.getCheckInDate())
                 .expectedCheckOutDate(reqVO.getExpectedCheckOutDate())
                 .occupantCount(reqVO.getOccupantCount() != null ? reqVO.getOccupantCount() : 1)
-                .status(CheckinOrderStatusEnum.PENDING)
+                .status(CheckinOrderStatusEnum.RESERVED)
                 .roomTypeId(reqVO.getRoomTypeId())
                 .buildingId(reqVO.getBuildingId())
                 .remark(reqVO.getRemark())
@@ -247,7 +256,7 @@ public class CheckinOrderServiceImpl implements CheckinOrderService {
         checkinOrderMapper.updateById(order);
 
         // 记录流水
-        addLog(order.getId(), OP_CREATE_RESERVATION, "创建预定订单，状态：待入住");
+        addLog(order.getId(), OP_CREATE_RESERVATION, "创建预定订单，状态：已预定");
 
         return order.getId();
     }
@@ -255,6 +264,7 @@ public class CheckinOrderServiceImpl implements CheckinOrderService {
     @Override
     @Transactional(rollbackFor = Exception.class)
     public Long directCheckIn(CheckinOrderSaveReqVO reqVO) {
+        Long residentId = reqVO.getResidentId(); // 优先使用传入的 residentId
         // 如果指定了床位，校验并标记为已入住
         if (reqVO.getBedId() != null) {
             BedDO bed = bedMapper.selectById(reqVO.getBedId());
@@ -274,7 +284,6 @@ public class CheckinOrderServiceImpl implements CheckinOrderService {
                     .set(BedDO::getCurrentCheckInTime, reqVO.getCheckInDate() != null ? reqVO.getCheckInDate() : LocalDateTime.now())
                     .set(BedDO::getExpectedCheckOutTime, reqVO.getExpectedCheckOutDate()));
             // 创建或查找住户记录
-            Long residentId = reqVO.getResidentId(); // 优先使用传入的 residentId
             if (residentId == null && StrUtil.isNotBlank(reqVO.getResidentName())) {
                 // 查找是否已有同名住户
                 List<ResidentDO> existingResidents = residentMapper.selectList(
@@ -311,6 +320,7 @@ public class CheckinOrderServiceImpl implements CheckinOrderService {
         LocalDateTime now = LocalDateTime.now();
         CheckinOrderDO order = CheckinOrderDO.builder()
                 .residentName(reqVO.getResidentName())
+                .residentId(residentId)
                 .phone(reqVO.getPhone())
                 .bedId(reqVO.getBedId())
                 .bedDesc(reqVO.getBedDesc() != null ? reqVO.getBedDesc() :
@@ -496,6 +506,7 @@ public class CheckinOrderServiceImpl implements CheckinOrderService {
         if (CheckinOrderStatusEnum.isPending(order.getStatus())) {
             // 待入住：可修改预定人、日期、床位
             if (reqVO.getResidentName() != null) updateObj.setResidentName(reqVO.getResidentName());
+            if (reqVO.getResidentId() != null) updateObj.setResidentId(reqVO.getResidentId());
             if (reqVO.getPhone() != null) updateObj.setPhone(reqVO.getPhone());
             if (reqVO.getBedId() != null) {
                 updateObj.setBedId(reqVO.getBedId());
@@ -509,7 +520,9 @@ public class CheckinOrderServiceImpl implements CheckinOrderService {
             }
             detail = "编辑预定订单信息";
         } else if (CheckinOrderStatusEnum.isCheckedIn(order.getStatus())) {
-            // 已入住：可修改联系电话、备注、延长退房日期
+            // 已入住：可修改入住人、联系电话、备注、延长退房日期
+            if (reqVO.getResidentName() != null) updateObj.setResidentName(reqVO.getResidentName());
+            if (reqVO.getResidentId() != null) updateObj.setResidentId(reqVO.getResidentId());
             if (reqVO.getPhone() != null) updateObj.setPhone(reqVO.getPhone());
             if (reqVO.getRemark() != null) updateObj.setRemark(reqVO.getRemark());
             if (reqVO.getExpectedCheckOutDate() != null) {
@@ -621,6 +634,19 @@ public class CheckinOrderServiceImpl implements CheckinOrderService {
     }
 
     /**
+     * 根据订单的 bedId 查找当前在住（status=0）的床位占用记录（用于调换床位）
+     */
+    private BedOccupancyDO findActiveOccupancyForSwap(Long bedId) {
+        return bedOccupancyMapper.selectOne(
+                new LambdaQueryWrapper<BedOccupancyDO>()
+                        .eq(BedOccupancyDO::getBedId, bedId)
+                        .eq(BedOccupancyDO::getStatus, BedOccupancyStatusEnum.ACTIVE)
+                        .orderByDesc(BedOccupancyDO::getCreateTime)
+                        .last("LIMIT 1")
+        );
+    }
+
+    /**
      * 同步更新占用记录的入住时间和离开时间
      */
     private void syncOccupancyTime(Long bedId, LocalDateTime checkInDate, LocalDateTime expectedCheckOutDate) {
@@ -696,8 +722,8 @@ public class CheckinOrderServiceImpl implements CheckinOrderService {
         if (!CheckinOrderStatusEnum.isCheckedIn(order.getStatus())) {
             throw new IllegalArgumentException("只有在住状态才能查询可调换床位");
         }
-        // 查找关联的床位占用记录（包括暂离状态）
-        BedOccupancyDO occupancy = findLatestOccupancyByBedId(order.getBedId());
+        // 查找关联的在住床位占用记录（调换床位只允许在住状态）
+        BedOccupancyDO occupancy = findActiveOccupancyForSwap(order.getBedId());
         if (occupancy == null) {
             return Collections.emptyList();
         }
@@ -714,8 +740,8 @@ public class CheckinOrderServiceImpl implements CheckinOrderService {
         if (!CheckinOrderStatusEnum.isCheckedIn(order.getStatus())) {
             throw new IllegalArgumentException("只有在住状态才能调换床位");
         }
-        // 查找关联的床位占用记录（包括暂离状态）
-        BedOccupancyDO occupancy = findLatestOccupancyByBedId(order.getBedId());
+        // 查找关联的在住床位占用记录（调换床位只允许在住状态）
+        BedOccupancyDO occupancy = findActiveOccupancyForSwap(order.getBedId());
         if (occupancy == null) {
             throw new IllegalArgumentException("未找到关联的床位占用记录，无法调换床位");
         }
@@ -731,6 +757,374 @@ public class CheckinOrderServiceImpl implements CheckinOrderService {
         // 写订单流水
         String newBedDesc = targetBed != null ? buildBedDesc(targetBed) : "";
         addLog(orderId, OP_SWAP_BED, "调换床位至：" + newBedDesc);
+    }
+
+    // ========== 批量导入 ==========
+
+    // Excel列索引（零基）
+    private static final int COL_NAME = 0;        // 姓名
+    private static final int COL_ID_CARD = 1;     // 身份证号
+    private static final int COL_PHONE = 2;       // 电话
+    private static final int COL_GENDER = 3;      // 性别
+    private static final int COL_AGE = 4;         // 年龄
+    private static final int COL_NATIVE_PLACE = 5;// 籍贯
+    private static final int COL_ROOM = 6;        // 住宿房间
+    private static final int COL_BED_ID = 7;      // 床位ID（隐藏列）
+    private static final int COL_START_TIME = 8;  // 入住开始时间（隐藏列）
+    private static final int COL_END_TIME = 9;    // 入住结束时间（隐藏列）
+
+    @Override
+    public String batchImport(MultipartFile file) throws IOException {
+        Workbook workbook = new XSSFWorkbook(file.getInputStream());
+        Sheet sheet = workbook.getSheetAt(0);
+
+        log.info("批量导入开始，总行数：{}", sheet.getLastRowNum());
+
+        int total = 0;
+        int success = 0;
+        int skip = 0;
+        StringBuilder errors = new StringBuilder();
+
+        LocalDateTime now = LocalDateTime.now();
+        String operator = getOperatorName();
+
+        // 遍历数据行（跳过第0行标题、第1行统计、第2列表头）
+        for (int i = 3; i <= sheet.getLastRowNum(); i++) {
+            Row row = sheet.getRow(i);
+            if (row == null) continue;
+
+            total++;
+            try {
+                // --- 读取各列 ---
+                String name = getCellString(row, COL_NAME);
+                String idCard = getCellString(row, COL_ID_CARD);
+                String phone = getCellString(row, COL_PHONE);
+                String gender = getCellString(row, COL_GENDER);
+                String ageStr = getCellString(row, COL_AGE);
+                String nativePlace = getCellString(row, COL_NATIVE_PLACE);
+                String bedIdStr = getCellString(row, COL_BED_ID);
+                String startTimeStr = getCellString(row, COL_START_TIME);
+                String endTimeStr = getCellString(row, COL_END_TIME);
+
+                // 跳过空行（姓名为空）
+                if (StrUtil.isBlank(name)) {
+                    skip++;
+                    continue;
+                }
+
+                // 床位ID必须存在
+                if (StrUtil.isBlank(bedIdStr)) {
+                    errors.append("第").append(i + 1).append("行：缺少床位ID；");
+                    continue;
+                }
+                Long bedId = Long.parseLong(bedIdStr.trim());
+
+                // 查找床位
+                BedDO bed = bedMapper.selectById(bedId);
+                if (bed == null || Boolean.TRUE.equals(bed.getDeleted())) {
+                    errors.append("第").append(i + 1).append("行：床位").append(bedId).append("不存在；");
+                    continue;
+                }
+
+                // --- 解析日期 ---
+                LocalDateTime startDate;
+                LocalDateTime endDate;
+                try {
+                    startDate = parseDateTime(startTimeStr);
+                } catch (Exception e) {
+                    errors.append("第").append(i + 1).append("行：入住开始时间格式错误；");
+                    continue;
+                }
+                try {
+                    endDate = StrUtil.isNotBlank(endTimeStr) ? parseDateTime(endTimeStr) : null;
+                } catch (Exception e) {
+                    endDate = null;  // 结束时间解析失败则视为空（长期在住）
+                }
+
+                // 解析性别（标准化为MAN/WOMAN）
+                String normalizedGender = normalizeGender(gender);
+
+                // 解析年龄
+                Integer age = null;
+                if (StrUtil.isNotBlank(ageStr)) {
+                    try { age = Integer.parseInt(ageStr.trim()); } catch (NumberFormatException ignored) {}
+                }
+
+                // --- 查找或创建入住人 ---
+                ResidentDO resident = findOrCreateResidentByPhoneOrName(phone, name, idCard, normalizedGender, age, nativePlace);
+
+                // --- 检查床位时间冲突，如有冲突则清理旧记录 ---
+                if (hasBedConflict(bedId, startDate, endDate, null)) {
+                    log.info("批量导入覆盖：床位{}在时间段内已有记录，将清理旧数据", bedId);
+                    overwriteBedOccupancy(bedId, startDate, endDate);
+                }
+
+                // --- 创建床位占用记录（状态=ACTIVE） ---
+                BedOccupancyDO occupancy = new BedOccupancyDO();
+                occupancy.setBedId(bedId);
+                occupancy.setResidentId(resident.getId());
+                occupancy.setCheckInTime(startDate);
+                occupancy.setCheckOutTime(endDate);
+                occupancy.setStatus(BedOccupancyStatusEnum.ACTIVE);
+                occupancy.setRemark("批量导入");
+                occupancy.setCreator(operator);
+                occupancy.setCreateTime(now);
+                bedOccupancyMapper.insert(occupancy);
+
+                // --- 更新床位状态为已占用 ---
+                bed.setStatus(BedStatusEnum.OCCUPIED);
+                bed.setCurrentResidentId(resident.getId());
+                bed.setCurrentCheckInTime(startDate);
+                bed.setExpectedCheckOutTime(endDate);
+                bedMapper.updateById(bed);
+
+                // --- 创建入住订单（状态=CHECKED_IN） ---
+                CheckinOrderDO order = new CheckinOrderDO();
+                order.setResidentName(resident.getName());
+                order.setResidentId(resident.getId());
+                order.setPhone(resident.getPhone());
+                order.setBedId(bedId);
+                order.setBedDesc(buildBedDesc(bed));
+                order.setCheckInDate(startDate);
+                order.setExpectedCheckOutDate(endDate);
+                order.setStatus(CheckinOrderStatusEnum.CHECKED_IN);
+                order.setRemark("批量导入");
+                order.setCreator(operator);
+                order.setCreateTime(now);
+                checkinOrderMapper.insert(order);
+                // 用自增ID回填订单号
+                order.setOrderNo(String.valueOf(order.getId()));
+                checkinOrderMapper.updateById(order);
+
+                // --- 写订单流水 ---
+                addLog(order.getId(), OP_DIRECT_CHECK_IN, "批量导入-直接入住，床位：" + buildBedDesc(bed));
+
+                log.info("批量导入成功：姓名={}，床位ID={}，入住时间={}", resident.getName(), bedId, startDate);
+                success++;
+
+            } catch (Exception e) {
+                log.error("批量导入第{}行失败", i + 1, e);
+                errors.append("第").append(i + 1).append("行：").append(e.getMessage()).append("；");
+            }
+        }
+
+        workbook.close();
+
+        log.info("批量导入完成，总数：{}，成功：{}，跳过：{}，错误：{}", total, success, skip, errors.toString());
+
+        StringBuilder result = new StringBuilder();
+        result.append("共识别 ").append(total).append(" 条，成功导入 ").append(success).append(" 条");
+        if (skip > 0) result.append("，跳过空行 ").append(skip).append(" 条");
+        if (errors.length() > 0) result.append("。失败详情：").append(errors);
+        return result.toString();
+    }
+
+    /**
+     * 获取单元格字符串值
+     */
+    private String getCellString(Row row, int colIndex) {
+        Cell cell = row.getCell(colIndex);
+        if (cell == null) return "";
+        try {
+            return cell.getStringCellValue().trim();
+        } catch (Exception e) {
+            // 数字类型转字符串
+            return String.valueOf((long) cell.getNumericCellValue()).trim();
+        }
+    }
+
+    /**
+     * 解析日期时间，支持多种格式：
+     * - yyyy-MM-dd HH:mm:ss（空格分隔）
+     * - yyyy-MM-ddTHH:mm:ss（ISO格式，T分隔）
+     */
+    private LocalDateTime parseDateTime(String dateStr) {
+        if (StrUtil.isBlank(dateStr)) return null;
+        String s = dateStr.trim();
+        // 尝试 ISO 格式（带T）
+        try {
+            return LocalDateTime.parse(s, DateTimeFormatter.ISO_LOCAL_DATE_TIME);
+        } catch (Exception ignored) {}
+        // 尝试 空格分隔格式
+        try {
+            return LocalDateTime.parse(s, DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss"));
+        } catch (Exception ignored) {}
+        // 尝试仅日期格式
+        try {
+            return LocalDate.parse(s, DateTimeFormatter.ofPattern("yyyy-MM-dd")).atStartOfDay();
+        } catch (Exception ignored) {}
+        throw new IllegalArgumentException("无法解析日期：" + s);
+    }
+
+    /**
+     * 标准化性别为MAN/WOMAN
+     */
+    private String normalizeGender(String gender) {
+        if (StrUtil.isBlank(gender)) return "";
+        String g = gender.trim();
+        if (g.contains("男")) return "MAN";
+        if (g.contains("女")) return "WOMAN";
+        return g.toUpperCase();
+    }
+
+    /**
+     * 判断Excel单元格值是否有效（非空且非“-”）
+     */
+    private boolean isValidExcelValue(String value) {
+        return StrUtil.isNotBlank(value) && !"-".equals(value.trim());
+    }
+
+    /**
+     * 根据手机号或姓名查找入住人，不存在则创建
+     */
+    private ResidentDO findOrCreateResidentByPhoneOrName(String phone, String name, String idCard, String gender, Integer age, String nativePlace) {
+        ResidentDO resident = null;
+        // 优先按手机号查找
+        if (StrUtil.isNotBlank(phone)) {
+            List<ResidentDO> list = residentMapper.selectList(
+                new LambdaQueryWrapper<ResidentDO>().eq(ResidentDO::getPhone, phone).last("LIMIT 1")
+            );
+            if (!list.isEmpty()) resident = list.get(0);
+        }
+        // 次按姓名+身份证查找
+        if (resident == null && StrUtil.isNotBlank(idCard)) {
+            List<ResidentDO> list = residentMapper.selectList(
+                new LambdaQueryWrapper<ResidentDO>()
+                    .eq(ResidentDO::getName, name)
+                    .eq(ResidentDO::getIdCard, idCard)
+                    .last("LIMIT 1")
+            );
+            if (!list.isEmpty()) resident = list.get(0);
+        }
+        // 再按姓名查找
+        if (resident == null) {
+            List<ResidentDO> list = residentMapper.selectList(
+                new LambdaQueryWrapper<ResidentDO>().eq(ResidentDO::getName, name).last("LIMIT 1")
+            );
+            if (!list.isEmpty()) resident = list.get(0);
+        }
+
+        // 不存在则创建
+        if (resident == null) {
+            resident = new ResidentDO();
+            resident.setName(name);
+            resident.setPhone(phone);
+            resident.setIdCard(idCard);
+            resident.setGender(gender);
+            resident.setAge(age);
+            resident.setNativePlace(nativePlace);
+            resident.setCreateTime(LocalDateTime.now());
+            residentMapper.insert(resident);
+        } else {
+            // 已存在：用Excel中的有效值更新住户信息（非空且非"-"）
+            boolean needUpdate = false;
+            if (isValidExcelValue(idCard) && !idCard.equals(resident.getIdCard())) {
+                resident.setIdCard(idCard);
+                needUpdate = true;
+            }
+            if (isValidExcelValue(phone) && !phone.equals(resident.getPhone())) {
+                resident.setPhone(phone);
+                needUpdate = true;
+            }
+            if (age != null && !age.equals(resident.getAge())) {
+                resident.setAge(age);
+                needUpdate = true;
+            }
+            if (isValidExcelValue(nativePlace) && !nativePlace.equals(resident.getNativePlace())) {
+                resident.setNativePlace(nativePlace);
+                needUpdate = true;
+            }
+            if (isValidExcelValue(gender) && !gender.equals(resident.getGender())) {
+                resident.setGender(gender);
+                needUpdate = true;
+            }
+            if (needUpdate) {
+                residentMapper.updateById(resident);
+                log.info("批量导入更新住户信息：id={}，name={}", resident.getId(), resident.getName());
+            }
+        }
+        return resident;
+    }
+
+    /**
+     * 清理床位指定时间段内的冲突占用记录，用于批量导入覆盖
+     * 同时作废关联的入住订单
+     */
+    private void overwriteBedOccupancy(Long bedId, LocalDateTime startDate, LocalDateTime endDate) {
+        // 1. 查询冲突的占用记录
+        List<BedOccupancyDO> conflictingRecords = bedOccupancyMapper.selectList(
+                new LambdaQueryWrapper<BedOccupancyDO>()
+                        .eq(BedOccupancyDO::getBedId, bedId)
+                        .in(BedOccupancyDO::getStatus,
+                            BedOccupancyStatusEnum.ACTIVE,
+                            BedOccupancyStatusEnum.RESERVED,
+                            BedOccupancyStatusEnum.TEMPORARY_LEAVE)
+                        .and(w -> {
+                            if (endDate != null) {
+                                w.lt(BedOccupancyDO::getCheckInTime, endDate);
+                            }
+                            w.and(w2 -> w2.isNull(BedOccupancyDO::getCheckOutTime)
+                                    .or().gt(BedOccupancyDO::getCheckOutTime, startDate));
+                        })
+        );
+
+        if (conflictingRecords.isEmpty()) {
+            return;
+        }
+
+        // 2. 查找并作废关联的入住订单（同一床位、时间段重叠、状态为已入住/已预定）
+        List<CheckinOrderDO> relatedOrders = checkinOrderMapper.selectList(
+                new LambdaQueryWrapper<CheckinOrderDO>()
+                        .eq(CheckinOrderDO::getBedId, bedId)
+                        .in(CheckinOrderDO::getStatus,
+                            CheckinOrderStatusEnum.CHECKED_IN,
+                            CheckinOrderStatusEnum.RESERVED)
+                        .and(w -> {
+                            if (endDate != null) {
+                                w.lt(CheckinOrderDO::getCheckInDate, endDate);
+                            }
+                            w.and(w2 -> w2.isNull(CheckinOrderDO::getExpectedCheckOutDate)
+                                    .or().gt(CheckinOrderDO::getExpectedCheckOutDate, startDate));
+                        })
+        );
+        for (CheckinOrderDO order : relatedOrders) {
+            order.setStatus(CheckinOrderStatusEnum.VOIDED);
+            order.setRemark("批量导入覆盖作废");
+            order.setActualCheckOutDate(LocalDateTime.now());
+            checkinOrderMapper.updateById(order);
+            // 写操作流水
+            addLog(order.getId(), "取消", "批量导入覆盖，旧订单自动作废");
+        }
+
+        // 3. 删除冲突的占用记录
+        for (BedOccupancyDO record : conflictingRecords) {
+            bedOccupancyMapper.deleteById(record.getId());
+        }
+
+        log.info("批量导入覆盖完成：床位{}，清理了{}条占用记录", bedId, conflictingRecords.size());
+    }
+
+    /**
+     * 检查床位指定时间段是否有冲突
+     */
+    private boolean hasBedConflict(Long bedId, LocalDateTime startDate, LocalDateTime endDate, Long excludeResidentId) {
+        LambdaQueryWrapper<BedOccupancyDO> query = new LambdaQueryWrapper<BedOccupancyDO>()
+                .eq(BedOccupancyDO::getBedId, bedId)
+                .in(BedOccupancyDO::getStatus,
+                    BedOccupancyStatusEnum.ACTIVE,
+                    BedOccupancyStatusEnum.RESERVED)
+                // 时间重叠判断：occ.checkInTime < endDate AND (occ.checkOutTime IS NULL OR occ.checkOutTime > startDate)
+                .and(w -> {
+                    if (endDate != null) {
+                        w.lt(BedOccupancyDO::getCheckInTime, endDate);
+                    }
+                    w.and(w2 -> w2.isNull(BedOccupancyDO::getCheckOutTime)
+                            .or().gt(BedOccupancyDO::getCheckOutTime, startDate));
+                });
+        if (excludeResidentId != null) {
+            query.ne(BedOccupancyDO::getResidentId, excludeResidentId);
+        }
+        return bedOccupancyMapper.selectCount(query) > 0;
     }
 
 }
