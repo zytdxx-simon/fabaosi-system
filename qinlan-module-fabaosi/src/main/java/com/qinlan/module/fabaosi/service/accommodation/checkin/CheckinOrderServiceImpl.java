@@ -41,6 +41,9 @@ import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
+import java.util.Set;
+import java.util.stream.Collectors;
 
 import org.apache.poi.ss.usermodel.*;
 import org.apache.poi.xssf.usermodel.XSSFWorkbook;
@@ -277,13 +280,7 @@ public class CheckinOrderServiceImpl implements CheckinOrderService {
             if (BedStatusEnum.isOccupied(bed.getStatus())) {
                 throw exception(CHECKIN_ORDER_BED_OCCUPIED);
             }
-            // 更新床位为已入住
-            bedMapper.update(null, new com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper<BedDO>()
-                    .eq(BedDO::getId, reqVO.getBedId())
-                    .set(BedDO::getStatus, BedStatusEnum.OCCUPIED)
-                    .set(BedDO::getCurrentCheckInTime, reqVO.getCheckInDate() != null ? reqVO.getCheckInDate() : LocalDateTime.now())
-                    .set(BedDO::getExpectedCheckOutTime, reqVO.getExpectedCheckOutDate()));
-            // 创建或查找住户记录
+            // 先解析或创建住户记录（必须在更新床位之前，因为需要 residentId）
             if (residentId == null && StrUtil.isNotBlank(reqVO.getResidentName())) {
                 // 查找是否已有同名住户
                 List<ResidentDO> existingResidents = residentMapper.selectList(
@@ -305,6 +302,13 @@ public class CheckinOrderServiceImpl implements CheckinOrderService {
                     residentId = resident.getId();
                 }
             }
+            // 更新床位为已入住（含 currentResidentId，房态管理页面依赖此字段显示住户姓名）
+            bedMapper.update(null, new com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper<BedDO>()
+                    .eq(BedDO::getId, reqVO.getBedId())
+                    .set(BedDO::getStatus, BedStatusEnum.OCCUPIED)
+                    .set(BedDO::getCurrentResidentId, residentId)
+                    .set(BedDO::getCurrentCheckInTime, reqVO.getCheckInDate() != null ? reqVO.getCheckInDate() : LocalDateTime.now())
+                    .set(BedDO::getExpectedCheckOutTime, reqVO.getExpectedCheckOutDate()));
             // 创建床位占用记录（用于调换床位等功能）
             BedOccupancyDO occupancy = BedOccupancyDO.builder()
                     .bedId(reqVO.getBedId())
@@ -371,6 +375,7 @@ public class CheckinOrderServiceImpl implements CheckinOrderService {
             bedMapper.update(null, new com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper<BedDO>()
                     .eq(BedDO::getId, order.getBedId())
                     .set(BedDO::getStatus, BedStatusEnum.OCCUPIED)
+                    .set(BedDO::getCurrentResidentId, order.getResidentId())
                     .set(BedDO::getCurrentCheckInTime, checkInTime)
                     .set(BedDO::getExpectedCheckOutTime, 
                             reqVO.getExpectedCheckOutDate() != null ? reqVO.getExpectedCheckOutDate() : order.getExpectedCheckOutDate()));
@@ -552,6 +557,8 @@ public class CheckinOrderServiceImpl implements CheckinOrderService {
         }
         CheckinOrderRespVO respVO = BeanUtils.toBean(order, CheckinOrderRespVO.class);
         respVO.setStatusName(CheckinOrderStatusEnum.getStatusName(order.getStatus()));
+        // 优先使用 resident 表中的电话（以住户档案为准）
+        fillResidentPhone(respVO);
 
         // 查询操作流水
         List<CheckinOrderLogDO> logs = checkinOrderLogMapper.selectListByOrderId(id);
@@ -570,9 +577,25 @@ public class CheckinOrderServiceImpl implements CheckinOrderService {
     public PageResult<CheckinOrderRespVO> getOrderPage(CheckinOrderPageReqVO reqVO) {
         PageResult<CheckinOrderDO> pageResult = checkinOrderMapper.selectPage(reqVO);
         List<CheckinOrderRespVO> voList = new ArrayList<>();
+        // 批量查询住户档案，以补全联系电话（以 resident.phone 为准）
+        Set<Long> residentIds = pageResult.getList().stream()
+                .map(CheckinOrderDO::getResidentId)
+                .filter(Objects::nonNull)
+                .collect(Collectors.toSet());
+        Map<Long, ResidentDO> residentMap = residentIds.isEmpty()
+                ? Collections.emptyMap()
+                : residentMapper.selectListByIds(residentIds).stream()
+                    .collect(Collectors.toMap(ResidentDO::getId, r -> r, (a, b) -> a));
         for (CheckinOrderDO order : pageResult.getList()) {
             CheckinOrderRespVO vo = BeanUtils.toBean(order, CheckinOrderRespVO.class);
             vo.setStatusName(CheckinOrderStatusEnum.getStatusName(order.getStatus()));
+            // 优先使用 resident 表中的电话（以住户档案为准）
+            if (order.getResidentId() != null) {
+                ResidentDO resident = residentMap.get(order.getResidentId());
+                if (resident != null && StrUtil.isNotBlank(resident.getPhone())) {
+                    vo.setPhone(resident.getPhone());
+                }
+            }
             // 填充床位占用状态（用于前端判断暂离）
             if (CheckinOrderStatusEnum.isCheckedIn(order.getStatus()) && order.getBedId() != null) {
                 BedOccupancyDO occupancy = findLatestOccupancyByBedId(order.getBedId());
@@ -592,14 +615,43 @@ public class CheckinOrderServiceImpl implements CheckinOrderService {
         return new PageResult<>(voList, pageResult.getTotal());
     }
 
+    /**
+     * 用 resident 表中的电话覆盖订单的电话（如果存在）
+     */
+    private void fillResidentPhone(CheckinOrderRespVO vo) {
+        if (vo.getResidentId() == null) {
+            return;
+        }
+        ResidentDO resident = residentMapper.selectById(vo.getResidentId());
+        if (resident != null && StrUtil.isNotBlank(resident.getPhone())) {
+            vo.setPhone(resident.getPhone());
+        }
+    }
+
     @Override
     public void exportOrders(CheckinOrderPageReqVO reqVO, HttpServletResponse response) throws IOException {
         reqVO.setPageSize(PageParam.PAGE_SIZE_NONE);
         List<CheckinOrderDO> list = checkinOrderMapper.selectPage(reqVO).getList();
         List<CheckinOrderRespVO> voList = new ArrayList<>();
+        // 批量查询住户档案，以补全联系电话（以 resident.phone 为准）
+        Set<Long> residentIds = list.stream()
+                .map(CheckinOrderDO::getResidentId)
+                .filter(Objects::nonNull)
+                .collect(Collectors.toSet());
+        Map<Long, ResidentDO> residentMap = residentIds.isEmpty()
+                ? Collections.emptyMap()
+                : residentMapper.selectListByIds(residentIds).stream()
+                    .collect(Collectors.toMap(ResidentDO::getId, r -> r, (a, b) -> a));
         for (CheckinOrderDO order : list) {
             CheckinOrderRespVO vo = BeanUtils.toBean(order, CheckinOrderRespVO.class);
             vo.setStatusName(CheckinOrderStatusEnum.getStatusName(order.getStatus()));
+            // 优先使用 resident 表中的电话（以住户档案为准）
+            if (order.getResidentId() != null) {
+                ResidentDO resident = residentMap.get(order.getResidentId());
+                if (resident != null && StrUtil.isNotBlank(resident.getPhone())) {
+                    vo.setPhone(resident.getPhone());
+                }
+            }
             voList.add(vo);
         }
         ExcelUtils.write(response, "入住订单.xls", "数据", CheckinOrderRespVO.class, voList);

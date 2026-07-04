@@ -206,6 +206,7 @@
               placeholder="请选择待审核人员" 
               style="flex: 1"
               size="default"
+              @change="onResidentSelect"
             >
               <el-option 
                 v-for="r in pendingAuditList" 
@@ -244,6 +245,28 @@
       <template #footer>
         <el-button @click="checkInDialogVisible = false">取消</el-button>
         <el-button type="primary" @click="confirmCheckIn" :disabled="!checkInForm.residentId">确认入住</el-button>
+      </template>
+    </el-dialog>
+
+    <!-- 退房弹窗 -->
+    <el-dialog v-model="checkOutDialogVisible" title="办理退房" width="450px" :close-on-click-modal="false">
+      <el-form :model="checkOutForm" label-width="100px">
+        <el-form-item label="退房时间">
+          <el-date-picker
+            v-model="checkOutForm.checkOutTime"
+            type="datetime"
+            placeholder="选择退房时间"
+            value-format="YYYY-MM-DD HH:mm:ss"
+            style="width: 100%"
+          />
+        </el-form-item>
+        <el-form-item label="备注">
+          <el-input v-model="checkOutForm.remark" type="textarea" :rows="3" placeholder="请输入退房备注（选填）" />
+        </el-form-item>
+      </el-form>
+      <template #footer>
+        <el-button @click="checkOutDialogVisible = false">取消</el-button>
+        <el-button type="primary" @click="submitCheckOut" :loading="submitLoading">确认退房</el-button>
       </template>
     </el-dialog>
 
@@ -817,16 +840,51 @@ function getBedTagType(status: string): 'success' | 'warning' | 'info' | 'primar
 }
 
 // 操作：退房
+const checkOutDialogVisible = ref(false)
+const checkOutBedId = ref<number>(0)
+const checkOutForm = reactive({ checkOutTime: '', remark: '' })
+const submitLoading = ref(false)
+
 async function handleCheckOut(bedId: number) {
-  await ElMessageBox.confirm('确认办理退房？退房后床位状态变为"待打扫"', '退房确认')
-  await RoomBusinessApi.checkOut(bedId)
-  ElMessage.success('退房成功')
-  await loadRoomList()
-  await loadMonthlyStats()
+  checkOutBedId.value = bedId
+  const now = new Date()
+  const y = now.getFullYear()
+  const m = String(now.getMonth() + 1).padStart(2, '0')
+  const d = String(now.getDate()).padStart(2, '0')
+  const h = String(now.getHours()).padStart(2, '0')
+  const min = String(now.getMinutes()).padStart(2, '0')
+  const s = String(now.getSeconds()).padStart(2, '0')
+  checkOutForm.checkOutTime = `${y}-${m}-${d} ${h}:${min}:${s}`
+  checkOutForm.remark = ''
+  checkOutDialogVisible.value = true
+}
+
+async function submitCheckOut() {
+  submitLoading.value = true
+  try {
+    await RoomBusinessApi.checkOut(checkOutBedId.value, checkOutForm.checkOutTime, checkOutForm.remark)
+    ElMessage.success('退房成功')
+    checkOutDialogVisible.value = false
+    await loadRoomList()
+    await loadMonthlyStats()
+  } catch (e) {
+    // 错误已由拦截器处理
+  } finally {
+    submitLoading.value = false
+  }
 }
 
 // 操作：打扫完成
 async function handleMarkCleaned(bedId: number) {
+  try {
+    await ElMessageBox.confirm('确认该房间已打扫完成？打扫后床位将恢复空闲可预定。', '打扫确认', {
+      confirmButtonText: '确认已打扫',
+      cancelButtonText: '取消',
+      type: 'info'
+    })
+  } catch {
+    return
+  }
   await RoomBusinessApi.markCleaned(bedId)
   ElMessage.success('打扫完成')
   await loadRoomList()
@@ -884,6 +942,14 @@ async function handleCheckIn(bedId: number) {
   }
 }
 
+// 选择待审核人员时同步设置 residentName
+function onResidentSelect(residentId: number) {
+  const person = pendingAuditList.value.find(r => r.id === residentId)
+  if (person) {
+    checkInForm.residentName = person.name || ''
+  }
+}
+
 async function confirmCheckIn() {
   if (!checkInFormRef.value) return
   
@@ -896,7 +962,11 @@ async function confirmCheckIn() {
   try {
     await RoomBusinessApi.checkIn(
       checkInForm.bedId, 
-      checkInForm.residentId!
+      checkInForm.residentId!,
+      checkInForm.residentName || undefined,
+      checkInForm.checkInTime || undefined,
+      checkInForm.expectedCheckOutTime || undefined,
+      checkInForm.remark || undefined
     )
     ElMessage.success('入住成功')
     checkInDialogVisible.value = false

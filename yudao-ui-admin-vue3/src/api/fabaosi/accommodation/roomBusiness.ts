@@ -73,8 +73,8 @@ export const RoomBusinessApi = {
   },
 
   // 退房操作
-  checkOut: async (bedId: number) => {
-    return await request.put({ url: '/fabaosi/accommodation/room-business/check-out', params: { bedId } })
+  checkOut: async (bedId: number, checkOutTime?: string, remark?: string) => {
+    return await request.put({ url: '/fabaosi/accommodation/room-business/check-out', params: { bedId, checkOutTime, remark } })
   },
 
   // 打扫完成
@@ -83,8 +83,8 @@ export const RoomBusinessApi = {
   },
 
   // 入住操作
-  checkIn: async (bedId: number, residentId: number) => {
-    return await request.put({ url: '/fabaosi/accommodation/room-business/check-in', params: { bedId, residentId } })
+  checkIn: async (bedId: number, residentId: number, residentName?: string, checkInTime?: string, expectedCheckOutTime?: string, remark?: string) => {
+    return await request.put({ url: '/fabaosi/accommodation/room-business/check-in', params: { bedId, residentId, residentName, checkInTime, expectedCheckOutTime, remark } })
   },
 
   // 退订操作

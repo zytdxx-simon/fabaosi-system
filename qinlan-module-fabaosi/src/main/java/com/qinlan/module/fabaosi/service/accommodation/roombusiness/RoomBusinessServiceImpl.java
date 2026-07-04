@@ -14,8 +14,11 @@ import com.qinlan.module.fabaosi.enums.BedOccupancyStatusEnum;
 import com.qinlan.module.fabaosi.enums.BedParentTypeEnum;
 import com.qinlan.module.fabaosi.enums.BedPositionEnum;
 import com.qinlan.module.fabaosi.enums.BedStatusEnum;
+import com.qinlan.module.fabaosi.enums.CheckinOrderStatusEnum;
 import com.qinlan.module.fabaosi.enums.GenderEnum;
 import com.qinlan.module.fabaosi.enums.RoomStatusEnum;
+import com.qinlan.module.fabaosi.controller.admin.accommodation.vo.checkin.CheckinOrderSaveReqVO;
+import com.qinlan.module.fabaosi.service.accommodation.checkin.CheckinOrderService;
 import com.qinlan.module.fabaosi.service.accommodation.util.BedPathCalculator;
 import lombok.extern.slf4j.Slf4j;
 import org.apache.poi.ss.usermodel.*;
@@ -69,6 +72,8 @@ public class RoomBusinessServiceImpl implements RoomBusinessService {
     private CheckinOrderMapper checkinOrderMapper;
     @Resource
     private BedPathCalculator bedPathCalculator;
+    @Resource
+    private CheckinOrderService checkinOrderService;
 
     @Override
     public List<DailyStatsSummaryVO> getMonthlyStats(int year, int month) {
@@ -390,7 +395,7 @@ public class RoomBusinessServiceImpl implements RoomBusinessService {
 
     @Override
     @Transactional(rollbackFor = Exception.class)
-    public void checkOutBed(Long bedId) {
+    public void checkOutBed(Long bedId, LocalDateTime checkOutTime, String remark) {
         BedDO bed = bedMapper.selectById(bedId);
         if (bed == null) {
             throw exception(BED_NOT_EXISTS);
@@ -398,15 +403,31 @@ public class RoomBusinessServiceImpl implements RoomBusinessService {
         if (!BedStatusEnum.isOccupied(bed.getStatus())) {
             throw exception(BED_NOT_OCCUPIED);
         }
-        // 更新床位状态为 DIRTY（而非 VACANT）
-        bedMapper.update(new LambdaUpdateWrapper<BedDO>()
-                .eq(BedDO::getId, bedId)
-                .set(BedDO::getStatus, BedStatusEnum.DIRTY)
-                .set(BedDO::getCurrentResidentId, null)
-                .set(BedDO::getCurrentCheckInTime, null)
-                .set(BedDO::getExpectedCheckOutTime, null));
-        // 更新占用记录
-        bedOccupancyMapper.updateActiveToCheckedOut(bedId, LocalDateTime.now(), "房间业务管理退房");
+        // 查找该床位关联的在住订单
+        CheckinOrderDO order = checkinOrderMapper.selectOne(
+                new LambdaQueryWrapper<CheckinOrderDO>()
+                        .eq(CheckinOrderDO::getBedId, bedId)
+                        .eq(CheckinOrderDO::getStatus, CheckinOrderStatusEnum.CHECKED_IN)
+                        .orderByDesc(CheckinOrderDO::getCreateTime)
+                        .last("LIMIT 1")
+        );
+        if (order != null) {
+            // 委托给入住订单服务处理退房，同步更新订单状态+床位+占用记录+操作流水
+            CheckinOrderSaveReqVO reqVO = new CheckinOrderSaveReqVO();
+            reqVO.setResidentName(order.getResidentName());
+            reqVO.setCheckOutTime(checkOutTime);
+            reqVO.setRemark(remark);
+            checkinOrderService.checkOut(order.getId(), reqVO);
+        } else {
+            // 无关联订单时，仅更新床位和占用记录（兼容旧数据）
+            bedMapper.update(new LambdaUpdateWrapper<BedDO>()
+                    .eq(BedDO::getId, bedId)
+                    .set(BedDO::getStatus, BedStatusEnum.DIRTY)
+                    .set(BedDO::getCurrentResidentId, null)
+                    .set(BedDO::getCurrentCheckInTime, null)
+                    .set(BedDO::getExpectedCheckOutTime, null));
+            bedOccupancyMapper.updateActiveToCheckedOut(bedId, LocalDateTime.now(), "房间业务管理退房");
+        }
         log.info("房间业务管理-退房: bedId={}", bedId);
     }
 
@@ -420,37 +441,38 @@ public class RoomBusinessServiceImpl implements RoomBusinessService {
         if (!BedStatusEnum.isDirty(bed.getStatus())) {
             throw exception(BED_STATUS_ERROR);
         }
-        // 更新床位状态为 VACANT
-        bedMapper.update(new LambdaUpdateWrapper<BedDO>()
-                .eq(BedDO::getId, bedId)
-                .set(BedDO::getStatus, BedStatusEnum.VACANT));
+        // 查找该床位关联的已退房订单
+        CheckinOrderDO order = checkinOrderMapper.selectOne(
+                new LambdaQueryWrapper<CheckinOrderDO>()
+                        .eq(CheckinOrderDO::getBedId, bedId)
+                        .eq(CheckinOrderDO::getStatus, CheckinOrderStatusEnum.CHECKED_OUT)
+                        .orderByDesc(CheckinOrderDO::getCreateTime)
+                        .last("LIMIT 1")
+        );
+        if (order != null) {
+            // 委托给入住订单服务处理打扫完成，同步更新床位+写操作流水
+            checkinOrderService.markCleaned(order.getId());
+        } else {
+            // 无关联订单时，仅更新床位状态（兼容旧数据）
+            bedMapper.update(new LambdaUpdateWrapper<BedDO>()
+                    .eq(BedDO::getId, bedId)
+                    .set(BedDO::getStatus, BedStatusEnum.VACANT));
+        }
         log.info("房间业务管理-打扫完成: bedId={}", bedId);
     }
 
     @Override
     @Transactional(rollbackFor = Exception.class)
-    public void checkInBed(Long bedId, Long residentId) {
-        BedDO bed = bedMapper.selectById(bedId);
-        if (bed == null) {
-            throw exception(BED_NOT_EXISTS);
-        }
-        if (!BedStatusEnum.isVacant(bed.getStatus())) {
-            throw exception(BED_ALREADY_OCCUPIED);
-        }
-        // 更新床位状态
-        bedMapper.update(new LambdaUpdateWrapper<BedDO>()
-                .eq(BedDO::getId, bedId)
-                .set(BedDO::getStatus, BedStatusEnum.OCCUPIED)
-                .set(BedDO::getCurrentResidentId, residentId)
-                .set(BedDO::getCurrentCheckInTime, LocalDateTime.now()));
-        // 创建占用记录
-        BedOccupancyDO occupancy = BedOccupancyDO.builder()
-                .bedId(bedId)
-                .residentId(residentId)
-                .checkInTime(LocalDateTime.now())
-                .status(BedOccupancyStatusEnum.ACTIVE)
-                .build();
-        bedOccupancyMapper.insert(occupancy);
+    public void checkInBed(Long bedId, Long residentId, String residentName, LocalDateTime checkInTime, LocalDateTime expectedCheckOutTime, String remark) {
+        // 委托给入住订单服务的直接入住方法，同步创建订单、占用记录、更新床位状态、写操作流水
+        CheckinOrderSaveReqVO reqVO = new CheckinOrderSaveReqVO();
+        reqVO.setBedId(bedId);
+        reqVO.setResidentId(residentId);
+        reqVO.setResidentName(residentName);
+        reqVO.setCheckInDate(checkInTime);
+        reqVO.setExpectedCheckOutDate(expectedCheckOutTime);
+        reqVO.setRemark(remark);
+        checkinOrderService.directCheckIn(reqVO);
         log.info("房间业务管理-入住: bedId={}, residentId={}", bedId, residentId);
     }
 

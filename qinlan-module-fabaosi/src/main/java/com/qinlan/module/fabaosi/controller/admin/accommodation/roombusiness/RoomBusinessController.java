@@ -69,10 +69,16 @@ public class RoomBusinessController {
 
     @PutMapping("/check-out")
     @Operation(summary = "退房操作")
-    @Parameter(name = "bedId", description = "床位ID", required = true)
+    @Parameters({
+            @Parameter(name = "bedId", description = "床位ID", required = true),
+            @Parameter(name = "checkOutTime", description = "退房时间"),
+            @Parameter(name = "remark", description = "退房备注")
+    })
     @PreAuthorize("@ss.hasPermission('fabaosi:accommodation:room-business:operate')")
-    public CommonResult<Boolean> checkOutBed(@RequestParam("bedId") Long bedId) {
-        roomBusinessService.checkOutBed(bedId);
+    public CommonResult<Boolean> checkOutBed(@RequestParam("bedId") Long bedId,
+                                              @RequestParam(value = "checkOutTime", required = false) @DateTimeFormat(pattern = "yyyy-MM-dd HH:mm:ss") LocalDateTime checkOutTime,
+                                              @RequestParam(value = "remark", required = false) String remark) {
+        roomBusinessService.checkOutBed(bedId, checkOutTime, remark);
         return success(true);
     }
 
@@ -89,12 +95,20 @@ public class RoomBusinessController {
     @Operation(summary = "入住操作")
     @Parameters({
             @Parameter(name = "bedId", description = "床位ID", required = true),
-            @Parameter(name = "residentId", description = "住户ID", required = true)
+            @Parameter(name = "residentId", description = "住户ID", required = true),
+            @Parameter(name = "residentName", description = "住户姓名"),
+            @Parameter(name = "checkInTime", description = "入住时间"),
+            @Parameter(name = "expectedCheckOutTime", description = "预计离开时间"),
+            @Parameter(name = "remark", description = "备注")
     })
     @PreAuthorize("@ss.hasPermission('fabaosi:accommodation:room-business:operate')")
     public CommonResult<Boolean> checkInBed(@RequestParam("bedId") Long bedId,
-                                            @RequestParam("residentId") Long residentId) {
-        roomBusinessService.checkInBed(bedId, residentId);
+                                            @RequestParam("residentId") Long residentId,
+                                            @RequestParam(value = "residentName", required = false) String residentName,
+                                            @RequestParam(value = "checkInTime", required = false) @DateTimeFormat(pattern = "yyyy-MM-dd HH:mm:ss") LocalDateTime checkInTime,
+                                            @RequestParam(value = "expectedCheckOutTime", required = false) @DateTimeFormat(pattern = "yyyy-MM-dd HH:mm:ss") LocalDateTime expectedCheckOutTime,
+                                            @RequestParam(value = "remark", required = false) String remark) {
+        roomBusinessService.checkInBed(bedId, residentId, residentName, checkInTime, expectedCheckOutTime, remark);
         return success(true);
     }
 

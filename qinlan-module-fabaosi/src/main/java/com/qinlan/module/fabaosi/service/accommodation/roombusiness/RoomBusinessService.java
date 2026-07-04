@@ -25,14 +25,14 @@ public interface RoomBusinessService {
     /** 获取某天的房间列表（可按状态过滤） */
     List<RoomBusinessDetailVO> getRoomListByDate(LocalDate date, String status);
 
-    /** 退房操作（床位 OCCUPIED → DIRTY） */
-    void checkOutBed(Long bedId);
+    /** 退房操作（床位 OCCUPIED → DIRTY），同步更新入住订单 */
+    void checkOutBed(Long bedId, LocalDateTime checkOutTime, String remark);
 
-    /** 打扫完成（床位 DIRTY → VACANT） */
+    /** 打扫完成（床位 DIRTY → VACANT），同步更新入住订单 */
     void markBedCleaned(Long bedId);
 
-    /** 入住操作（床位 VACANT → OCCUPIED） */
-    void checkInBed(Long bedId, Long residentId);
+    /** 入住操作（床位 VACANT → OCCUPIED），同步创建入住订单 */
+    void checkInBed(Long bedId, Long residentId, String residentName, LocalDateTime checkInTime, LocalDateTime expectedCheckOutTime, String remark);
 
     /** 退订操作（床位 RESERVED → VACANT） */
     void cancelReservation(Long bedId);
