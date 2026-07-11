@@ -113,6 +113,7 @@ public class AppCourseController {
         respVO.setClickCount(course.getClickCount());
         respVO.setViewCount(course.getViewCount());
         respVO.setStatus(course.getStatus());
+        respVO.setSortOrder(course.getSortOrder());
         respVO.setCreateTime(course.getCreateTime());
 
         // 查询学修班名称

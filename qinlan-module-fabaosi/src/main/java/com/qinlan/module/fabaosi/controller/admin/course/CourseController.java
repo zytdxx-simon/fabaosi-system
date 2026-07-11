@@ -19,6 +19,7 @@ import com.qinlan.module.fabaosi.dal.mysql.appuser.AppUserMapper;
 import com.qinlan.module.fabaosi.dal.mysql.course.CourseStudyRecordMapper;
 import com.qinlan.module.fabaosi.dal.mysql.training.TrainingMapper;
 import com.qinlan.module.fabaosi.service.course.CourseService;
+import com.qinlan.module.fabaosi.util.AudioDurationUtils;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.tags.Tag;
@@ -105,6 +106,15 @@ public class CourseController {
                                                      @RequestParam("status") String status) {
         courseService.updateCourseStatus(id, status);
         return success(true);
+    }
+
+    @GetMapping("/detect-audio-duration")
+    @Operation(summary = "检测音频文件时长")
+    @Parameter(name = "url", description = "音频文件URL", required = true)
+    @PreAuthorize("@ss.hasPermission('fabaosi:course:query')")
+    public CommonResult<Integer> detectAudioDuration(@RequestParam("url") String url) {
+        int duration = AudioDurationUtils.detectDurationSeconds(url);
+        return success(duration);
     }
 
     @GetMapping("/study-records")
@@ -281,6 +291,7 @@ public class CourseController {
         respVO.setClickCount(course.getClickCount());
         respVO.setViewCount(course.getViewCount());
         respVO.setStatus(course.getStatus());
+        respVO.setSortOrder(course.getSortOrder());
         respVO.setCreateTime(course.getCreateTime());
 
         // 查询学修班名称

@@ -89,4 +89,9 @@ public class CourseDO extends BaseDO {
      */
     private String status;
 
+    /**
+     * 排序（数字越大越靠后，默认0）
+     */
+    private Integer sortOrder;
+
 }

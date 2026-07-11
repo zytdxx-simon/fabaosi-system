@@ -21,6 +21,7 @@ public interface CourseMapper extends BaseMapperX<CourseDO> {
                 .eqIfPresent(CourseDO::getTrainingId, reqVO.getTrainingId())
                 .eqIfPresent(CourseDO::getCourseType, reqVO.getCourseType())
                 .eqIfPresent(CourseDO::getStatus, reqVO.getStatus())
+                .orderByAsc(CourseDO::getSortOrder)
                 .orderByDesc(CourseDO::getId));
     }
 }

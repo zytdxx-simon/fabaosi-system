@@ -51,6 +51,9 @@ public class CourseRespVO {
     @Schema(description = "状态")
     private String status;
 
+    @Schema(description = "排序（数字越大越靠后）")
+    private Integer sortOrder;
+
     @Schema(description = "创建时间")
     private LocalDateTime createTime;
 

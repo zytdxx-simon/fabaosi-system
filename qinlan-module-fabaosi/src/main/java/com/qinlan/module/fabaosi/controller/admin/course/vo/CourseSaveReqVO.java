@@ -44,4 +44,7 @@ public class CourseSaveReqVO {
     @Schema(description = "图文内容（富文本）")
     private String content;
 
+    @Schema(description = "排序（数字越大越靠后，默认0）", example = "0")
+    private Integer sortOrder;
+
 }

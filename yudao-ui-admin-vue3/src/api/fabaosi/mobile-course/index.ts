@@ -49,6 +49,7 @@ export interface MobileCourseVO {
   clickCount?: number
   viewCount?: number
   status?: string
+  sortOrder?: number
   createTime?: string
 }
 

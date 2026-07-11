@@ -8,6 +8,7 @@ import com.qinlan.module.fabaosi.dal.dataobject.course.CourseDO;
 import com.qinlan.module.fabaosi.dal.dataobject.course.CourseViewRecordDO;
 import com.qinlan.module.fabaosi.dal.mysql.course.CourseMapper;
 import com.qinlan.module.fabaosi.dal.mysql.course.CourseViewRecordMapper;
+import com.qinlan.module.fabaosi.util.AudioDurationUtils;
 import org.springframework.stereotype.Service;
 import org.springframework.validation.annotation.Validated;
 
@@ -43,11 +44,12 @@ public class CourseServiceImpl implements CourseService {
         course.setPublishTime(createReqVO.getPublishTime());
         course.setCoverImage(createReqVO.getCoverImage());
         course.setAudioFile(createReqVO.getAudioFile());
-        course.setCourseDuration(createReqVO.getCourseDuration());
+        course.setCourseDuration(resolveCourseDuration(createReqVO));
         course.setContent(createReqVO.getContent());
         course.setClickCount(0);
         course.setViewCount(0);
         course.setStatus("ENABLE");
+        course.setSortOrder(createReqVO.getSortOrder() != null ? createReqVO.getSortOrder() : 0);
 
         courseMapper.insert(course);
         return course.getId();
@@ -66,10 +68,26 @@ public class CourseServiceImpl implements CourseService {
         updateObj.setPublishTime(updateReqVO.getPublishTime());
         updateObj.setCoverImage(updateReqVO.getCoverImage());
         updateObj.setAudioFile(updateReqVO.getAudioFile());
-        updateObj.setCourseDuration(updateReqVO.getCourseDuration());
+        updateObj.setCourseDuration(resolveCourseDuration(updateReqVO));
         updateObj.setContent(updateReqVO.getContent());
+        updateObj.setSortOrder(updateReqVO.getSortOrder());
 
         courseMapper.updateById(updateObj);
+    }
+
+    /**
+     * 解析课程时长：音频类型课程自动通过 ffprobe 检测时长
+     */
+    private Integer resolveCourseDuration(CourseSaveReqVO reqVO) {
+        // 音频类型且有音频文件 → 后端自动检测时长
+        if ("AUDIO".equals(reqVO.getCourseType()) && reqVO.getAudioFile() != null && !reqVO.getAudioFile().isEmpty()) {
+            int detected = AudioDurationUtils.detectDurationSeconds(reqVO.getAudioFile());
+            if (detected > 0) {
+                return detected;
+            }
+        }
+        // 其他情况使用前端传入的值
+        return reqVO.getCourseDuration();
     }
 
     @Override

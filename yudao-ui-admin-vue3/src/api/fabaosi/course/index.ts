@@ -15,6 +15,7 @@ export interface CourseVO {
   clickCount?: number
   viewCount?: number
   status?: string
+  sortOrder?: number
   createTime?: string
 }
 
@@ -117,5 +118,10 @@ export const CourseApi = {
   // 导出课程浏览记录
   exportViewRecords: async (courseId: number) => {
     return await request.download({ url: '/fabaosi/course/view-records/export', params: { courseId } })
+  },
+
+  // 检测音频文件时长（秒）
+  detectAudioDuration: async (url: string): Promise<number> => {
+    return await request.get({ url: '/fabaosi/course/detect-audio-duration', params: { url } })
   }
 }

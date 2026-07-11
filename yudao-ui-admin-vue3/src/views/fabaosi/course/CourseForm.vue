@@ -78,50 +78,19 @@
       </el-form-item>
       
       <!-- 5. 音频文件（仅音频类型显示） -->
-      <el-form-item v-if="formData.courseType === 'AUDIO'" label="音频文件" prop="audioFile">
-        <UploadFile
-          v-model="formData.audioFile"
-          :limit="1"
-          :file-size="100"
-          :file-type="['mp3', 'wav', 'aac', 'ogg', 'flac']"
-        />
-      </el-form-item>
-
-      <!-- 5.0 音频URL地址（仅音频类型显示） -->
-      <el-form-item v-if="formData.courseType === 'AUDIO'" label="音频URL地址">
-        <div style="display: flex; align-items: flex-start; gap: 8px; width: 100%;">
-          <el-input
-            v-model="audioUrlInput"
-            placeholder="请输入音频文件URL地址，如 https://example.com/audio.mp3"
-            clearable
-            style="flex: 1;"
-            @blur="audioUrlInput && handleDetectAudioUrl()"
+      <template v-if="formData.courseType === 'AUDIO'">
+        <el-form-item label="音频文件" prop="audioFile">
+          <UploadFile
+            v-model="formData.audioFile"
+            :limit="1"
+            :file-size="512"
+            :file-type="['mp3', 'wav', 'aac', 'ogg', 'flac']"
           />
-          <el-button
-            type="primary"
-            :loading="audioUrlDetecting"
-            :disabled="!audioUrlInput || audioUrlDetecting"
-            @click="handleDetectAudioUrl"
-          >
-            {{ audioUrlDetecting ? '检测中...' : '检测' }}
-          </el-button>
-        </div>
-        <!-- 检测状态提示 -->
-        <div v-if="audioUrlStatus" style="margin-top: 4px; font-size: 12px;">
-          <span v-if="audioUrlStatus === 'loading'" style="color: #409eff;">
-            正在检测音频URL是否可访问...
-          </span>
-          <span v-else-if="audioUrlStatus === 'success'" style="color: #67c23a;">
-            ✓ 音频URL有效，时长：{{ formatDuration(formData.courseDuration || 0) || (formData.courseDuration + '秒') }}
-          </span>
-          <span v-else-if="audioUrlStatus === 'error'" style="color: #f56c6c;">
-            ✗ {{ audioUrlErrorMsg }}
-          </span>
-        </div>
-        <div style="margin-top: 2px; font-size: 12px; color: #909399;">
-          输入音频文件的直接下载URL，系统会自动检测可访问性并读取音频时长
-        </div>
-      </el-form-item>
+          <div style="margin-top: 2px; font-size: 12px; color: #909399;">
+            上传音频后保存时后端自动检测时长
+          </div>
+        </el-form-item>
+      </template>
       
       <!-- 5.1 课程时长 -->
       <el-form-item label="课程时长" prop="courseDuration">
@@ -137,11 +106,27 @@
           />
           <span class="unit-text">（秒）</span>
           <span v-if="formData.courseDuration && formData.courseDuration >= 60" class="ml-10px text-primary">
-            即 {{ formatDuration(formData.courseDuration) }}
+            即 {{ Math.floor(formData.courseDuration / 60) }}分{{ formData.courseDuration % 60 }}秒
           </span>
           <span v-else-if="formData.courseType === 'AUDIO' || formData.courseType === 'VIDEO'" class="text-gray-400 text-xs">
             上传{{ formData.courseType === 'AUDIO' ? '音频' : '视频' }}后自动计算
           </span>
+        </div>
+      </el-form-item>
+      
+      <!-- 5.2 排序 -->
+      <el-form-item label="排序" prop="sortOrder">
+        <div style="display: flex; align-items: center; gap: 8px;">
+          <el-input-number
+            v-model="formData.sortOrder"
+            :min="0"
+            :max="9999"
+            :step="1"
+            :precision="0"
+            placeholder="数字越大越靠后"
+            style="width: 200px"
+          />
+          <span class="text-gray-400 text-xs">数字越大，在移动端显示越靠后</span>
         </div>
       </el-form-item>
       
@@ -218,11 +203,8 @@ const formRef = ref()
 const trainingList = ref<any[]>([])
 const currentEditorId = ref('course-content-' + Date.now())
 
-// 音频URL检测相关状态
-const audioUrlInput = ref('')
-const audioUrlDetecting = ref(false)
-const audioUrlStatus = ref<'loading' | 'success' | 'error' | ''>('')
-const audioUrlErrorMsg = ref('')
+// 标记是否正在初始化加载表单数据，用于跳过 watch 中的自动计算
+const isInitializing = ref(false)
 
 const courseTypeDicts = getStrDictOptions(DICT_TYPE.FABAOSI_COURSE_TYPE)
 
@@ -235,7 +217,8 @@ const formData = ref<CourseVO>({
   coverImage: '',
   audioFile: '',
   courseDuration: undefined,
-  content: ''
+  content: '',
+  sortOrder: 0
 })
 
 const formRules = reactive({
@@ -277,15 +260,14 @@ const open = async (type: string, id?: number) => {
                  data.publishTime === '1970-01-01 08:00:00') {
         data.publishTime = undefined
       }
+      // 标记正在初始化，防止 watch 误触发自动计算
+      isInitializing.value = true
       formData.value = data
-      // 编辑时，如果已有音频文件URL，回填到URL输入框
-      if (data.audioFile && data.courseType === 'AUDIO') {
-        // 判断是否是http(s)开头的URL（而非上传的相对路径）
-        if (data.audioFile.startsWith('http://') || data.audioFile.startsWith('https://')) {
-          audioUrlInput.value = data.audioFile
-          audioUrlStatus.value = 'success'
-        }
+      // 清理脏数据：如果 courseDuration 为 Infinity、NaN 或异常大值，重置为 undefined 让用户重新填写
+      if (data.courseDuration != null && (!isFinite(data.courseDuration) || data.courseDuration <= 0 || data.courseDuration >= 999999)) {
+        formData.value.courseDuration = undefined
       }
+      isInitializing.value = false
     } finally {
       formLoading.value = false
     }
@@ -327,13 +309,9 @@ const resetForm = () => {
     coverImage: '',
     audioFile: '',
     courseDuration: undefined,
-    content: ''
+    content: '',
+    sortOrder: 0
   }
-  // 重置音频URL相关状态
-  audioUrlInput.value = ''
-  audioUrlStatus.value = ''
-  audioUrlErrorMsg.value = ''
-  audioUrlDetecting.value = false
   formRef.value?.resetFields()
   
   // 重新生成 editor-id，确保编辑器实例完全重置，不携带上次的内容
@@ -351,104 +329,6 @@ const resetForm = () => {
     if (formData.value.courseType === 'LECTURE' && !formData.value.courseDuration) {
       formData.value.courseDuration = 30
     }
-  }
-}
-
-// 处理音频文件变更，自动计算时长 - 已移除，改用 watch 监听
-
-// 检测音频URL是否可访问，并自动读取时长
-const handleDetectAudioUrl = async () => {
-  const url = audioUrlInput.value?.trim()
-  if (!url) return
-
-  // 基本URL格式校验
-  try {
-    new URL(url)
-  } catch {
-    audioUrlStatus.value = 'error'
-    audioUrlErrorMsg.value = '请输入有效的URL地址'
-    return
-  }
-
-  audioUrlDetecting.value = true
-  audioUrlStatus.value = 'loading'
-  audioUrlErrorMsg.value = ''
-
-  try {
-    // 使用 Audio 元素加载并读取时长
-    // 注意：不设置 crossOrigin，因为读取 duration 元数据不需要 CORS，
-    // 设置 crossOrigin 反而会导致不支持 CORS 的远程服务器直接报错
-    const audio = new Audio()
-    audio.preload = 'metadata'
-
-    await new Promise<void>((resolve, reject) => {
-      // 超时处理（15秒）
-      const timeout = setTimeout(() => {
-        audio.src = ''
-        reject(new Error('TIMEOUT'))
-      }, 15000)
-
-      audio.onloadedmetadata = () => {
-        clearTimeout(timeout)
-        resolve()
-      }
-      audio.onerror = () => {
-        clearTimeout(timeout)
-        reject(new Error('LOAD_ERROR'))
-      }
-      audio.src = url
-    })
-
-    const duration = audio.duration
-    if (!duration || !isFinite(duration) || duration <= 0) {
-      throw new Error('INVALID_DURATION')
-    }
-
-    const durationSeconds = Math.ceil(duration)
-    formData.value.courseDuration = durationSeconds
-    // 同时将URL填入audioFile字段，以便保存到后端
-    formData.value.audioFile = url
-    audioUrlStatus.value = 'success'
-  } catch (e: any) {
-    audioUrlStatus.value = 'error'
-    if (e?.message === 'TIMEOUT') {
-      audioUrlErrorMsg.value = '检测超时（15秒），请检查URL是否正确或网络是否畅通'
-    } else if (e?.message === 'INVALID_DURATION') {
-      audioUrlErrorMsg.value = '无法读取音频时长，请确认该URL指向的是有效音频文件'
-    } else {
-      audioUrlErrorMsg.value = '无法访问该URL，请检查地址是否正确或是否存在跨域限制'
-    }
-  } finally {
-    audioUrlDetecting.value = false
-  }
-}
-
-// 格式化时长显示：智能换算，不显示0单位
-const formatDuration = (seconds: number): string => {
-  if (!seconds || seconds <= 0) return ''
-  
-  const hours = Math.floor(seconds / 3600)
-  const minutes = Math.floor((seconds % 3600) / 60)
-  const secs = seconds % 60
-  
-  const parts: string[] = []
-  if (hours > 0) parts.push(`${hours}小时`)
-  if (minutes > 0) parts.push(`${minutes}分`)
-  if (secs > 0) parts.push(`${secs}秒`)
-  
-  return parts.join('')
-}
-
-// 计算音频时长（存秒）
-const calculateAudioDuration = (url: string) => {
-  const audio = new Audio()
-  audio.src = url
-  audio.onloadedmetadata = () => {
-    const durationInSeconds = Math.ceil(audio.duration)
-    formData.value.courseDuration = durationInSeconds
-  }
-  audio.onerror = () => {
-    console.error('音频文件加载失败，无法计算时长')
   }
 }
 
@@ -493,12 +373,20 @@ const calculateVideoDuration = (url: string) => {
   }
 }
 
-// 监听音频文件URL变化，自动计算时长
+// 监听音频文件变化，调用后端 ffprobe 检测时长
 watch(
   () => formData.value.audioFile,
-  (newVal) => {
+  async (newVal) => {
+    if (isInitializing.value) return
     if (newVal && formData.value.courseType === 'AUDIO') {
-      calculateAudioDuration(newVal)
+      try {
+        const duration = await CourseApi.detectAudioDuration(newVal)
+        if (duration && duration > 0) {
+          formData.value.courseDuration = duration
+        }
+      } catch (e) {
+        // 检测失败不影响保存，后端保存时会再次尝试
+      }
     }
   }
 )
@@ -527,22 +415,8 @@ watch(
         formData.value.courseDuration = 30
       }
     }
-    // 切换课程类型时重置音频URL状态
-    if (newType !== 'AUDIO') {
-      audioUrlInput.value = ''
-      audioUrlStatus.value = ''
-      audioUrlErrorMsg.value = ''
-    }
   }
 )
-
-// 监听音频URL输入框清空
-watch(audioUrlInput, (newVal) => {
-  if (!newVal) {
-    audioUrlStatus.value = ''
-    audioUrlErrorMsg.value = ''
-  }
-})
 
 // 处理富文本中视频时长变化
 const handleVideoDurationChange = (duration: number) => {

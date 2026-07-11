@@ -79,6 +79,7 @@
           <span v-else class="text-gray-400">-</span>
         </template>
       </el-table-column>
+      <el-table-column align="center" label="排序" prop="sortOrder" width="80" />
       <el-table-column align="center" label="发布时间" prop="publishTime" width="160" :formatter="dateFormatter" />
       <el-table-column align="center" label="点击数" prop="clickCount" width="90" />
       <el-table-column align="center" label="状态" width="90">
