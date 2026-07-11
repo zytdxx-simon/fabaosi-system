@@ -104,6 +104,16 @@ export const CheckinOrderApi = {
     return await request.put({ url: '/fabaosi/accommodation/checkin-order/update', data })
   },
 
+  // 删除已退房订单
+  delete: async (id: number) => {
+    return await request.delete({ url: '/fabaosi/accommodation/checkin-order/delete', params: { id } })
+  },
+
+  // 查询床位的活跃预定订单
+  getBedReservation: async (bedId: number): Promise<CheckinOrderVO | null> => {
+    return await request.get({ url: '/fabaosi/accommodation/checkin-order/get-bed-reservation', params: { bedId } })
+  },
+
   // 获取订单详情
   getDetail: async (id: number): Promise<CheckinOrderVO> => {
     return await request.get({ url: '/fabaosi/accommodation/checkin-order/get', params: { id } })
@@ -144,5 +154,10 @@ export const CheckinOrderApi = {
     const formData = new FormData()
     formData.append('file', file)
     return await request.post({ url: '/fabaosi/accommodation/checkin-order/batch-import', data: formData, headers: { 'Content-Type': 'multipart/form-data' } })
+  },
+
+  // 获取有床位分配的活跃住宿人员列表（用于消息发送目标筛选）
+  getActiveOccupants: async (): Promise<CheckinOrderVO[]> => {
+    return await request.get({ url: '/fabaosi/accommodation/checkin-order/active-occupants' })
   }
 }

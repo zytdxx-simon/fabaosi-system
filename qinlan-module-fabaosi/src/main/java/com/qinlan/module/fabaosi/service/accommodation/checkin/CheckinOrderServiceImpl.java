@@ -144,12 +144,8 @@ public class CheckinOrderServiceImpl implements CheckinOrderService {
      */
     private String buildBedDesc(BedDO bed) {
         if (bed == null) return "";
-        String fullPath = bedPathCalculator.calculateFullPath(bed);
-        String position = bed.getPosition();
-        if (position != null && !BedPositionEnum.DEFAULT.equals(position)) {
-            fullPath = fullPath + "(" + BedPositionEnum.getPositionName(position) + ")";
-        }
-        return fullPath;
+        // 直接使用数据库中存储的full_path字段
+        return bed.getFullPath() != null ? bed.getFullPath() : "";
     }
 
     // ==================== 核心业务方法 ====================
@@ -279,6 +275,15 @@ public class CheckinOrderServiceImpl implements CheckinOrderService {
             }
             if (BedStatusEnum.isOccupied(bed.getStatus())) {
                 throw exception(CHECKIN_ORDER_BED_OCCUPIED);
+            }
+            // 校验床位是否有未过期的预定占用记录（防止直接入住覆盖已有预定，导致订单状态不一致）
+            List<BedOccupancyDO> reservedOccupancies = bedOccupancyMapper.selectList(
+                    new LambdaQueryWrapper<BedOccupancyDO>()
+                            .eq(BedOccupancyDO::getBedId, reqVO.getBedId())
+                            .eq(BedOccupancyDO::getStatus, BedOccupancyStatusEnum.RESERVED)
+            );
+            if (!reservedOccupancies.isEmpty()) {
+                throw new IllegalArgumentException("该床位已有预定记录，请先取消预定或对预定执行确认入住操作");
             }
             // 先解析或创建住户记录（必须在更新床位之前，因为需要 residentId）
             if (residentId == null && StrUtil.isNotBlank(reqVO.getResidentName())) {
@@ -797,6 +802,9 @@ public class CheckinOrderServiceImpl implements CheckinOrderService {
         if (occupancy == null) {
             throw new IllegalArgumentException("未找到关联的床位占用记录，无法调换床位");
         }
+        
+        Long originalBedId = order.getBedId();
+        
         // 调用床位占用服务执行调换
         bedOccupancyService.swapBed(occupancy.getId(), targetBedId);
         // 同步更新订单的 bedId 和 bedDesc
@@ -806,6 +814,23 @@ public class CheckinOrderServiceImpl implements CheckinOrderService {
             order.setBedDesc(buildBedDesc(targetBed));
             checkinOrderMapper.updateById(order);
         }
+        
+        // 查找并更新被调换人（B）的订单，将其bedId改为原床位
+        List<CheckinOrderDO> targetOrders = checkinOrderMapper.selectList(
+                new LambdaQueryWrapper<CheckinOrderDO>()
+                        .eq(CheckinOrderDO::getBedId, targetBedId)
+                        .eq(CheckinOrderDO::getStatus, CheckinOrderStatusEnum.CHECKED_IN)
+                        .ne(CheckinOrderDO::getId, orderId)
+        );
+        if (!targetOrders.isEmpty()) {
+            CheckinOrderDO targetOrder = targetOrders.get(0);
+            BedDO originalBed = bedMapper.selectById(originalBedId);
+            targetOrder.setBedId(originalBedId);
+            targetOrder.setBedDesc(originalBed != null ? buildBedDesc(originalBed) : "");
+            checkinOrderMapper.updateById(targetOrder);
+            addLog(targetOrder.getId(), OP_SWAP_BED, "被调换床位至：" + (originalBed != null ? buildBedDesc(originalBed) : ""));
+        }
+        
         // 写订单流水
         String newBedDesc = targetBed != null ? buildBedDesc(targetBed) : "";
         addLog(orderId, OP_SWAP_BED, "调换床位至：" + newBedDesc);
@@ -1177,6 +1202,48 @@ public class CheckinOrderServiceImpl implements CheckinOrderService {
             query.ne(BedOccupancyDO::getResidentId, excludeResidentId);
         }
         return bedOccupancyMapper.selectCount(query) > 0;
+    }
+
+    @Override
+    @Transactional(rollbackFor = Exception.class)
+    public void deleteCheckedOutOrder(Long orderId) {
+        CheckinOrderDO order = checkinOrderMapper.selectById(orderId);
+        if (order == null) {
+            throw new IllegalArgumentException("订单不存在");
+        }
+        if (!CheckinOrderStatusEnum.isCheckedOut(order.getStatus())) {
+            throw new IllegalArgumentException("只能删除已退房状态的订单");
+        }
+        // 逻辑删除订单
+        checkinOrderMapper.deleteById(orderId);
+        // 写操作流水
+        addLog(orderId, "DELETE", "删除已退房订单");
+        log.info("删除已退房订单: orderId={}, orderNo={}", orderId, order.getOrderNo());
+    }
+
+    @Override
+    public CheckinOrderDO getActiveReservationByBedId(Long bedId) {
+        if (bedId == null) {
+            return null;
+        }
+        List<CheckinOrderDO> orders = checkinOrderMapper.selectList(
+                new LambdaQueryWrapper<CheckinOrderDO>()
+                        .eq(CheckinOrderDO::getBedId, bedId)
+                        .eq(CheckinOrderDO::getStatus, CheckinOrderStatusEnum.RESERVED)
+                        .orderByDesc(CheckinOrderDO::getCreateTime)
+                        .last("LIMIT 1")
+        );
+        return orders.isEmpty() ? null : orders.get(0);
+    }
+
+    @Override
+    public List<CheckinOrderRespVO> getActiveOccupants() {
+        List<CheckinOrderDO> orders = checkinOrderMapper.selectActiveOrdersWithBed();
+        return orders.stream().map(order -> {
+            CheckinOrderRespVO vo = BeanUtils.toBean(order, CheckinOrderRespVO.class);
+            vo.setStatusName(CheckinOrderStatusEnum.getStatusName(order.getStatus()));
+            return vo;
+        }).collect(Collectors.toList());
     }
 
 }

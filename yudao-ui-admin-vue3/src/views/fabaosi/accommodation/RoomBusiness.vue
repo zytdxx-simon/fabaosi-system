@@ -34,6 +34,7 @@
         <div class="stat-title">
           人数统计
           <span class="stat-total">{{ todayStats.totalPeople || 0 }}<em>人</em></span>
+          <span class="stat-note">（不含暂时离寺）</span>
         </div>
         <div class="stat-cards">
           <div class="stat-card card-mm" :class="{ clickable: todayStats.maleMonkCount > 0 }" @click="todayStats.maleMonkCount > 0 && openResidentDialog('MALE_MONK')">
@@ -1280,6 +1281,12 @@ onMounted(() => {
       font-weight: 600;
       margin-left: 2px;
     }
+  }
+  .stat-note {
+    font-size: 12px;
+    color: #909399;
+    margin-left: 4px;
+    font-weight: normal;
   }
 }
 

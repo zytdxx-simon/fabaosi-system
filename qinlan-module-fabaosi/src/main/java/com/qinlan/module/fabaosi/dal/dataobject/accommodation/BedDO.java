@@ -83,6 +83,11 @@ public class BedDO extends BaseDO {
      * 性别限制：MAN-男 WOMAN-女 NOLIMIT-不限（冗余字段，从挂载节点继承）
      */
     private String gender;
+
+    /**
+     * 床位全路径（持久化存储，创建/更新时自动计算）
+     */
+    private String fullPath;
     
     private Integer sort;
     private String remark;

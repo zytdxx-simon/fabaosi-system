@@ -23,6 +23,7 @@ import com.qinlan.module.fabaosi.enums.BedPositionEnum;
 import com.qinlan.module.fabaosi.enums.BedStatusEnum;
 import com.qinlan.module.fabaosi.enums.BedOccupancyStatusEnum;
 import com.qinlan.module.fabaosi.enums.BedParentTypeEnum;
+import com.qinlan.module.fabaosi.service.accommodation.util.BedPathCalculator;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.validation.annotation.Validated;
@@ -66,6 +67,9 @@ public class BedServiceImpl implements BedService {
     @Resource
     private RoomTypeMapper roomTypeMapper;
 
+    @Resource
+    private BedPathCalculator bedPathCalculator;
+
     @Override
     public Long createBed(BedSaveReqVO reqVO) {
         BedDO bed = BeanUtils.toBean(reqVO, BedDO.class);
@@ -74,6 +78,9 @@ public class BedServiceImpl implements BedService {
         
         // 自动填充gender冗余字段（从挂载节点继承）
         bed.setGender(inheritGenderFromParent(reqVO.getParentType(), reqVO.getParentId()));
+        
+        // 计算并填充床位全路径
+        bed.setFullPath(bedPathCalculator.calculateFullPath(bed));
         
         bedMapper.insert(bed);
         return bed.getId();
@@ -88,6 +95,15 @@ public class BedServiceImpl implements BedService {
         if (reqVO.getParentType() != null && reqVO.getParentId() != null) {
             updateObj.setGender(inheritGenderFromParent(reqVO.getParentType(), reqVO.getParentId()));
         }
+        
+        // 重新计算床位全路径（挂载层级/床号/铺位任一变化时都需更新）
+        BedDO fullBed = bedMapper.selectById(reqVO.getId());
+        // 用更新后的字段覆盖，确保路径计算使用最新值
+        if (reqVO.getParentType() != null) fullBed.setParentType(reqVO.getParentType());
+        if (reqVO.getParentId() != null) fullBed.setParentId(reqVO.getParentId());
+        if (reqVO.getBedNo() != null) fullBed.setBedNo(reqVO.getBedNo());
+        if (reqVO.getPosition() != null) fullBed.setPosition(reqVO.getPosition());
+        updateObj.setFullPath(bedPathCalculator.calculateFullPath(fullBed));
         
         bedMapper.updateById(updateObj);
     }

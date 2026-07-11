@@ -98,6 +98,38 @@ public class CheckinOrderController {
         return success(true);
     }
 
+    @DeleteMapping("/delete")
+    @Operation(summary = "删除已退房订单")
+    @Parameter(name = "id", description = "订单编号", required = true)
+    @PreAuthorize("@ss.hasPermission('fabaosi:checkin-order:delete')")
+    public CommonResult<Boolean> deleteOrder(@RequestParam("id") Long id) {
+        checkinOrderService.deleteCheckedOutOrder(id);
+        return success(true);
+    }
+
+    @GetMapping("/get-bed-reservation")
+    @Operation(summary = "查询床位的活跃预定订单")
+    @Parameter(name = "bedId", description = "床位ID", required = true)
+    @PreAuthorize("@ss.hasPermission('fabaosi:checkin-order:query')")
+    public CommonResult<CheckinOrderRespVO> getBedReservation(@RequestParam("bedId") Long bedId) {
+        com.qinlan.module.fabaosi.dal.dataobject.accommodation.CheckinOrderDO order = checkinOrderService.getActiveReservationByBedId(bedId);
+        if (order == null) {
+            return success(null);
+        }
+        CheckinOrderRespVO vo = new CheckinOrderRespVO();
+        vo.setId(order.getId());
+        vo.setOrderNo(order.getOrderNo());
+        vo.setResidentName(order.getResidentName());
+        vo.setResidentId(order.getResidentId());
+        vo.setPhone(order.getPhone());
+        vo.setBedId(order.getBedId());
+        vo.setCheckInDate(order.getCheckInDate());
+        vo.setExpectedCheckOutDate(order.getExpectedCheckOutDate());
+        vo.setStatus(order.getStatus());
+        vo.setStatusName(com.qinlan.module.fabaosi.enums.CheckinOrderStatusEnum.getStatusName(order.getStatus()));
+        return success(vo);
+    }
+
     @GetMapping("/get")
     @Operation(summary = "获取订单详情（含操作流水）")
     @Parameter(name = "id", description = "订单编号", required = true)
@@ -161,6 +193,13 @@ public class CheckinOrderController {
     @PreAuthorize("@ss.hasPermission('fabaosi:checkin-order:create')")
     public CommonResult<String> batchImport(@RequestParam("file") MultipartFile file) throws IOException {
         return success(checkinOrderService.batchImport(file));
+    }
+
+    @GetMapping("/active-occupants")
+    @Operation(summary = "获取有床位分配的活跃住宿人员列表（用于消息发送目标筛选）")
+    @PreAuthorize("@ss.hasPermission('fabaosi:checkin-order:query')")
+    public CommonResult<List<CheckinOrderRespVO>> getActiveOccupants() {
+        return success(checkinOrderService.getActiveOccupants());
     }
 
 }

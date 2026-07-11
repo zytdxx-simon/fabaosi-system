@@ -52,7 +52,7 @@
     <div style="display: flex; gap: 10px; margin-bottom: 10px;">
       <el-button type="primary" @click="openReservationDialog"><Icon class="mr-5px" icon="ep:plus" /> 新增预定</el-button>
       <el-button type="success" @click="openDirectCheckInDialog"><Icon class="mr-5px" icon="ep:check" /> 直接入住</el-button>
-      <el-button type="warning" @click="openReservationStatusDialog"><Icon class="mr-5px" icon="ep:calendar" /> 预定情况</el-button>
+      <el-button type="warning" @click="openReservationStatusDialog"><Icon class="mr-5px" icon="ep:calendar" /> 预订情况</el-button>
       <!-- <el-button type="info" @click="handleBatchExport" :loading="exportLoading"><Icon class="mr-5px" icon="ep:download" /> 批量导出</el-button> -->
       <el-button type="primary" @click="openBatchImportDialog"><Icon class="mr-5px" icon="ep:upload" /> 批量导入</el-button>
     </div>
@@ -114,6 +114,7 @@
             <el-button v-if="row.bedStatus === 'DIRTY'" type="success" link size="small" @click="handleMarkCleaned(row)">标记已打扫</el-button>
             <el-button type="info" link size="small" @click="openDetailDialog(row)">详情</el-button>
             <el-button v-if="row.bedStatus === 'DIRTY'" type="primary" link size="small" @click="openEditDialog(row)">编辑备注</el-button>
+            <el-button type="danger" link size="small" @click="handleDeleteOrder(row)">删除</el-button>
           </template>
           <!-- 已退订 / 已作废 -->
           <template v-else>
@@ -516,9 +517,9 @@
     </template>
   </el-dialog>
 
-  <!-- 预定情况弹窗 -->
-  <el-dialog v-model="reservationStatusVisible" title="预定情况" width="1000px" destroy-on-close>
-    <div style="display: flex; align-items: center; gap: 12px; margin-bottom: 16px; flex-wrap: wrap;">
+  <!-- 预订情况弹窗 -->
+  <el-dialog v-model="reservationStatusVisible" title="预订情况" width="1400px" top="15px" destroy-on-close :style="{ maxHeight: 'calc(100vh - 30px)', overflow: 'hidden' }">
+    <div style="display: flex; align-items: center; gap: 12px; margin-bottom: 12px; flex-wrap: wrap;">
       <el-button @click="changeReservationStatusDate(-1)"><Icon icon="ep:arrow-left" /> 前一天</el-button>
       <el-date-picker
         v-model="reservationStatusDate"
@@ -536,29 +537,87 @@
         <el-option label="女众" value="WOMAN" />
       </el-select>
       <el-button type="primary" @click="loadReservationStatus" :loading="reservationStatusLoading">查询</el-button>
+      <div class="filter-pills">
+        <span class="pill" :class="{ active: reservationStatusFilter === '' }" @click="setReservationFilter('')">全部</span>
+        <span class="pill pill-occ" :class="{ active: reservationStatusFilter === 'OCCUPIED' }" @click="setReservationFilter('OCCUPIED')">已入住</span>
+        <span class="pill pill-res" :class="{ active: reservationStatusFilter === 'RESERVED' }" @click="setReservationFilter('RESERVED')">已预订</span>
+        <span class="pill pill-vac" :class="{ active: reservationStatusFilter === 'VACANT' }" @click="setReservationFilter('VACANT')">空闲</span>
+      </div>
     </div>
+    <div style="max-height: calc(100vh - 180px); overflow-y: auto;">
     <el-table :data="reservationStatusRows" border v-loading="reservationStatusLoading" :show-header="true">
-      <el-table-column label="房间" align="left" min-width="280" show-overflow-tooltip>
+      <el-table-column label="房间" align="left" min-width="200" show-overflow-tooltip>
         <template #default="{ row }">
           <div v-if="row.left">{{ row.left.fullPath }}</div>
         </template>
       </el-table-column>
-      <el-table-column label="状态" align="center" width="100">
+      <el-table-column label="状态" align="center" width="80">
         <template #default="{ row }">
-          <el-tag v-if="row.left" :type="getBedStatusTagType(row.left.status)" size="small">{{ row.left.statusName }}</el-tag>
+          <template v-if="row.left">
+            <el-link v-if="row.left.status === 'OCCUPIED' || row.left.status === 'RESERVED'" type="primary" :underline="false" @click="openBedDetail(row.left)">
+              <el-tag :type="getBedStatusTagType(row.left.status)" style="cursor:pointer">{{ row.left.statusName }}</el-tag>
+            </el-link>
+            <el-tag v-else :type="getBedStatusTagType(row.left.status)">{{ row.left.statusName }}</el-tag>
+          </template>
         </template>
       </el-table-column>
-      <el-table-column label="房间" align="left" min-width="280" show-overflow-tooltip>
+      <el-table-column label="房间" align="left" min-width="200" show-overflow-tooltip>
+        <template #default="{ row }">
+          <div v-if="row.middle">{{ row.middle.fullPath }}</div>
+        </template>
+      </el-table-column>
+      <el-table-column label="状态" align="center" width="80">
+        <template #default="{ row }">
+          <template v-if="row.middle">
+            <el-link v-if="row.middle.status === 'OCCUPIED' || row.middle.status === 'RESERVED'" type="primary" :underline="false" @click="openBedDetail(row.middle)">
+              <el-tag :type="getBedStatusTagType(row.middle.status)" style="cursor:pointer">{{ row.middle.statusName }}</el-tag>
+            </el-link>
+            <el-tag v-else :type="getBedStatusTagType(row.middle.status)">{{ row.middle.statusName }}</el-tag>
+          </template>
+        </template>
+      </el-table-column>
+      <el-table-column label="房间" align="left" min-width="200" show-overflow-tooltip>
         <template #default="{ row }">
           <div v-if="row.right">{{ row.right.fullPath }}</div>
         </template>
       </el-table-column>
-      <el-table-column label="状态" align="center" width="100">
+      <el-table-column label="状态" align="center" width="80">
         <template #default="{ row }">
-          <el-tag v-if="row.right" :type="getBedStatusTagType(row.right.status)" size="small">{{ row.right.statusName }}</el-tag>
+          <template v-if="row.right">
+            <el-link v-if="row.right.status === 'OCCUPIED' || row.right.status === 'RESERVED'" type="primary" :underline="false" @click="openBedDetail(row.right)">
+              <el-tag :type="getBedStatusTagType(row.right.status)" style="cursor:pointer">{{ row.right.statusName }}</el-tag>
+            </el-link>
+            <el-tag v-else :type="getBedStatusTagType(row.right.status)">{{ row.right.statusName }}</el-tag>
+          </template>
         </template>
       </el-table-column>
     </el-table>
+    </div>
+  </el-dialog>
+
+  <!-- 床位详情弹窗（已入住/已预定人员信息） -->
+  <el-dialog v-model="bedDetailDialogVisible" title="床位详情" width="480px" destroy-on-close>
+    <div v-if="bedDetailData" style="padding: 0 10px;">
+      <div style="margin-bottom: 16px;">
+        <span style="color: #909399; margin-right: 8px;">床位路径：</span>
+        <span style="font-weight: 500;">{{ bedDetailData.fullPath }}</span>
+      </div>
+      <el-descriptions :column="1" border label-class-name="detail-label" content-class-name="detail-value">
+        <el-descriptions-item label="姓名">{{ bedDetailData.residentName || '-' }}</el-descriptions-item>
+        <el-descriptions-item label="电话">{{ bedDetailData.residentPhone || '-' }}</el-descriptions-item>
+        <el-descriptions-item label="类型">{{ getCategoryName(bedDetailData.residentCategory) }}</el-descriptions-item>
+        <el-descriptions-item :label="bedDetailData.status === 'OCCUPIED' ? '入住时间' : '预计入住时间'">
+          {{ formatDateTimeStr(bedDetailData.checkInTime) }}
+        </el-descriptions-item>
+        <el-descriptions-item label="离开时间">{{ formatDateTimeStr(bedDetailData.expectedCheckOutTime) }}</el-descriptions-item>
+        <el-descriptions-item label="当前状态">
+          <el-tag :type="getBedStatusTagType(bedDetailData.status)">{{ bedDetailData.statusName }}</el-tag>
+        </el-descriptions-item>
+      </el-descriptions>
+    </div>
+    <template #footer>
+      <el-button @click="bedDetailDialogVisible = false">关闭</el-button>
+    </template>
   </el-dialog>
 
   <!-- 批量导入弹窗 -->
@@ -987,6 +1046,53 @@ const submitDirectCheckIn = async () => {
   } catch (e) {
     return
   }
+
+  // 检查床位是否有活跃预定
+  if (directCheckInForm.bedId) {
+    try {
+      const reservation = await CheckinOrderApi.getBedReservation(directCheckInForm.bedId)
+      if (reservation) {
+        // 弹出确认对话框
+        try {
+          await ElMessageBox.confirm(
+            `该床位已有预定订单：\n\n订单号：${reservation.orderNo}\n预订人：${reservation.residentName}\n电话：${reservation.phone || '未填写'}\n预定时间：${formatDateTime(reservation.checkInDate)} 至 ${formatDateTime(reservation.expectedCheckOutDate)}\n\n是否加载此预定订单并办理入住？`,
+            '床位已有预定',
+            {
+              confirmButtonText: '是，加载预定入住',
+              cancelButtonText: '否，重新选择',
+              type: 'warning'
+            }
+          )
+        } catch {
+          // 用户选择“否”，直接返回
+          return
+        }
+        // 用户选择“是”，调用确认入住接口
+        submitLoading.value = true
+        try {
+          await CheckinOrderApi.confirmCheckIn(reservation.id, {
+            residentName: reservation.residentName,
+            residentId: reservation.residentId,
+            bedId: reservation.bedId,
+            checkInDate: directCheckInForm.checkInDate,
+            expectedCheckOutDate: directCheckInForm.expectedCheckOutDate || reservation.expectedCheckOutDate,
+            remark: directCheckInForm.remark
+          })
+          ElMessage.success('入住成功')
+          directCheckInVisible.value = false
+          await getList()
+        } catch (e) {
+          // 拦截器已处理
+        } finally {
+          submitLoading.value = false
+        }
+        return
+      }
+    } catch (e) {
+      // 查询预定失败，继续执行直接入住
+    }
+  }
+
   submitLoading.value = true
   try {
     await CheckinOrderApi.directCheckIn({
@@ -1220,6 +1326,31 @@ const handleMarkCleaned = async (row: CheckinOrderVO) => {
   try {
     await CheckinOrderApi.markCleaned(row.id)
     ElMessage.success('标记已打扫成功')
+    await getList()
+  } catch (e) {
+    // 拦截器已处理
+  }
+}
+
+// ========== 删除已退房订单 ==========
+const handleDeleteOrder = async (row: CheckinOrderVO) => {
+  try {
+    await ElMessageBox.confirm(
+      `确认删除「${row.residentName || '未知'}」的已退房订单吗？删除后不可恢复。`,
+      '删除确认',
+      {
+        confirmButtonText: '确认删除',
+        cancelButtonText: '取消',
+        type: 'warning'
+      }
+    )
+  } catch {
+    return
+  }
+
+  try {
+    await CheckinOrderApi.delete(row.id)
+    ElMessage.success('删除成功')
     await getList()
   } catch (e) {
     // 拦截器已处理
@@ -1472,6 +1603,76 @@ const reservationStatusLoading = ref(false)
 const reservationStatusDate = ref(formatDate(new Date()))
 const reservationStatusGender = ref('')
 const reservationStatusRows = ref<any[]>([])
+const reservationStatusAllBeds = ref<any[]>([])  // 缓存全部床位数据
+const reservationStatusFilter = ref('')  // 状态过滤：'' | 'OCCUPIED' | 'RESERVED' | 'VACANT'
+
+// 设置过滤并重建表格
+const setReservationFilter = (status: string) => {
+  reservationStatusFilter.value = status
+  buildReservationRows()
+}
+
+// 从缓存数据按当前过滤条件重建表格行
+const buildReservationRows = () => {
+  let filtered = reservationStatusAllBeds.value
+  if (reservationStatusFilter.value) {
+    filtered = filtered.filter(b => b.status === reservationStatusFilter.value)
+  }
+  const rows: any[] = []
+  for (let i = 0; i < filtered.length; i += 3) {
+    rows.push({
+      left: filtered[i] || null,
+      middle: filtered[i + 1] || null,
+      right: filtered[i + 2] || null
+    })
+  }
+  reservationStatusRows.value = rows
+}
+
+// ========== 床位详情弹窗 ==========
+const bedDetailDialogVisible = ref(false)
+const bedDetailData = ref<any>(null)
+
+const openBedDetail = (bedItem: any) => {
+  bedDetailData.value = bedItem
+  bedDetailDialogVisible.value = true
+}
+
+// 住户类型名称
+const getCategoryName = (category: string): string => {
+  switch (category) {
+    case 'MALE_MONK': return '出家男众'
+    case 'FEMALE_MONK': return '出家女众'
+    case 'MALE_LAITY': return '在家男众'
+    case 'FEMALE_LAITY': return '在家女众'
+    default: return category || '-'
+  }
+}
+
+// 格式化日期时间显示（兼容字符串、数组、Date对象）
+const formatDateTimeStr = (dt: any): string => {
+  if (!dt) return '-'
+  // 数组格式 [year, month, day, hour, minute, second]
+  if (Array.isArray(dt)) {
+    const [y = 0, m = 1, d = 1, h = 0, mi = 0] = dt
+    const pad = (n: number) => String(n).padStart(2, '0')
+    return `${y}-${pad(m)}-${pad(d)} ${pad(h)}:${pad(mi)}`
+  }
+  // Date 对象
+  if (dt instanceof Date) {
+    const y = dt.getFullYear()
+    const m = String(dt.getMonth() + 1).padStart(2, '0')
+    const d = String(dt.getDate()).padStart(2, '0')
+    const h = String(dt.getHours()).padStart(2, '0')
+    const mi = String(dt.getMinutes()).padStart(2, '0')
+    return `${y}-${m}-${d} ${h}:${mi}`
+  }
+  // 字符串格式
+  if (typeof dt === 'string') {
+    return dt.replace('T', ' ').substring(0, 16)
+  }
+  return '-'
+}
 
 // 床位状态标签颜色
 const getBedStatusTagType = (status: string): 'success' | 'warning' | 'info' | 'danger' | 'primary' => {
@@ -1490,6 +1691,8 @@ const openReservationStatusDialog = () => {
   reservationStatusVisible.value = true
   reservationStatusDate.value = formatDate(new Date())
   reservationStatusGender.value = ''
+  reservationStatusFilter.value = 'RESERVED'  // 默认选中"已预订"
+  reservationStatusAllBeds.value = []
   loadReservationStatus()
 }
 
@@ -1516,25 +1719,23 @@ const loadReservationStatus = async () => {
     filteredData.forEach((room: any) => {
       if (room.beds && room.beds.length > 0) {
         room.beds.forEach((bed: any) => {
-          // 格式：楼栋/单元/房间/床号(铺位)
           const bedPath = bed.bedNo ? (bed.positionName ? bed.bedNo + '(' + bed.positionName + ')' : bed.bedNo) : (bed.positionName || '')
           bedItems.push({
             fullPath: room.fullPath + (bedPath ? '/' + bedPath : ''),
             status: bed.status,
-            statusName: bed.statusName
+            statusName: bed.statusName,
+            residentName: bed.residentName,
+            residentPhone: bed.residentPhone,
+            residentCategory: bed.residentCategory,
+            checkInTime: bed.checkInTime,
+            expectedCheckOutTime: bed.expectedCheckOutTime
           })
         })
       }
     })
-    // 两两配对成行
-    const rows: any[] = []
-    for (let i = 0; i < bedItems.length; i += 2) {
-      rows.push({
-        left: bedItems[i] || null,
-        right: bedItems[i + 1] || null
-      })
-    }
-    reservationStatusRows.value = rows
+    // 缓存全部数据并重建表格
+    reservationStatusAllBeds.value = bedItems
+    buildReservationRows()
   } catch (e) {
     console.error(e)
   } finally {
@@ -1543,3 +1744,37 @@ const loadReservationStatus = async () => {
 }
 </script>
 
+<style scoped>
+:deep(.detail-label) {
+  width: 100px;
+  font-weight: 500;
+  color: #606266;
+}
+:deep(.detail-value) {
+  color: #303133;
+}
+
+/* 过滤按钮 */
+.filter-pills {
+  display: inline-flex;
+  gap: 8px;
+  align-items: center;
+}
+.pill {
+  padding: 5px 14px;
+  border-radius: 16px;
+  font-size: 13px;
+  cursor: pointer;
+  background: #f5f7fa;
+  color: #606266;
+  border: 1px solid transparent;
+  transition: all 0.2s;
+  user-select: none;
+}
+.pill:hover { opacity: 0.8; }
+.pill.active { border-width: 1px; }
+.pill.active:not([class*="pill-"]) { background: #409eff; color: #fff; border-color: #409eff; }
+.pill-occ.active { background: #e1f3d8; color: #67c23a; border-color: #67c23a; }
+.pill-res.active { background: #ecf5ff; color: #409eff; border-color: #409eff; }
+.pill-vac.active { background: #f0f9eb; color: #67c23a; border-color: #67c23a; }
+</style>

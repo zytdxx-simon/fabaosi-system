@@ -79,7 +79,7 @@ public class AccommodationAuditController {
 
     @GetMapping("/export-excel")
     @Operation(summary = "导岀住宿审核Excel")
-    @PreAuthorize("@ss.hasPermission('fabaosi:accommodation:audit:export')")
+    @PreAuthorize("@ss.hasPermission('fabaosi:accommodation:audit:query')")
     @ApiAccessLog(operateType = cn.iocoder.yudao.framework.apilog.core.enums.OperateTypeEnum.EXPORT)
     public void exportAccommodationAuditExcel(@Valid AccommodationAuditPageReqVO reqVO,
                                                HttpServletResponse response) throws IOException {

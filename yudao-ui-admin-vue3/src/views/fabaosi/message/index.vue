@@ -125,7 +125,7 @@
           已默认选择该活动的所有报名人员，您可以取消或添加其他用户
         </div>
         <div v-if="formData.sendTarget === 'RESIDENT'" style="color: #909399; font-size: 12px; margin-top: 5px;">
-          已默认选择所有在住状态的住宿人员，您可以取消或添加其他用户
+          已默认选择所有有床位的住宿人员（已预定、在住），您可以取消或添加其他用户
         </div>
       </el-form-item>
 
@@ -211,6 +211,7 @@ import { ActivityApi } from '@/api/fabaosi/activity'
 import { getAppUserPage } from '@/api/fabaosi/appuser'
 import { FormSubmissionApi } from '@/api/fabaosi/formsubmission'
 import { ResidentApi } from '@/api/fabaosi/accommodation/resident'
+import { CheckinOrderApi } from '@/api/fabaosi/accommodation/checkinOrder'
 import { DICT_TYPE, getStrDictOptions, getDictLabel } from '@/utils/dict'
 import { Editor } from '@/components/Editor'
 
@@ -432,25 +433,23 @@ const loadActivityUsers = async (activityId: number) => {
   }
 }
 
-// 加载在住住宿人员
+// 加载有床位分配的活跃住宿人员（已预定、在住）
 const loadResidentUsers = async () => {
   try {
-    // 获取所有状态为CHECKED_IN的住宿人员
-    const data = await ResidentApi.getPage({ pageNo: 1, pageSize: 200, status: 'CHECKED_IN' })
-    const residents = data.list || []
+    // 从入住订单表获取所有有床位的活跃订单
+    const orders = await CheckinOrderApi.getActiveOccupants()
     
-    // 将住宿人员转换为用户列表格式（使用负数ID表示住宿人员，以区分app_user）
-    // 但实际发送时需要通过后端转换为app_user ID
-    userList.value = residents.map((r: any) => ({
-      id: r.id, // 使用resident ID
-      name: r.name || '',
-      mobile: r.phone || '',
+    // 将订单数据转换为用户列表格式
+    userList.value = orders.map((o: any) => ({
+      id: o.residentId || o.id, // 优先使用residentId
+      name: o.residentName || '',
+      mobile: o.phone || '',
       nickname: '',
-      gender: r.gender || '',
-      birthday: r.birthDate || '',
+      gender: '',
+      birthday: '',
       education: '',
-      address: r.address || '',
-      liveRoomDesc: r.liveRoomDesc || '' // 床位描述
+      address: '',
+      liveRoomDesc: o.bedDesc || '' // 床位描述
     }))
     
     // 构建用户信息缓存
@@ -474,7 +473,7 @@ const loadResidentUsers = async () => {
     isSelectAll.value = loadedIds.length > 0
     isSelectAllIndeterminate.value = false
   } catch (e) {
-    console.error('加载在住住宿人员失败', e)
+    console.error('加载住宿人员失败', e)
   }
 }
 

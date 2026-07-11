@@ -36,7 +36,7 @@
           </div>
           <div class="stat-item" v-if="isActiveResident" @click="openFeedbackList" style="cursor: pointer;">
             <span class="stat-num">{{ displayStats.feedbackCount }}</span>
-            <span class="stat-label">寺务上报记录</span>
+            <span class="stat-label">事务上报记录</span>
           </div>
         </div>
       </section>
@@ -74,10 +74,10 @@
           v-if="isActiveResident"
           class="feature-item"
           type="button"
-          @click="onFeatureClick({ label: '寺务上报', icon: '', className: '' })"
+          @click="onFeatureClick({ label: '事务上报', icon: '', className: '' })"
         >
           <van-icon class="feature-icon clipboard" name="edit" />
-          <span class="feature-label">寺务上报</span>
+          <span class="feature-label">事务上报</span>
         </button>
       </section>
       <section class="content-card">
@@ -541,7 +541,7 @@
     >
       <div class="accommodation-popup">
         <div class="popup-header">
-          <h2 class="popup-title">寺务上报</h2>
+          <h2 class="popup-title">事务上报</h2>
           <button class="popup-close" type="button" @click="onFeedbackCancel" :disabled="feedbackSubmitLoading">
             <van-icon name="cross" size="20" />
           </button>
@@ -550,7 +550,7 @@
         <div class="popup-body" v-if="!feedbackSubmitted">
           <div v-if="formLoading" class="form-loading">
             <van-loading size="24" color="#a64d08" />
-            <span>加载寺务上报表单...</span>
+            <span>加载事务上报表单...</span>
           </div>
           
           <div v-else-if="feedbackForm && feedbackForm.fields">
@@ -637,7 +637,7 @@
         
         <div v-else class="form-success">
           <van-icon name="checked" size="48" color="#07c160" />
-          <p>寺务上报已提交!</p>
+          <p>事务上报已提交!</p>
         </div>
         
         <div class="popup-footer" v-if="feedbackForm && !feedbackSubmitted">
@@ -846,7 +846,7 @@
     <van-popup v-model:show="feedbackListVisible" class="accommodation-popup-shell" position="bottom" round :style="{ height: '80%' }">
       <div v-if="!showFeedbackDetail" class="accommodation-list-popup">
         <div class="popup-header">
-          <h2 class="popup-title">寺务上报记录</h2>
+          <h2 class="popup-title">事务上报记录</h2>
           <button class="popup-close" type="button" @click="feedbackListVisible = false">
             <van-icon name="cross" size="20" />
           </button>
@@ -854,7 +854,7 @@
         <div class="accommodation-list-body">
           <div v-if="feedbackList.length === 0" class="accommodation-list-empty">
             <van-icon name="records" size="48" color="#c2b28f" />
-            <p>暂无寺务上报记录</p>
+            <p>暂无事务上报记录</p>
           </div>
           <div v-else class="message-list-items">
             <button
@@ -885,7 +885,7 @@
           <button class="message-back-btn" type="button" @click="showFeedbackDetail = false">
             <van-icon name="arrow-left" size="18" />
           </button>
-          <h2 class="popup-title">寺务上报详情</h2>
+          <h2 class="popup-title">事务上报详情</h2>
           <div style="width: 32px;"></div>
         </div>
         <div class="message-detail-body">
@@ -1565,7 +1565,7 @@ const onFeatureClick = (item: FeatureItem) => {
     return
   }
 
-  if (item.label === '寺务上报') {
+  if (item.label === '事务上报') {
     openFeedbackForm()
     return
   }

@@ -3,6 +3,7 @@ package com.qinlan.module.fabaosi.service.accommodation.util;
 import com.qinlan.module.fabaosi.dal.dataobject.accommodation.*;
 import com.qinlan.module.fabaosi.dal.mysql.accommodation.*;
 import com.qinlan.module.fabaosi.enums.BedParentTypeEnum;
+import com.qinlan.module.fabaosi.enums.BedPositionEnum;
 import org.springframework.stereotype.Component;
 
 import javax.annotation.Resource;
@@ -118,6 +119,14 @@ public class BedPathCalculator {
         
         // 添加床位号
         orderedParts.add(bed.getBedNo());
+        
+        // 追加铺位信息（DEFAULT不追加）
+        if (bed.getPosition() != null && !BedPositionEnum.DEFAULT.equals(bed.getPosition())) {
+            String positionName = BedPositionEnum.getPositionName(bed.getPosition());
+            if (positionName != null && !positionName.isEmpty()) {
+                orderedParts.add(positionName);
+            }
+        }
         
         return String.join("/", orderedParts);
     }

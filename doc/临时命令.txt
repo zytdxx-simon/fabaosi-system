@@ -549,3 +549,7 @@ chmod -R 775 /data/ziliao/upload
 
 /media/user/新加卷/2024-Z-001-006《观经疏》要义/主讲视频和音频
 /data/ziliao/upload/2024/2024-Z-001-006《观经疏》要义/主讲视频和音频
+
+
+西一1-2号床 下铺
+

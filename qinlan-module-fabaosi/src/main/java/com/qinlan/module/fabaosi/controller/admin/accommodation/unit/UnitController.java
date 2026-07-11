@@ -41,14 +41,14 @@ public class UnitController {
 
     @PostMapping("/create")
     @Operation(summary = "创建单元")
-    @PreAuthorize("@ss.hasPermission('fabaosi:accommodation:unit:create')")
+    @PreAuthorize("@ss.hasPermission('fabaosi:accommodation:unit:manage')")
     public CommonResult<Long> createUnit(@Valid @RequestBody UnitSaveReqVO reqVO) {
         return success(unitService.createUnit(reqVO));
     }
 
     @PutMapping("/update")
     @Operation(summary = "更新单元")
-    @PreAuthorize("@ss.hasPermission('fabaosi:accommodation:unit:update')")
+    @PreAuthorize("@ss.hasPermission('fabaosi:accommodation:unit:manage')")
     public CommonResult<Boolean> updateUnit(@Valid @RequestBody UnitSaveReqVO reqVO) {
         unitService.updateUnit(reqVO);
         return success(true);
@@ -57,7 +57,7 @@ public class UnitController {
     @DeleteMapping("/delete")
     @Operation(summary = "删除单元")
     @Parameter(name = "id", description = "编号", required = true)
-    @PreAuthorize("@ss.hasPermission('fabaosi:accommodation:unit:delete')")
+    @PreAuthorize("@ss.hasPermission('fabaosi:accommodation:unit:manage')")
     public CommonResult<Boolean> deleteUnit(@RequestParam("id") Long id) {
         unitService.deleteUnit(id);
         return success(true);
@@ -66,7 +66,7 @@ public class UnitController {
     @DeleteMapping("/delete-list")
     @Operation(summary = "批量删除单元")
     @Parameter(name = "ids", description = "编号列表", required = true)
-    @PreAuthorize("@ss.hasPermission('fabaosi:accommodation:unit:delete')")
+    @PreAuthorize("@ss.hasPermission('fabaosi:accommodation:unit:manage')")
     public CommonResult<Boolean> deleteUnitList(@RequestParam("ids") List<Long> ids) {
         unitService.deleteUnitList(ids);
         return success(true);
@@ -75,7 +75,7 @@ public class UnitController {
     @GetMapping("/get")
     @Operation(summary = "获得单元")
     @Parameter(name = "id", description = "编号", required = true, example = "1024")
-    @PreAuthorize("@ss.hasPermission('fabaosi:accommodation:unit:query')")
+    @PreAuthorize("@ss.hasPermission('fabaosi:accommodation:unit:manage')")
     public CommonResult<UnitRespVO> getUnit(@RequestParam("id") Long id) {
         UnitDO unit = unitService.getUnit(id);
         return success(BeanUtils.toBean(unit, UnitRespVO.class));
@@ -83,7 +83,7 @@ public class UnitController {
 
     @GetMapping("/page")
     @Operation(summary = "获得单元分页")
-    @PreAuthorize("@ss.hasPermission('fabaosi:accommodation:unit:query')")
+    @PreAuthorize("@ss.hasPermission('fabaosi:accommodation:unit:manage')")
     public CommonResult<PageResult<UnitRespVO>> getUnitPage(@Valid UnitPageReqVO reqVO) {
         PageResult<UnitDO> pageResult = unitService.getUnitPage(reqVO);
         return success(BeanUtils.toBean(pageResult, UnitRespVO.class));
@@ -91,7 +91,7 @@ public class UnitController {
 
     @GetMapping("/export-excel")
     @Operation(summary = "导出单元 Excel")
-    @PreAuthorize("@ss.hasPermission('fabaosi:accommodation:unit:export')")
+    @PreAuthorize("@ss.hasPermission('fabaosi:accommodation:unit:manage')")
     @ApiAccessLog(operateType = EXPORT)
     public void exportExcel(@Valid UnitPageReqVO reqVO, HttpServletResponse response) throws IOException {
         reqVO.setPageSize(PageParam.PAGE_SIZE_NONE);

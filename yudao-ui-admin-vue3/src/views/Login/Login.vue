@@ -36,13 +36,13 @@
             >
               账密登录
             </div>
-            <div
-              class="login-tabs__item"
-              :class="{ 'is-active': activeTab === 'mobile' }"
-              @click="switchTab('mobile')"
-            >
-              验证码登录
-            </div>
+            <!-- Deleted:<div -->
+            <!-- Deleted:  class="login-tabs__item" -->
+            <!-- Deleted:  :class="{ 'is-active': activeTab === 'mobile' }" -->
+            <!-- Deleted:  @click="switchTab('mobile')" -->
+            <!-- Deleted:> -->
+            <!-- Deleted:  验证码登录 -->
+            <!-- Deleted:</div> -->
           </div>
 
           <!-- 登录表单区域 -->

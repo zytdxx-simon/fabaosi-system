@@ -42,14 +42,14 @@ public class BedController {
 
     @PostMapping("/create")
     @Operation(summary = "创建床位")
-    @PreAuthorize("@ss.hasPermission('fabaosi:accommodation:bed:create')")
+    @PreAuthorize("@ss.hasPermission('fabaosi:accommodation:bed:manage')")
     public CommonResult<Long> createBed(@Valid @RequestBody BedSaveReqVO reqVO) {
         return success(bedService.createBed(reqVO));
     }
 
     @PutMapping("/update")
     @Operation(summary = "更新床位")
-    @PreAuthorize("@ss.hasPermission('fabaosi:accommodation:bed:update')")
+    @PreAuthorize("@ss.hasPermission('fabaosi:accommodation:bed:manage')")
     public CommonResult<Boolean> updateBed(@Valid @RequestBody BedSaveReqVO reqVO) {
         bedService.updateBed(reqVO);
         return success(true);
@@ -58,7 +58,7 @@ public class BedController {
     @DeleteMapping("/delete")
     @Operation(summary = "删除床位")
     @Parameter(name = "id", description = "编号", required = true)
-    @PreAuthorize("@ss.hasPermission('fabaosi:accommodation:bed:delete')")
+    @PreAuthorize("@ss.hasPermission('fabaosi:accommodation:bed:manage')")
     public CommonResult<Boolean> deleteBed(@RequestParam("id") Long id) {
         bedService.deleteBed(id);
         return success(true);
@@ -67,7 +67,7 @@ public class BedController {
     @DeleteMapping("/delete-list")
     @Operation(summary = "批量删除床位")
     @Parameter(name = "ids", description = "编号列表", required = true)
-    @PreAuthorize("@ss.hasPermission('fabaosi:accommodation:bed:delete')")
+    @PreAuthorize("@ss.hasPermission('fabaosi:accommodation:bed:manage')")
     public CommonResult<Boolean> deleteBedList(@RequestParam("ids") List<Long> ids) {
         bedService.deleteBedList(ids);
         return success(true);
@@ -76,7 +76,7 @@ public class BedController {
     @GetMapping("/get")
     @Operation(summary = "获得床位")
     @Parameter(name = "id", description = "编号", required = true, example = "1024")
-    @PreAuthorize("@ss.hasPermission('fabaosi:accommodation:bed:query')")
+    @PreAuthorize("@ss.hasPermission('fabaosi:accommodation:bed:manage')")
     public CommonResult<BedRespVO> getBed(@RequestParam("id") Long id) {
         BedDO bed = bedService.getBed(id);
         return success(BeanUtils.toBean(bed, BedRespVO.class));
@@ -84,7 +84,7 @@ public class BedController {
 
     @GetMapping("/page")
     @Operation(summary = "获得床位分页")
-    @PreAuthorize("@ss.hasPermission('fabaosi:accommodation:bed:query')")
+    @PreAuthorize("@ss.hasPermission('fabaosi:accommodation:bed:manage')")
     public CommonResult<PageResult<BedRespVO>> getBedPage(@Valid BedPageReqVO reqVO) {
         PageResult<BedDO> pageResult = bedService.getBedPage(reqVO);
         return success(BeanUtils.toBean(pageResult, BedRespVO.class));
@@ -92,7 +92,7 @@ public class BedController {
 
     @GetMapping("/export-excel")
     @Operation(summary = "导出床位 Excel")
-    @PreAuthorize("@ss.hasPermission('fabaosi:accommodation:bed:export')")
+    @PreAuthorize("@ss.hasPermission('fabaosi:accommodation:bed:manage')")
     @ApiAccessLog(operateType = EXPORT)
     public void exportExcel(@Valid BedPageReqVO reqVO, HttpServletResponse response) throws IOException {
         reqVO.setPageSize(PageParam.PAGE_SIZE_NONE);
@@ -134,7 +134,7 @@ public class BedController {
     @PutMapping("/mark-cleaned")
     @Operation(summary = "标记打扫完成")
     @Parameter(name = "bedId", description = "床位ID", required = true)
-    @PreAuthorize("@ss.hasPermission('fabaosi:accommodation:bed:update')")
+    @PreAuthorize("@ss.hasPermission('fabaosi:accommodation:bed:manage')")
     public CommonResult<Boolean> markCleaned(@RequestParam("bedId") Long bedId) {
         bedService.markCleaned(bedId);
         return success(true);

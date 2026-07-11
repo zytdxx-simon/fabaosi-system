@@ -82,7 +82,7 @@
       <el-table-column align="center" label="手机号" prop="mobile" width="120" />
       <el-table-column align="center" label="文化程度" prop="education" width="100">
         <template #default="scope">
-          <span v-if="scope.row.education">{{ scope.row.education }}</span>
+          <span v-if="scope.row.education">{{ getDictLabel('fabaosi_education', scope.row.education) || scope.row.education }}</span>
           <span v-else class="text-gray-400">-</span>
         </template>
       </el-table-column>
@@ -121,6 +121,7 @@
 <script lang="ts" setup>
 import { TrainingStatisticsApi, TrainingStatisticsVO, TrainingStatisticsSummaryVO } from '@/api/fabaosi/training-statistics'
 import { TrainingApi, TrainingVO } from '@/api/fabaosi/training'
+import { getDictLabel } from '@/utils/dict'
 import UserStudyNotesDialog from './UserStudyNotesDialog.vue'
 import UserCourseCompletionDialog from './UserCourseCompletionDialog.vue'
 

@@ -41,14 +41,14 @@ public class RoomTypeController {
 
     @PostMapping("/create")
     @Operation(summary = "创建住房类型")
-    @PreAuthorize("@ss.hasPermission('fabaosi:accommodation:room-type:create')")
+    @PreAuthorize("@ss.hasPermission('fabaosi:accommodation:room-type:manage')")
     public CommonResult<Long> createRoomType(@Valid @RequestBody RoomTypeSaveReqVO reqVO) {
         return success(roomTypeService.createRoomType(reqVO));
     }
 
     @PutMapping("/update")
     @Operation(summary = "更新住房类型")
-    @PreAuthorize("@ss.hasPermission('fabaosi:accommodation:room-type:update')")
+    @PreAuthorize("@ss.hasPermission('fabaosi:accommodation:room-type:manage')")
     public CommonResult<Boolean> updateRoomType(@Valid @RequestBody RoomTypeSaveReqVO reqVO) {
         roomTypeService.updateRoomType(reqVO);
         return success(true);
@@ -57,7 +57,7 @@ public class RoomTypeController {
     @DeleteMapping("/delete")
     @Operation(summary = "删除住房类型")
     @Parameter(name = "id", description = "编号", required = true)
-    @PreAuthorize("@ss.hasPermission('fabaosi:accommodation:room-type:delete')")
+    @PreAuthorize("@ss.hasPermission('fabaosi:accommodation:room-type:manage')")
     public CommonResult<Boolean> deleteRoomType(@RequestParam("id") Long id) {
         roomTypeService.deleteRoomType(id);
         return success(true);
@@ -66,7 +66,7 @@ public class RoomTypeController {
     @DeleteMapping("/delete-list")
     @Operation(summary = "批量删除住房类型")
     @Parameter(name = "ids", description = "编号列表", required = true)
-    @PreAuthorize("@ss.hasPermission('fabaosi:accommodation:room-type:delete')")
+    @PreAuthorize("@ss.hasPermission('fabaosi:accommodation:room-type:manage')")
     public CommonResult<Boolean> deleteRoomTypeList(@RequestParam("ids") List<Long> ids) {
         roomTypeService.deleteRoomTypeList(ids);
         return success(true);
@@ -75,7 +75,7 @@ public class RoomTypeController {
     @GetMapping("/get")
     @Operation(summary = "获得住房类型")
     @Parameter(name = "id", description = "编号", required = true, example = "1024")
-    @PreAuthorize("@ss.hasPermission('fabaosi:accommodation:room-type:query')")
+    @PreAuthorize("@ss.hasPermission('fabaosi:accommodation:room-type:manage')")
     public CommonResult<RoomTypeRespVO> getRoomType(@RequestParam("id") Long id) {
         RoomTypeDO roomType = roomTypeService.getRoomType(id);
         return success(BeanUtils.toBean(roomType, RoomTypeRespVO.class));
@@ -83,7 +83,7 @@ public class RoomTypeController {
 
     @GetMapping("/page")
     @Operation(summary = "获得住房类型分页")
-    @PreAuthorize("@ss.hasPermission('fabaosi:accommodation:room-type:query')")
+    @PreAuthorize("@ss.hasPermission('fabaosi:accommodation:room-type:manage')")
     public CommonResult<PageResult<RoomTypeRespVO>> getRoomTypePage(@Valid RoomTypePageReqVO reqVO) {
         PageResult<RoomTypeDO> pageResult = roomTypeService.getRoomTypePage(reqVO);
         return success(BeanUtils.toBean(pageResult, RoomTypeRespVO.class));
@@ -91,7 +91,7 @@ public class RoomTypeController {
 
     @GetMapping("/export-excel")
     @Operation(summary = "导出住房类型 Excel")
-    @PreAuthorize("@ss.hasPermission('fabaosi:accommodation:room-type:export')")
+    @PreAuthorize("@ss.hasPermission('fabaosi:accommodation:room-type:manage')")
     @ApiAccessLog(operateType = EXPORT)
     public void exportExcel(@Valid RoomTypePageReqVO reqVO, HttpServletResponse response) throws IOException {
         reqVO.setPageSize(PageParam.PAGE_SIZE_NONE);

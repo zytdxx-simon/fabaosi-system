@@ -41,14 +41,14 @@ public class BuildingController {
 
     @PostMapping("/create")
     @Operation(summary = "创建楼栋")
-    @PreAuthorize("@ss.hasPermission('fabaosi:accommodation:building:create')")
+    @PreAuthorize("@ss.hasPermission('fabaosi:accommodation:building:manage')")
     public CommonResult<Long> createBuilding(@Valid @RequestBody BuildingSaveReqVO reqVO) {
         return success(buildingService.createBuilding(reqVO));
     }
 
     @PutMapping("/update")
     @Operation(summary = "更新楼栋")
-    @PreAuthorize("@ss.hasPermission('fabaosi:accommodation:building:update')")
+    @PreAuthorize("@ss.hasPermission('fabaosi:accommodation:building:manage')")
     public CommonResult<Boolean> updateBuilding(@Valid @RequestBody BuildingSaveReqVO reqVO) {
         buildingService.updateBuilding(reqVO);
         return success(true);
@@ -57,7 +57,7 @@ public class BuildingController {
     @DeleteMapping("/delete")
     @Operation(summary = "删除楼栋")
     @Parameter(name = "id", description = "编号", required = true)
-    @PreAuthorize("@ss.hasPermission('fabaosi:accommodation:building:delete')")
+    @PreAuthorize("@ss.hasPermission('fabaosi:accommodation:building:manage')")
     public CommonResult<Boolean> deleteBuilding(@RequestParam("id") Long id) {
         buildingService.deleteBuilding(id);
         return success(true);
@@ -66,7 +66,7 @@ public class BuildingController {
     @DeleteMapping("/delete-list")
     @Operation(summary = "批量删除楼栋")
     @Parameter(name = "ids", description = "编号列表", required = true)
-    @PreAuthorize("@ss.hasPermission('fabaosi:accommodation:building:delete')")
+    @PreAuthorize("@ss.hasPermission('fabaosi:accommodation:building:manage')")
     public CommonResult<Boolean> deleteBuildingList(@RequestParam("ids") List<Long> ids) {
         buildingService.deleteBuildingList(ids);
         return success(true);
@@ -75,7 +75,7 @@ public class BuildingController {
     @GetMapping("/get")
     @Operation(summary = "获得楼栋")
     @Parameter(name = "id", description = "编号", required = true, example = "1024")
-    @PreAuthorize("@ss.hasPermission('fabaosi:accommodation:building:query')")
+    @PreAuthorize("@ss.hasPermission('fabaosi:accommodation:building:manage')")
     public CommonResult<BuildingRespVO> getBuilding(@RequestParam("id") Long id) {
         BuildingDO building = buildingService.getBuilding(id);
         return success(BeanUtils.toBean(building, BuildingRespVO.class));
@@ -83,7 +83,7 @@ public class BuildingController {
 
     @GetMapping("/page")
     @Operation(summary = "获得楼栋分页")
-    @PreAuthorize("@ss.hasPermission('fabaosi:accommodation:building:query')")
+    @PreAuthorize("@ss.hasPermission('fabaosi:accommodation:building:manage')")
     public CommonResult<PageResult<BuildingRespVO>> getBuildingPage(@Valid BuildingPageReqVO reqVO) {
         PageResult<BuildingDO> pageResult = buildingService.getBuildingPage(reqVO);
         return success(BeanUtils.toBean(pageResult, BuildingRespVO.class));
@@ -91,7 +91,7 @@ public class BuildingController {
 
     @GetMapping("/export-excel")
     @Operation(summary = "导出楼栋 Excel")
-    @PreAuthorize("@ss.hasPermission('fabaosi:accommodation:building:export')")
+    @PreAuthorize("@ss.hasPermission('fabaosi:accommodation:building:manage')")
     @ApiAccessLog(operateType = EXPORT)
     public void exportExcel(@Valid BuildingPageReqVO reqVO, HttpServletResponse response) throws IOException {
         reqVO.setPageSize(PageParam.PAGE_SIZE_NONE);

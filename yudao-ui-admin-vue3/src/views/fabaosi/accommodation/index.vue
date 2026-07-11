@@ -809,7 +809,7 @@
 
 <script lang="ts" setup>
 import { DICT_TYPE, getDictLabel } from '@/utils/dict'
-import { RoomTypeApi, RoomTypeVO } from '@/api/fabaosi/accommodation/roomtype'
+import { RoomTypeApi } from '@/api/fabaosi/accommodation/roomtype'
 import { BuildingApi, BuildingVO } from '@/api/fabaosi/accommodation/building'
 import { UnitApi, UnitVO } from '@/api/fabaosi/accommodation/unit'
 import { RoomApi, RoomVO } from '@/api/fabaosi/accommodation/room'
@@ -990,77 +990,72 @@ const currentRoomId = ref<number>(0)
 const loadTree = async () => {
   treeLoading.value = true
   try {
-    const roomTypes = await RoomTypeApi.getPage({ pageNo: 1, pageSize: 200 })
-    treeData.value = await buildTree(roomTypes.list)
+    treeData.value = await buildTree()
   } finally {
     treeLoading.value = false
   }
 }
 
-// 构建树形结构（只显示到房间级别）
-const buildTree = async (roomTypes: RoomTypeVO[]) => {
+// 构建树形结构：4个请求并行拉取，内存中组装，避免N+1串行请求
+const buildTree = async () => {
+  // 并行加载所有层级数据
+  const [roomTypesRes, buildingsRes, unitsRes, roomsRes] = await Promise.all([
+    RoomTypeApi.getPage({ pageNo: 1, pageSize: 200 }),
+    BuildingApi.getPage({ pageNo: 1, pageSize: 200 }),
+    UnitApi.getPage({ pageNo: 1, pageSize: 200 }),
+    RoomApi.getPage({ pageNo: 1, pageSize: 200 })
+  ])
+
+  const roomTypes = roomTypesRes.list
+  const buildings = buildingsRes.list
+  const units = unitsRes.list
+  const rooms = roomsRes.list
+
+  // 按父ID分组，内存中组装树
+  const unitsByBuilding = new Map<number, any[]>()
+  for (const u of units) {
+    const list = unitsByBuilding.get(u.buildingId) || []
+    const uNode = { id: `u_${u.id}`, type: 'unit', label: u.name, icon: 'ep:menu', status: u.status, data: u, children: [] }
+    list.push(uNode)
+    unitsByBuilding.set(u.buildingId, list)
+  }
+
+  const roomsByUnit = new Map<number, any[]>()
+  for (const r of rooms) {
+    const list = roomsByUnit.get(r.unitId) || []
+    const rNode = { id: `r_${r.id}`, type: 'room', label: r.roomNo, icon: 'ep:door', status: r.status, data: r, children: [] }
+    list.push(rNode)
+    roomsByUnit.set(r.unitId, list)
+  }
+
+  // 房间挂到单元
+  for (const [, uNodes] of unitsByBuilding) {
+    for (const uNode of uNodes) {
+      uNode.children = roomsByUnit.get(uNode.data.id) || []
+    }
+  }
+
+  // 单元挂到楼栋
+  const buildingsByRoomType = new Map<number, any[]>()
+  for (const b of buildings) {
+    const bNode = {
+      id: `b_${b.id}`, type: 'building', label: b.name, icon: 'ep:house',
+      status: b.status, data: b,
+      children: unitsByBuilding.get(b.id) || []
+    }
+    const list = buildingsByRoomType.get(b.roomTypeId) || []
+    list.push(bNode)
+    buildingsByRoomType.set(b.roomTypeId, list)
+  }
+
+  // 楼栋挂到类型
   const nodes: any[] = []
   for (const rt of roomTypes) {
-    const node: any = {
-      id: `rt_${rt.id}`,
-      type: 'roomType',
-      label: rt.name,
-      icon: 'ep:office-building',
-      status: rt.status,
-      data: rt,
-      children: []
-    }
-
-    // 加载楼栋
-    const buildings = await BuildingApi.getPage({ pageNo: 1, pageSize: 200, roomTypeId: rt.id })
-    for (const b of buildings.list) {
-      const bNode: any = {
-        id: `b_${b.id}`,
-        type: 'building',
-        label: b.name,
-        icon: 'ep:house',
-        status: b.status,
-        data: b,
-        children: []
-      }
-
-      // 加载单元
-      const units = await UnitApi.getPage({ pageNo: 1, pageSize: 200, buildingId: b.id })
-      for (const u of units.list) {
-        const uNode: any = {
-          id: `u_${u.id}`,
-          type: 'unit',
-          label: u.name,
-          icon: 'ep:menu',
-          status: u.status,
-          data: u,
-          children: []
-        }
-
-        // 加载房间（不再加载床位）
-        const rooms = await RoomApi.getPage({ pageNo: 1, pageSize: 200, unitId: u.id })
-        for (const r of rooms.list) {
-          const rNode: any = {
-            id: `r_${r.id}`,
-            type: 'room',
-            label: r.roomNo,
-            icon: 'ep:door',
-            status: r.status,
-            data: r,
-            children: []
-            // 不再加载床位子节点
-          }
-
-          uNode.children.push(rNode)
-        }
-
-        bNode.children.push(uNode)
-      }
-
-      node.children.push(bNode)
-    }
-
-    nodes.push(node)
+    nodes.push({
+      id: `rt_${rt.id}`, type: 'roomType', label: rt.name, icon: 'ep:office-building',
+      status: rt.status, data: rt,
+      children: buildingsByRoomType.get(rt.id) || []
+    })
   }
   return nodes
 }

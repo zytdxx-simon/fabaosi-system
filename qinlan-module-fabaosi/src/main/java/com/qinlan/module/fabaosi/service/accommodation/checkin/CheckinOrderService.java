@@ -95,4 +95,21 @@ public interface CheckinOrderService {
      */
     String batchImport(MultipartFile file) throws IOException;
 
+    /**
+     * 删除已退房订单（仅允许删除CHECKED_OUT状态的订单）
+     */
+    void deleteCheckedOutOrder(Long orderId);
+
+    /**
+     * 查询指定床位的活跃预定订单（status=RESERVED）
+     * @return 预定订单信息，无则返回null
+     */
+    CheckinOrderDO getActiveReservationByBedId(Long bedId);
+
+    /**
+     * 获取所有有床位分配的活跃住宿人员（已预定、在住）
+     * 用于消息发送目标筛选
+     */
+    List<CheckinOrderRespVO> getActiveOccupants();
+
 }

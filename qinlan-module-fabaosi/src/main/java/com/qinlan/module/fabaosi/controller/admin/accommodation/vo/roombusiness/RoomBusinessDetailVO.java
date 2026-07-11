@@ -1,11 +1,13 @@
 package com.qinlan.module.fabaosi.controller.admin.accommodation.vo.roombusiness;
 
+import com.fasterxml.jackson.annotation.JsonFormat;
 import io.swagger.v3.oas.annotations.media.Schema;
 import lombok.AllArgsConstructor;
 import lombok.Builder;
 import lombok.Data;
 import lombok.NoArgsConstructor;
 
+import java.time.LocalDateTime;
 import java.util.List;
 
 /**
@@ -101,6 +103,17 @@ public class RoomBusinessDetailVO {
 
         @Schema(description = "当前住户性别")
         private String residentGender;
+
+        @Schema(description = "当前住户电话")
+        private String residentPhone;
+
+        @Schema(description = "入住时间")
+        @JsonFormat(pattern = "yyyy-MM-dd HH:mm:ss")
+        private LocalDateTime checkInTime;
+
+        @Schema(description = "预计离开时间")
+        @JsonFormat(pattern = "yyyy-MM-dd HH:mm:ss")
+        private LocalDateTime expectedCheckOutTime;
     }
 
 }
