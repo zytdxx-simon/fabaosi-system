@@ -14,9 +14,11 @@ import cn.iocoder.yudao.module.infra.controller.admin.file.vo.file.FilePresigned
 import cn.iocoder.yudao.module.infra.dal.dataobject.file.FileDO;
 import cn.iocoder.yudao.module.infra.dal.mysql.file.FileMapper;
 import cn.iocoder.yudao.module.infra.framework.file.core.client.FileClient;
+import cn.iocoder.yudao.module.infra.framework.file.core.client.local.LocalFileClient;
 import cn.iocoder.yudao.module.infra.framework.file.core.utils.FileTypeUtils;
 import com.google.common.annotations.VisibleForTesting;
 import lombok.SneakyThrows;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 
 import javax.annotation.Resource;
@@ -32,6 +34,7 @@ import static cn.iocoder.yudao.module.infra.enums.ErrorCodeConstants.FILE_NOT_EX
  * @author 芋道源码
  */
 @Service
+@Slf4j
 public class FileServiceImpl implements FileService {
 
     /**
@@ -46,7 +49,7 @@ public class FileServiceImpl implements FileService {
      * 目的：保证文件的唯一性，避免覆盖
      * 定制：可按需调整成 UUID、或者其他方式
      */
-    static boolean PATH_SUFFIX_TIMESTAMP_ENABLE = true;
+    static boolean PATH_SUFFIX_TIMESTAMP_ENABLE = false;
 
     @Resource
     private FileConfigService fileConfigService;
@@ -201,6 +204,37 @@ public class FileServiceImpl implements FileService {
         FileClient client = fileConfigService.getFileClient(configId);
         Assert.notNull(client, "客户端({}) 不能为空", configId);
         return client.getContent(path);
+    }
+
+    @Override
+    public void deleteFileByConfigIdAndPath(Long configId, String path) throws Exception {
+        // 根据 configId 和 path 查找文件记录
+        FileDO fileDO = fileMapper.selectByConfigIdAndPath(configId, path);
+        if (fileDO == null) {
+            return; // 文件记录不存在，直接返回
+        }
+        // 删除文件记录（会同时删除物理文件）
+        deleteFile(fileDO.getId());
+    }
+
+    @Override
+    public String getFilePath(Long configId, String path) {
+        // long t0 = System.currentTimeMillis();
+        // log.info("[getFilePath] 入口, configId={}, path={}", configId, path);
+        FileClient client = fileConfigService.getFileClient(configId);
+        // long t1 = System.currentTimeMillis();
+        // log.info("[getFilePath] getFileClient完成, client类型={}, 耗时={}ms", 
+        //     client != null ? client.getClass().getSimpleName() : "null", (t1 - t0));
+        if (client instanceof LocalFileClient) {
+            // 本地存储：直接返回物理路径，避免大文件读入内存
+            String physicalPath = ((LocalFileClient) client).getPhysicalPath(path);
+            // long t2 = System.currentTimeMillis();
+            // log.info("[getFilePath] 返回物理路径: {}, 耗时={}ms, 总耗时={}ms", 
+            //     physicalPath, (t2 - t1), (t2 - t0));
+            return physicalPath;
+        }
+        // log.info("[getFilePath] 非本地存储, 返回null, 总耗时={}ms", (System.currentTimeMillis() - t0));
+        return null; // 非本地存储，无法获取物理路径
     }
 
 }

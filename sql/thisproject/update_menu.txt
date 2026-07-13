@@ -1,0 +1,242 @@
+-- ============================================================
+-- 法宝寺平台 - 菜单权限补全脚本
+-- 基于数据库实际数据，仅补全缺失项
+-- 所有语句使用 WHERE NOT EXISTS 保证幂等性
+-- ============================================================
+
+-- ============================================================
+-- 1. 学修班(6091) - 补充按钮权限
+-- 前端使用：fabaosi:training:query/create/update/delete
+-- 后端使用：同上
+-- ============================================================
+
+INSERT INTO system_menu (name, permission, type, sort, parent_id, path, icon, component, component_name, status, visible, keep_alive, always_show, creator, create_time, updater, update_time, deleted)
+SELECT '学修查询', 'fabaosi:training:query', 3, 1, 6091, '', '', '', NULL, 0, b'1', b'1', b'1', 'admin', NOW(), 'admin', NOW(), b'0'
+WHERE NOT EXISTS (SELECT 1 FROM system_menu WHERE permission = 'fabaosi:training:query' COLLATE utf8mb4_unicode_ci AND deleted = b'0');
+
+INSERT INTO system_menu (name, permission, type, sort, parent_id, path, icon, component, component_name, status, visible, keep_alive, always_show, creator, create_time, updater, update_time, deleted)
+SELECT '学修新增', 'fabaosi:training:create', 3, 2, 6091, '', '', '', NULL, 0, b'1', b'1', b'1', 'admin', NOW(), 'admin', NOW(), b'0'
+WHERE NOT EXISTS (SELECT 1 FROM system_menu WHERE permission = 'fabaosi:training:create' COLLATE utf8mb4_unicode_ci AND deleted = b'0');
+
+INSERT INTO system_menu (name, permission, type, sort, parent_id, path, icon, component, component_name, status, visible, keep_alive, always_show, creator, create_time, updater, update_time, deleted)
+SELECT '学修修改', 'fabaosi:training:update', 3, 3, 6091, '', '', '', NULL, 0, b'1', b'1', b'1', 'admin', NOW(), 'admin', NOW(), b'0'
+WHERE NOT EXISTS (SELECT 1 FROM system_menu WHERE permission = 'fabaosi:training:update' COLLATE utf8mb4_unicode_ci AND deleted = b'0');
+
+INSERT INTO system_menu (name, permission, type, sort, parent_id, path, icon, component, component_name, status, visible, keep_alive, always_show, creator, create_time, updater, update_time, deleted)
+SELECT '学修删除', 'fabaosi:training:delete', 3, 4, 6091, '', '', '', NULL, 0, b'1', b'1', b'1', 'admin', NOW(), 'admin', NOW(), b'0'
+WHERE NOT EXISTS (SELECT 1 FROM system_menu WHERE permission = 'fabaosi:training:delete' COLLATE utf8mb4_unicode_ci AND deleted = b'0');
+
+-- ============================================================
+-- 2. 课程管理(6092) - 补充按钮权限
+-- 前端使用：fabaosi:course:query/create/update/delete
+-- 后端使用：同上
+-- ============================================================
+
+INSERT INTO system_menu (name, permission, type, sort, parent_id, path, icon, component, component_name, status, visible, keep_alive, always_show, creator, create_time, updater, update_time, deleted)
+SELECT '课程查询', 'fabaosi:course:query', 3, 1, 6092, '', '', '', NULL, 0, b'1', b'1', b'1', 'admin', NOW(), 'admin', NOW(), b'0'
+WHERE NOT EXISTS (SELECT 1 FROM system_menu WHERE permission = 'fabaosi:course:query' COLLATE utf8mb4_unicode_ci AND deleted = b'0');
+
+INSERT INTO system_menu (name, permission, type, sort, parent_id, path, icon, component, component_name, status, visible, keep_alive, always_show, creator, create_time, updater, update_time, deleted)
+SELECT '课程新增', 'fabaosi:course:create', 3, 2, 6092, '', '', '', NULL, 0, b'1', b'1', b'1', 'admin', NOW(), 'admin', NOW(), b'0'
+WHERE NOT EXISTS (SELECT 1 FROM system_menu WHERE permission = 'fabaosi:course:create' COLLATE utf8mb4_unicode_ci AND deleted = b'0');
+
+INSERT INTO system_menu (name, permission, type, sort, parent_id, path, icon, component, component_name, status, visible, keep_alive, always_show, creator, create_time, updater, update_time, deleted)
+SELECT '课程修改', 'fabaosi:course:update', 3, 3, 6092, '', '', '', NULL, 0, b'1', b'1', b'1', 'admin', NOW(), 'admin', NOW(), b'0'
+WHERE NOT EXISTS (SELECT 1 FROM system_menu WHERE permission = 'fabaosi:course:update' COLLATE utf8mb4_unicode_ci AND deleted = b'0');
+
+INSERT INTO system_menu (name, permission, type, sort, parent_id, path, icon, component, component_name, status, visible, keep_alive, always_show, creator, create_time, updater, update_time, deleted)
+SELECT '课程删除', 'fabaosi:course:delete', 3, 4, 6092, '', '', '', NULL, 0, b'1', b'1', b'1', 'admin', NOW(), 'admin', NOW(), b'0'
+WHERE NOT EXISTS (SELECT 1 FROM system_menu WHERE permission = 'fabaosi:course:delete' COLLATE utf8mb4_unicode_ci AND deleted = b'0');
+
+-- ============================================================
+-- 3. 消息管理(6096) - 修复permission + 补充按钮权限
+-- 当前permission='fabaosi:message'（错误）
+-- 应为 'fabaosi:message:query'
+-- 前端使用：fabaosi:message:create/update/delete
+-- 后端使用：fabaosi:message:query/create/update/delete
+-- ============================================================
+
+UPDATE system_menu 
+SET permission = 'fabaosi:message:query',
+    updater = 'admin',
+    update_time = NOW()
+WHERE id = 6096 
+  AND deleted = b'0'
+  AND permission = 'fabaosi:message' COLLATE utf8mb4_unicode_ci;
+
+INSERT INTO system_menu (name, permission, type, sort, parent_id, path, icon, component, component_name, status, visible, keep_alive, always_show, creator, create_time, updater, update_time, deleted)
+SELECT '消息新增', 'fabaosi:message:create', 3, 2, 6096, '', '', '', NULL, 0, b'1', b'1', b'1', 'admin', NOW(), 'admin', NOW(), b'0'
+WHERE NOT EXISTS (SELECT 1 FROM system_menu WHERE permission = 'fabaosi:message:create' COLLATE utf8mb4_unicode_ci AND deleted = b'0');
+
+INSERT INTO system_menu (name, permission, type, sort, parent_id, path, icon, component, component_name, status, visible, keep_alive, always_show, creator, create_time, updater, update_time, deleted)
+SELECT '消息修改', 'fabaosi:message:update', 3, 3, 6096, '', '', '', NULL, 0, b'1', b'1', b'1', 'admin', NOW(), 'admin', NOW(), b'0'
+WHERE NOT EXISTS (SELECT 1 FROM system_menu WHERE permission = 'fabaosi:message:update' COLLATE utf8mb4_unicode_ci AND deleted = b'0');
+
+INSERT INTO system_menu (name, permission, type, sort, parent_id, path, icon, component, component_name, status, visible, keep_alive, always_show, creator, create_time, updater, update_time, deleted)
+SELECT '消息删除', 'fabaosi:message:delete', 3, 4, 6096, '', '', '', NULL, 0, b'1', b'1', b'1', 'admin', NOW(), 'admin', NOW(), b'0'
+WHERE NOT EXISTS (SELECT 1 FROM system_menu WHERE permission = 'fabaosi:message:delete' COLLATE utf8mb4_unicode_ci AND deleted = b'0');
+
+-- ============================================================
+-- 4. 大事记录(6103) - 补充按钮权限
+-- 已有：fabaosi:event-record:query（页面菜单自带）
+-- 缺少：create/update/delete/export/import
+-- ============================================================
+
+INSERT INTO system_menu (name, permission, type, sort, parent_id, path, icon, component, component_name, status, visible, keep_alive, always_show, creator, create_time, updater, update_time, deleted)
+SELECT '大事记录新增', 'fabaosi:event-record:create', 3, 2, 6103, '', '', '', NULL, 0, b'1', b'1', b'1', 'admin', NOW(), 'admin', NOW(), b'0'
+WHERE NOT EXISTS (SELECT 1 FROM system_menu WHERE permission = 'fabaosi:event-record:create' COLLATE utf8mb4_unicode_ci AND deleted = b'0');
+
+INSERT INTO system_menu (name, permission, type, sort, parent_id, path, icon, component, component_name, status, visible, keep_alive, always_show, creator, create_time, updater, update_time, deleted)
+SELECT '大事记录修改', 'fabaosi:event-record:update', 3, 3, 6103, '', '', '', NULL, 0, b'1', b'1', b'1', 'admin', NOW(), 'admin', NOW(), b'0'
+WHERE NOT EXISTS (SELECT 1 FROM system_menu WHERE permission = 'fabaosi:event-record:update' COLLATE utf8mb4_unicode_ci AND deleted = b'0');
+
+INSERT INTO system_menu (name, permission, type, sort, parent_id, path, icon, component, component_name, status, visible, keep_alive, always_show, creator, create_time, updater, update_time, deleted)
+SELECT '大事记录删除', 'fabaosi:event-record:delete', 3, 4, 6103, '', '', '', NULL, 0, b'1', b'1', b'1', 'admin', NOW(), 'admin', NOW(), b'0'
+WHERE NOT EXISTS (SELECT 1 FROM system_menu WHERE permission = 'fabaosi:event-record:delete' COLLATE utf8mb4_unicode_ci AND deleted = b'0');
+
+INSERT INTO system_menu (name, permission, type, sort, parent_id, path, icon, component, component_name, status, visible, keep_alive, always_show, creator, create_time, updater, update_time, deleted)
+SELECT '大事记录导出', 'fabaosi:event-record:export', 3, 5, 6103, '', '', '', NULL, 0, b'1', b'1', b'1', 'admin', NOW(), 'admin', NOW(), b'0'
+WHERE NOT EXISTS (SELECT 1 FROM system_menu WHERE permission = 'fabaosi:event-record:export' COLLATE utf8mb4_unicode_ci AND deleted = b'0');
+
+INSERT INTO system_menu (name, permission, type, sort, parent_id, path, icon, component, component_name, status, visible, keep_alive, always_show, creator, create_time, updater, update_time, deleted)
+SELECT '大事记录导入', 'fabaosi:event-record:import', 3, 6, 6103, '', '', '', NULL, 0, b'1', b'1', b'1', 'admin', NOW(), 'admin', NOW(), b'0'
+WHERE NOT EXISTS (SELECT 1 FROM system_menu WHERE permission = 'fabaosi:event-record:import' COLLATE utf8mb4_unicode_ci AND deleted = b'0');
+
+-- ============================================================
+-- 5. 大事统计(6104) - 补充按钮权限
+-- 后端使用：fabaosi:event-record:query/export
+-- ============================================================
+
+INSERT INTO system_menu (name, permission, type, sort, parent_id, path, icon, component, component_name, status, visible, keep_alive, always_show, creator, create_time, updater, update_time, deleted)
+SELECT '大事统计查询', 'fabaosi:event-record:query', 3, 1, 6104, '', '', '', NULL, 0, b'1', b'1', b'1', 'admin', NOW(), 'admin', NOW(), b'0'
+WHERE NOT EXISTS (
+    SELECT 1 FROM system_menu WHERE permission = 'fabaosi:event-record:query' COLLATE utf8mb4_unicode_ci AND parent_id = 6104 AND deleted = b'0'
+);
+
+INSERT INTO system_menu (name, permission, type, sort, parent_id, path, icon, component, component_name, status, visible, keep_alive, always_show, creator, create_time, updater, update_time, deleted)
+SELECT '大事统计导出', 'fabaosi:event-record:export', 3, 2, 6104, '', '', '', NULL, 0, b'1', b'1', b'1', 'admin', NOW(), 'admin', NOW(), b'0'
+WHERE NOT EXISTS (
+    SELECT 1 FROM system_menu WHERE permission = 'fabaosi:event-record:export' COLLATE utf8mb4_unicode_ci AND parent_id = 6104 AND deleted = b'0'
+);
+
+-- ============================================================
+-- 6. 用户管理(6087) - 补充按钮权限
+-- 前端使用：fabaosi:app-user:query/audit/update/export
+-- 已有：query（页面菜单自带）
+-- 缺少：audit/update/export
+-- ============================================================
+
+INSERT INTO system_menu (name, permission, type, sort, parent_id, path, icon, component, component_name, status, visible, keep_alive, always_show, creator, create_time, updater, update_time, deleted)
+SELECT '用户审核', 'fabaosi:app-user:audit', 3, 2, 6087, '', '', '', NULL, 0, b'1', b'1', b'1', 'admin', NOW(), 'admin', NOW(), b'0'
+WHERE NOT EXISTS (SELECT 1 FROM system_menu WHERE permission = 'fabaosi:app-user:audit' COLLATE utf8mb4_unicode_ci AND deleted = b'0');
+
+INSERT INTO system_menu (name, permission, type, sort, parent_id, path, icon, component, component_name, status, visible, keep_alive, always_show, creator, create_time, updater, update_time, deleted)
+SELECT '用户修改', 'fabaosi:app-user:update', 3, 3, 6087, '', '', '', NULL, 0, b'1', b'1', b'1', 'admin', NOW(), 'admin', NOW(), b'0'
+WHERE NOT EXISTS (SELECT 1 FROM system_menu WHERE permission = 'fabaosi:app-user:update' COLLATE utf8mb4_unicode_ci AND deleted = b'0');
+
+INSERT INTO system_menu (name, permission, type, sort, parent_id, path, icon, component, component_name, status, visible, keep_alive, always_show, creator, create_time, updater, update_time, deleted)
+SELECT '用户导出', 'fabaosi:app-user:export', 3, 4, 6087, '', '', '', NULL, 0, b'1', b'1', b'1', 'admin', NOW(), 'admin', NOW(), b'0'
+WHERE NOT EXISTS (SELECT 1 FROM system_menu WHERE permission = 'fabaosi:app-user:export' COLLATE utf8mb4_unicode_ci AND deleted = b'0');
+
+-- ============================================================
+-- 7. 为 super_admin 角色授权所有新增的按钮权限
+-- ============================================================
+SET @super_admin_role_id = (SELECT id FROM system_role WHERE code = 'super_admin' COLLATE utf8mb4_unicode_ci AND deleted = b'0' LIMIT 1);
+
+INSERT INTO system_role_menu (role_id, menu_id, creator, create_time, updater, update_time, deleted, tenant_id)
+SELECT @super_admin_role_id, m.id, 'admin', NOW(), 'admin', NOW(), b'0', 1
+FROM system_menu m
+WHERE m.permission LIKE 'fabaosi:%' COLLATE utf8mb4_unicode_ci
+  AND m.deleted = b'0'
+  AND NOT EXISTS (
+      SELECT 1 FROM system_role_menu rm
+      WHERE rm.role_id = @super_admin_role_id
+        AND rm.menu_id = m.id
+        AND rm.deleted = b'0'
+  );
+
+-- 同时授权所有 type=2 的页面菜单（即使permission为空的也授权，确保菜单可见）
+INSERT INTO system_role_menu (role_id, menu_id, creator, create_time, updater, update_time, deleted, tenant_id)
+SELECT @super_admin_role_id, m.id, 'admin', NOW(), 'admin', NOW(), b'0', 1
+FROM system_menu m
+WHERE m.type = 2
+  AND m.component LIKE 'fabaosi/%' COLLATE utf8mb4_unicode_ci
+  AND m.deleted = b'0'
+  AND NOT EXISTS (
+      SELECT 1 FROM system_role_menu rm
+      WHERE rm.role_id = @super_admin_role_id
+        AND rm.menu_id = m.id
+        AND rm.deleted = b'0'
+  );
+
+-- 授权顶级目录
+INSERT INTO system_role_menu (role_id, menu_id, creator, create_time, updater, update_time, deleted, tenant_id)
+SELECT @super_admin_role_id, m.id, 'admin', NOW(), 'admin', NOW(), b'0', 1
+FROM system_menu m
+WHERE m.type = 1
+  AND m.parent_id = 0
+  AND m.deleted = b'0'
+  AND m.name IN ('活动管理' COLLATE utf8mb4_unicode_ci, '佛事管理' COLLATE utf8mb4_unicode_ci, '招聘管理' COLLATE utf8mb4_unicode_ci, '住宿管理' COLLATE utf8mb4_unicode_ci)
+  AND NOT EXISTS (
+      SELECT 1 FROM system_role_menu rm
+      WHERE rm.role_id = @super_admin_role_id
+        AND rm.menu_id = m.id
+        AND rm.deleted = b'0'
+  );
+
+-- ============================================================
+-- 8. 验证结果
+-- ============================================================
+SELECT '===== 新增/修复的菜单权限 =====' AS info;
+
+SELECT m.id, m.name, m.permission, 
+    CASE m.type WHEN 1 THEN '目录' WHEN 2 THEN '菜单' WHEN 3 THEN '按钮' END AS type_name,
+    m.parent_id, m.sort,
+    CASE WHEN rm.role_id IS NOT NULL THEN '已授权' ELSE '未授权' END AS auth_status
+FROM system_menu m
+LEFT JOIN system_role_menu rm ON rm.menu_id = m.id AND rm.role_id = @super_admin_role_id AND rm.deleted = b'0'
+WHERE m.deleted = b'0'
+  AND m.permission LIKE 'fabaosi:%' COLLATE utf8mb4_unicode_ci
+ORDER BY m.parent_id, m.type, m.sort;
+
+SELECT '===== 执行完成！请退出后台重新登录刷新权限 =====' AS info;
+
+
+
+
+-- ============================================================
+-- 补全 表单提交记录 缺失的按钮权限
+-- 父菜单：表单管理(5999)
+-- ============================================================
+
+-- 提交记录修改（更新报名状态、更新字段值）
+INSERT INTO system_menu (name, permission, type, sort, parent_id, path, icon, component, component_name, status, visible, keep_alive, always_show, creator, create_time, updater, update_time, deleted)
+SELECT '提交记录修改', 'fabaosi:form:submission:update', 3, 12, 5999, '', '', '', NULL, 0, b'1', b'1', b'1', 'admin', NOW(), 'admin', NOW(), b'0'
+WHERE NOT EXISTS (SELECT 1 FROM system_menu WHERE permission = 'fabaosi:form:submission:update' COLLATE utf8mb4_unicode_ci AND deleted = b'0');
+
+-- 提交记录新增（手动添加报名、导入报名）
+INSERT INTO system_menu (name, permission, type, sort, parent_id, path, icon, component, component_name, status, visible, keep_alive, always_show, creator, create_time, updater, update_time, deleted)
+SELECT '提交记录新增', 'fabaosi:form:submission:create', 3, 13, 5999, '', '', '', NULL, 0, b'1', b'1', b'1', 'admin', NOW(), 'admin', NOW(), b'0'
+WHERE NOT EXISTS (SELECT 1 FROM system_menu WHERE permission = 'fabaosi:form:submission:create' COLLATE utf8mb4_unicode_ci AND deleted = b'0');
+
+-- ============================================================
+-- 给 super_admin 角色授权
+-- ============================================================
+SET @super_admin_role_id = (SELECT id FROM system_role WHERE code = 'super_admin' COLLATE utf8mb4_unicode_ci AND deleted = b'0' LIMIT 1);
+
+INSERT INTO system_role_menu (role_id, menu_id, creator, create_time, updater, update_time, deleted, tenant_id)
+SELECT @super_admin_role_id, m.id, 'admin', NOW(), 'admin', NOW(), b'0', 1
+FROM system_menu m
+WHERE m.permission IN ('fabaosi:form:submission:update' COLLATE utf8mb4_unicode_ci, 'fabaosi:form:submission:create' COLLATE utf8mb4_unicode_ci)
+  AND m.deleted = b'0'
+  AND NOT EXISTS (
+      SELECT 1 FROM system_role_menu rm
+      WHERE rm.role_id = @super_admin_role_id AND rm.menu_id = m.id AND rm.deleted = b'0'
+  );
+
+SELECT '补全完成！super_admin已自动授权。其他角色需在角色权限中手动勾选。' AS info;
+
+
+
+
+

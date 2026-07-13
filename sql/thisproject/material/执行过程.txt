@@ -1,0 +1,28 @@
+1. fabaosi_material_category.sql
+2.手动建立物资管理菜单
+3.手动新增“物资分类”菜单
+ 'material-category', 'ep:box', 'fabaosi/materialCategory/index', 
+4.fabaosi_material_inbound.sql
+5.手动新增物资入库菜单
+ 'material-inbound', 'ep:download', 'fabaosi/materialInbound/index',
+ 6. fabaosi_warehouse.sql
+ 7.手动新增库房管理菜单
+ 'warehouse', 'ep:office-building', 'fabaosi/warehouse/index'
+ 8.fabaosi_material_outbound.sql
+ 9.手动新增出库管理菜单
+  'material-outbound', 'ep:upload', 'fabaosi/materialOutbound/index
+  10.
+  alter_material_inbound_dict.sql
+  11.alter_warehouse_type_dict.sql
+  12.fabaosi_material_info.sql
+  13.fabaosi_inventory_check.sql
+  14.手动新增库存盘点菜单
+    fabaosi/inventoryCheck/index
+15.
+ alter_material_inbound_add_category_name
+ 16.
+ alter_material_outbound_add_purchase_price
+ 17.alter_material_inbound_add_reversed.sql
+ 18.create_material_inbound_change.sql
+ 19. alter_material_outbound_add_warehouse_name
+ 

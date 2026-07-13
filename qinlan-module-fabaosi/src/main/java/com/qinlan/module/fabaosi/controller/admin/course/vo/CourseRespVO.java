@@ -54,6 +54,12 @@ public class CourseRespVO {
     @Schema(description = "排序（数字越大越靠后）")
     private Integer sortOrder;
 
+    @Schema(description = "课程标签ID")
+    private Long courseTagId;
+
+    @Schema(description = "课程标签名称")
+    private String courseTagName;
+
     @Schema(description = "创建时间")
     private LocalDateTime createTime;
 

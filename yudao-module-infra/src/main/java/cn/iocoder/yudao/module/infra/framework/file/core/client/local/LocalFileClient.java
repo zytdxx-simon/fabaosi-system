@@ -53,4 +53,14 @@ public class LocalFileClient extends AbstractFileClient<LocalFileClientConfig> {
         return config.getBasePath() + File.separator + path;
     }
 
+    /**
+     * 获取文件的物理路径（公开方法，供外部直接访问文件）
+     *
+     * @param path 文件相对路径
+     * @return 物理文件绝对路径
+     */
+    public String getPhysicalPath(String path) {
+        return getFilePath(path);
+    }
+
 }

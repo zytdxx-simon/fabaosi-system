@@ -12,13 +12,8 @@
         <el-input v-model="formData.title" placeholder="请输入课程标题" />
       </el-form-item>
       
-      <!-- 2. 作者、课程类型 -->
+      <!-- 2. 课程类型、课程标签 -->
       <el-row :gutter="16">
-        <el-col :span="12">
-          <el-form-item label="作者" prop="author">
-            <el-input v-model="formData.author" placeholder="请输入作者" />
-          </el-form-item>
-        </el-col>
         <el-col :span="12">
           <el-form-item label="课程类型" prop="courseType">
             <el-select
@@ -34,6 +29,29 @@
                 :value="dict.value"
               />
             </el-select>
+          </el-form-item>
+        </el-col>
+        <el-col :span="12">
+          <el-form-item label="课程标签">
+            <div style="display: flex; align-items: center; gap: 8px; width: 100%;">
+              <el-select
+                v-model="formData.courseTagId"
+                placeholder="请选择课程标签"
+                clearable
+                filterable
+                style="flex: 1;"
+              >
+                <el-option
+                  v-for="tag in courseTagList"
+                  :key="tag.id"
+                  :label="tag.name"
+                  :value="Number(tag.id)"
+                />
+              </el-select>
+              <el-button type="primary" link @click="openTagManageDialog" :disabled="!formData.trainingId">
+                <el-icon style="margin-right: 2px;"><Edit /></el-icon>编辑
+              </el-button>
+            </div>
           </el-form-item>
         </el-col>
       </el-row>
@@ -59,6 +77,7 @@
               v-model="formData.trainingId"
               placeholder="请选择学修班"
               filterable
+              :disabled="trainingLocked"
               class="!w-100%"
             >
               <el-option
@@ -71,7 +90,7 @@
           </el-form-item>
         </el-col>
       </el-row>
-      
+
       <!-- 4. 封面图片 -->
       <el-form-item label="封面图片" prop="coverImage">
         <UploadImgCrop v-model="formData.coverImage" :aspect-ratio="16 / 9" height="200px" width="356px" />
@@ -79,15 +98,60 @@
       
       <!-- 5. 音频文件（仅音频类型显示） -->
       <template v-if="formData.courseType === 'AUDIO'">
-        <el-form-item label="音频文件" prop="audioFile">
+        <el-form-item label="音频来源">
+          <el-radio-group v-model="audioSourceMode" @change="onAudioSourceModeChange">
+            <el-radio value="upload">本地上传</el-radio>
+            <el-radio value="url">网络URL</el-radio>
+          </el-radio-group>
+        </el-form-item>
+        <!-- 本地上传模式 -->
+        <el-form-item v-if="audioSourceMode === 'upload'" label="音频文件" prop="audioFile">
           <UploadFile
             v-model="formData.audioFile"
             :limit="1"
             :file-size="512"
             :file-type="['mp3', 'wav', 'aac', 'ogg', 'flac']"
+            :before-remove="confirmRemoveAudioFile"
+            @upload-start="isAudioUploading = true"
+            @upload-end="isAudioUploading = false"
           />
           <div style="margin-top: 2px; font-size: 12px; color: #909399;">
             上传音频后保存时后端自动检测时长
+          </div>
+        </el-form-item>
+        <!-- 网络URL模式 -->
+        <el-form-item v-if="audioSourceMode === 'url'" label="音频URL地址">
+          <div style="display: flex; align-items: flex-start; gap: 8px; width: 100%;">
+            <el-input
+              v-model="audioUrlInput"
+              placeholder="请输入音频文件URL地址，如 https://example.com/audio.mp3"
+              clearable
+              style="flex: 1;"
+              @blur="audioUrlInput && handleDetectAudioUrl()"
+            />
+            <el-button
+              type="primary"
+              :loading="audioUrlDetecting"
+              :disabled="!audioUrlInput || audioUrlDetecting"
+              @click="handleDetectAudioUrl"
+            >
+              {{ audioUrlDetecting ? '检测中...' : '检测' }}
+            </el-button>
+          </div>
+          <!-- 检测状态提示 -->
+          <div v-if="audioUrlStatus" style="margin-top: 4px; font-size: 12px;">
+            <span v-if="audioUrlStatus === 'loading'" style="color: #409eff;">
+              正在检测音频URL是否可访问...
+            </span>
+            <span v-else-if="audioUrlStatus === 'success'" style="color: #67c23a;">
+              ✓ 音频URL有效，时长：{{ Math.floor((formData.courseDuration || 0) / 60) }}分{{ (formData.courseDuration || 0) % 60 }}秒
+            </span>
+            <span v-else-if="audioUrlStatus === 'error'" style="color: #f56c6c;">
+              ✗ {{ audioUrlErrorMsg }}
+            </span>
+          </div>
+          <div style="margin-top: 2px; font-size: 12px; color: #909399;">
+            输入音频文件的直接下载URL，系统会自动检测可访问性并读取音频时长
           </div>
         </el-form-item>
       </template>
@@ -133,6 +197,7 @@
       <!-- 6. 图文内容/音频描述 -->
       <el-form-item :label="formData.courseType === 'AUDIO' ? '音频描述' : '图文内容'" prop="content">
         <Editor
+          :key="currentEditorId"
           v-model="formData.content"
           :editor-id="currentEditorId"
           height="320px"
@@ -146,6 +211,40 @@
       <el-button @click="dialogVisible = false">取 消</el-button>
     </template>
   </Dialog>
+
+  <!-- 音频上传中弹层（不可关闭） -->
+  <el-dialog v-model="isAudioUploading" title="" width="320px" :close-on-click-modal="false" :show-close="false" align-center>
+    <div style="text-align: center; padding: 20px 0;">
+      <el-icon class="is-loading" :size="40" color="#409EFF"><Loading /></el-icon>
+      <p style="margin-top: 16px; font-size: 16px; color: #303133;">正在上传中...</p>
+      <p style="margin-top: 8px; font-size: 13px; color: #909399;">请稍候，上传完成后自动关闭</p>
+    </div>
+  </el-dialog>
+
+  <!-- 课程标签管理弹层 -->
+  <el-dialog v-model="tagManageDialogVisible" title="管理课程标签" width="500px" align-center>
+    <div style="margin-bottom: 12px; display: flex; gap: 8px; align-items: center;">
+      <el-input v-model="tagFormData.name" placeholder="标签名称" style="flex: 1;" maxlength="50" />
+      <el-input-number v-model="tagFormData.sort" :min="0" :max="9999" placeholder="排序" style="width: 120px;" controls-position="right" />
+      <el-button type="primary" :loading="tagFormLoading" @click="handleSaveTag">
+        {{ tagFormData.id ? '更新' : '新增' }}
+      </el-button>
+      <el-button v-if="tagFormData.id" @click="handleAddTag">取消编辑</el-button>
+    </div>
+    <el-table :data="tagManageList" size="small" max-height="300">
+      <el-table-column prop="name" label="标签名称" />
+      <el-table-column prop="sort" label="排序" width="80" align="center" />
+      <el-table-column label="操作" width="140" align="center">
+        <template #default="{ row }">
+          <el-button type="primary" link size="small" @click="handleEditTag(row)">编辑</el-button>
+          <el-button type="danger" link size="small" @click="handleDeleteTag(row.id)">删除</el-button>
+        </template>
+      </el-table-column>
+    </el-table>
+    <div v-if="tagManageList.length === 0" style="text-align: center; color: #909399; padding: 20px 0;">
+      暂无标签，请新增
+    </div>
+  </el-dialog>
 </template>
 
 <style scoped lang="scss">
@@ -185,10 +284,13 @@
 
 <script lang="ts" setup>
 import { CourseApi, CourseVO } from '@/api/fabaosi/course'
+import { CourseTagApi, CourseTagVO } from '@/api/fabaosi/course-tag'
 import { TrainingApi } from '@/api/fabaosi/training'
 import { Editor } from '@/components/Editor'
 import { UploadImgCrop } from '@/components/UploadFile'
 import { DICT_TYPE, getStrDictOptions } from '@/utils/dict'
+import { Loading, Edit } from '@element-plus/icons-vue'
+import { ElMessageBox } from 'element-plus'
 
 defineOptions({ name: 'FabaosiCourseForm' })
 
@@ -203,10 +305,57 @@ const formRef = ref()
 const trainingList = ref<any[]>([])
 const currentEditorId = ref('course-content-' + Date.now())
 
+// 课程标签相关
+const courseTagList = ref<CourseTagVO[]>([])
+// 学修班是否锁定（从列表页传入时不可修改）
+const trainingLocked = ref(false)
+const tagManageDialogVisible = ref(false)
+const tagManageList = ref<CourseTagVO[]>([])
+const tagFormRef = ref()
+const tagFormData = ref<{ id?: number; name: string; sort: number }>({ name: '', sort: 0 })
+const tagFormLoading = ref(false)
+
 // 标记是否正在初始化加载表单数据，用于跳过 watch 中的自动计算
 const isInitializing = ref(false)
 
+// 编辑时保存原始音频文件路径，防止提交时意外清空
+const originalAudioFile = ref('')
+
+// 音频上传中状态（用于显示上传中弹层）
+const isAudioUploading = ref(false)
+
+// 音频来源模式：upload=本地上传, url=网络URL
+const audioSourceMode = ref<'upload' | 'url'>('upload')
+// 音频URL检测相关状态
+const audioUrlInput = ref('')
+const audioUrlDetecting = ref(false)
+const audioUrlStatus = ref<'loading' | 'success' | 'error' | ''>('')
+const audioUrlErrorMsg = ref('')
+
 const courseTypeDicts = getStrDictOptions(DICT_TYPE.FABAOSI_COURSE_TYPE)
+
+/**
+ * 规范化音频URL：
+ * - 去除前端开发地址前缀（localhost:3000、127.0.0.1等）
+ * - 修复双斜杠 // → /
+ * - 本地上传文件只保留相对路径（/admin-api/infra/file/...）
+ * - 外部URL保持不变
+ */
+const normalizeAudioUrl = (url: string): string => {
+  if (!url) return url
+  // 匹配本地地址前缀：localhost、127.0.0.1、以及生产域名 adm.fabaosi.cn
+  const localPrefixRegex = /^https?:\/\/(localhost|127\.0\.0\.1|adm\.fabaosi\.cn)(:\d+)?/i
+  if (localPrefixRegex.test(url)) {
+    // 提取 /admin-api 或 /dev-api 开头的相对路径
+    const match = url.match(/(\/(?:admin-api|dev-api)\/.*)$/)
+    if (match) {
+      return match[1].replace(/\/+/g, '/')
+    }
+    return url.replace(localPrefixRegex, '').replace(/\/+/g, '/')
+  }
+  // 外部URL：只修复路径中的双斜杠，保留协议头的 ://
+  return url.replace(/(:\/\/)/, '___').replace(/\/+/g, '/').replace(/___/, '://')
+}
 
 const formData = ref<CourseVO>({
   title: '',
@@ -236,12 +385,28 @@ const loadTrainingList = async () => {
   }
 }
 
-const open = async (type: string, id?: number) => {
+/** 获取指定学修班课程的下一个排序值（最大值 + 1） */
+const fetchDefaultSortOrder = async (trainingId: number | undefined): Promise<number> => {
+  if (!trainingId) return 0
+  try {
+    const data = await CourseApi.getCoursePage({ trainingId, pageNo: 1, pageSize: 200 })
+    const list = data.list || []
+    if (list.length === 0) return 0
+    const maxSort = Math.max(...list.map((c: CourseVO) => c.sortOrder || 0))
+    return maxSort + 1
+  } catch {
+    return 0
+  }
+}
+
+const open = async (type: string, id?: number, defaultTrainingId?: number) => {
   dialogVisible.value = true
   dialogTitle.value = t('action.' + type)
   formType.value = type
   // 生成新的 editor-id，确保每次打开都是新的编辑器实例
   currentEditorId.value = 'course-content-' + Date.now()
+  // 重置学修班锁定状态
+  trainingLocked.value = false
   await loadTrainingList()
   
   if (id) {
@@ -262,18 +427,66 @@ const open = async (type: string, id?: number) => {
       }
       // 标记正在初始化，防止 watch 误触发自动计算
       isInitializing.value = true
+      // 规范化音频URL：修复旧数据中的localhost前缀和双斜杠
+      if (data.audioFile) {
+        data.audioFile = normalizeAudioUrl(data.audioFile)
+      }
       formData.value = data
+      // 编辑时锁定学修班，不允许修改（从列表中传入）
+      trainingLocked.value = true
+      // 保存原始音频文件路径，用于提交时恢复（防止 UploadFile 组件意外清空）
+      originalAudioFile.value = data.audioFile || ''
+      // 编辑时，先重置音频来源模式为默认值（本地上传）
+      audioSourceMode.value = 'upload'
+      audioUrlInput.value = ''
+      audioUrlStatus.value = ''
+      audioUrlErrorMsg.value = ''
+      // 判断音频来源模式：如果是 http(s) 开头的外部URL，切换到网络URL模式；相对路径为本地上传
+      if (data.audioFile && data.courseType === 'AUDIO') {
+        if (data.audioFile.startsWith('http://') || data.audioFile.startsWith('https://')) {
+          audioSourceMode.value = 'url'
+          audioUrlInput.value = data.audioFile
+          audioUrlStatus.value = 'success'
+        }
+      }
       // 清理脏数据：如果 courseDuration 为 Infinity、NaN 或异常大值，重置为 undefined 让用户重新填写
       if (data.courseDuration != null && (!isFinite(data.courseDuration) || data.courseDuration <= 0 || data.courseDuration >= 999999)) {
         formData.value.courseDuration = undefined
       }
       isInitializing.value = false
+      // 加载当前班级的标签列表，加载完成后恢复选中的标签
+      if (data.trainingId) {
+        const expectedTagId = data.courseTagId
+        await loadCourseTags(data.trainingId)
+        if (expectedTagId) {
+          formData.value.courseTagId = expectedTagId
+        }
+      }
     } finally {
       formLoading.value = false
     }
   } else {
-    // 新增：重置表单并设置默认发布时间
+    // 新增：重置表单并设置默认值
+    // 如果传入了学修班ID，锁定学修班选择器
+    if (defaultTrainingId) {
+      trainingLocked.value = true
+    }
+    // 设置初始化标志，阻止 watch 在 resetForm 设置 trainingId 时触发 fetchDefaultSortOrder
+    isInitializing.value = true
     resetForm()
+    // 如果传入了学修班ID，覆盖默认值
+    if (defaultTrainingId) {
+      formData.value.trainingId = defaultTrainingId
+    }
+    isInitializing.value = false
+    // 加载该学修班的标签
+    if (formData.value.trainingId) {
+      await loadCourseTags(formData.value.trainingId)
+    }
+    // 自动填充排序值：当前学修班课程最大值 + 1
+    if (formData.value.trainingId) {
+      formData.value.sortOrder = await fetchDefaultSortOrder(formData.value.trainingId)
+    }
   }
 }
 defineExpose({ open })
@@ -285,6 +498,14 @@ const submitForm = async () => {
 
   formLoading.value = true
   try {
+    // 修复bug：编辑时如果 audioFile 被意外清空，恢复原始值（仅在未切换音频模式时）
+    if (formType.value === 'update' && !formData.value.audioFile && originalAudioFile.value && audioSourceMode.value === 'upload') {
+      formData.value.audioFile = originalAudioFile.value
+    }
+    // 规范化音频URL：去除localhost前缀、修复双斜杠
+    if (formData.value.audioFile) {
+      formData.value.audioFile = normalizeAudioUrl(formData.value.audioFile)
+    }
     if (formType.value === 'create') {
       await CourseApi.createCourse(formData.value)
       message.success(t('common.createSuccess'))
@@ -310,10 +531,22 @@ const resetForm = () => {
     audioFile: '',
     courseDuration: undefined,
     content: '',
-    sortOrder: 0
+    sortOrder: 0,
+    courseTagId: undefined
   }
   formRef.value?.resetFields()
   
+  // 重置音频URL相关状态
+  audioSourceMode.value = 'upload'
+  audioUrlInput.value = ''
+  audioUrlStatus.value = ''
+  audioUrlErrorMsg.value = ''
+  audioUrlDetecting.value = false
+  originalAudioFile.value = ''
+
+  // 重置课程标签（不清空 allCourseTags，避免重新加载）
+  formData.value.courseTagId = undefined
+
   // 重新生成 editor-id，确保编辑器实例完全重置，不携带上次的内容
   currentEditorId.value = 'course-content-' + Date.now()
   
@@ -373,23 +606,116 @@ const calculateVideoDuration = (url: string) => {
   }
 }
 
-// 监听音频文件变化，调用后端 ffprobe 检测时长
+// 切换音频来源模式
+const onAudioSourceModeChange = () => {
+  // 用户主动切换模式，清除原始音频路径，不再自动恢复
+  originalAudioFile.value = ''
+  if (audioSourceMode.value === 'url') {
+    // 切换到网络URL模式：清空本地上传的文件路径
+    formData.value.audioFile = ''
+  } else {
+    // 切换到本地上传模式：清空URL相关状态
+    audioUrlInput.value = ''
+    audioUrlStatus.value = ''
+    audioUrlErrorMsg.value = ''
+    formData.value.audioFile = ''
+    formData.value.courseDuration = undefined
+  }
+}
+
+// 检测音频URL是否可访问，并自动读取时长（使用后端ffprobe）
+const handleDetectAudioUrl = async () => {
+  const url = audioUrlInput.value?.trim()
+  if (!url) return
+
+  // 基本URL格式校验
+  try {
+    new URL(url)
+  } catch {
+    audioUrlStatus.value = 'error'
+    audioUrlErrorMsg.value = '请输入有效的URL地址'
+    return
+  }
+
+  audioUrlDetecting.value = true
+  audioUrlStatus.value = 'loading'
+  audioUrlErrorMsg.value = ''
+
+  try {
+    // 调用后端 ffprobe 检测时长
+    const duration = await CourseApi.detectAudioDuration(url)
+    if (duration && duration > 0) {
+      formData.value.courseDuration = duration
+      // 同时将URL填入audioFile字段，以便保存到后端
+      formData.value.audioFile = url
+      audioUrlStatus.value = 'success'
+    } else {
+      throw new Error('INVALID_DURATION')
+    }
+  } catch (e: any) {
+    audioUrlStatus.value = 'error'
+    audioUrlErrorMsg.value = '无法访问该URL或检测失败，请检查地址是否正确、网络是否畅通'
+  } finally {
+    audioUrlDetecting.value = false
+  }
+}
+
+// 监听音频文件变化，调用后端 ffprobe 检测时长（仅本地上传模式）
 watch(
   () => formData.value.audioFile,
-  async (newVal) => {
-    if (isInitializing.value) return
-    if (newVal && formData.value.courseType === 'AUDIO') {
+  async (newVal, oldVal) => {
+    if (isInitializing.value) {
+      return
+    }
+
+    // 如果音频文件被清空，仅清空前端时长字段，不删除服务器文件
+    // 服务器文件由管理员手动管理，避免误删
+    if (!newVal && oldVal) {
+      formData.value.courseDuration = undefined
+      return
+    }
+
+    if (newVal && formData.value.courseType === 'AUDIO' && audioSourceMode.value === 'upload') {
       try {
         const duration = await CourseApi.detectAudioDuration(newVal)
         if (duration && duration > 0) {
           formData.value.courseDuration = duration
         }
       } catch (e) {
+        console.error('[CourseForm] detectAudioDuration失败:', e)
         // 检测失败不影响保存，后端保存时会再次尝试
       }
     }
   }
 )
+
+/** 手动删除音频文件确认：弹确认框 → 确认后删除服务器文件 */
+const confirmRemoveAudioFile = async (file: any): Promise<boolean> => {
+  try {
+    await ElMessageBox.confirm(
+      '确认删除该音频文件？删除后服务器上的文件也会被删除，不可恢复！',
+      '删除确认',
+      {
+        confirmButtonText: '确认删除',
+        cancelButtonText: '取消',
+        type: 'warning'
+      }
+    )
+  } catch {
+    return false // 用户点击取消，不删除
+  }
+  // 用户确认删除，调用后端删除服务器文件
+  const fileUrl = file.url || file.response?.data
+  if (fileUrl && (fileUrl.startsWith('/admin-api/') || fileUrl.startsWith('/dev-api/'))) {
+    try {
+      await CourseApi.deleteAudioFile(fileUrl)
+    } catch (e) {
+      console.warn('[CourseForm] 删除音频文件失败:', e)
+    }
+  }
+  formData.value.courseDuration = undefined
+  return true // 允许组件继续移除文件项
+}
 
 // 监听富文本内容变化，自动检测新上传的视频并计算时长（使用debounce避免频繁触发）
 let videoContentTimer: ReturnType<typeof setTimeout> | null = null
@@ -415,6 +741,31 @@ watch(
         formData.value.courseDuration = 30
       }
     }
+    // 切换课程类型时重置音频URL状态
+    if (newType !== 'AUDIO') {
+      audioUrlInput.value = ''
+      audioUrlStatus.value = ''
+      audioUrlErrorMsg.value = ''
+    }
+  }
+)
+
+// 监听音频URL输入框清空
+watch(audioUrlInput, (newVal) => {
+  if (!newVal) {
+    audioUrlStatus.value = ''
+    audioUrlErrorMsg.value = ''
+  }
+})
+
+// 监听学修班变化，新增时自动更新排序值
+watch(
+  () => formData.value.trainingId,
+  async (newTrainingId) => {
+    // 仅新增模式下，切换学修班时自动更新排序值
+    if (formType.value === 'create' && newTrainingId && !isInitializing.value) {
+      formData.value.sortOrder = await fetchDefaultSortOrder(newTrainingId)
+    }
   }
 )
 
@@ -422,6 +773,116 @@ watch(
 const handleVideoDurationChange = (duration: number) => {
   if (duration > 0) {
     formData.value.courseDuration = duration
+  }
+}
+
+// ========== 课程标签管理 ==========
+
+// 加载当前学修班的标签列表
+const loadCourseTags = async (trainingId: number | undefined) => {
+  if (!trainingId) {
+    courseTagList.value = []
+    return
+  }
+  try {
+    courseTagList.value = await CourseTagApi.getCourseTagList(trainingId)
+  } catch (e) {
+    courseTagList.value = []
+  }
+}
+
+// 监听学修班变化，重新加载标签并清空已选
+watch(
+  () => formData.value.trainingId,
+  (newTrainingId) => {
+    // 初始化期间（编辑加载数据时），不清空已选标签
+    if (!isInitializing.value) {
+      formData.value.courseTagId = undefined
+    }
+    if (newTrainingId) {
+      loadCourseTags(newTrainingId)
+    } else {
+      courseTagList.value = []
+    }
+  }
+)
+
+// 打开标签管理弹层
+const openTagManageDialog = async () => {
+  if (!formData.value.trainingId) {
+    message.warning('请先选择学修班')
+    return
+  }
+  tagManageDialogVisible.value = true
+  await loadTagManageList()
+}
+
+// 加载标签管理列表
+const loadTagManageList = async () => {
+  try {
+    tagManageList.value = await CourseTagApi.getCourseTagList(formData.value.trainingId!)
+  } catch (e) {
+    tagManageList.value = []
+  }
+}
+
+// 新增标签
+const handleAddTag = () => {
+  tagFormData.value = { name: '', sort: 0 }
+  tagFormRef.value?.resetFields()
+}
+
+// 编辑标签
+const handleEditTag = (tag: CourseTagVO) => {
+  tagFormData.value = { id: tag.id, name: tag.name, sort: tag.sort || 0 }
+}
+
+// 保存标签（新增或编辑）
+const handleSaveTag = async () => {
+  if (!tagFormData.value.name || !tagFormData.value.name.trim()) {
+    message.warning('请输入标签名称')
+    return
+  }
+  tagFormLoading.value = true
+  try {
+    const data: CourseTagVO = {
+      trainingId: formData.value.trainingId!,
+      name: tagFormData.value.name.trim(),
+      sort: tagFormData.value.sort || 0
+    }
+    if (tagFormData.value.id) {
+      data.id = tagFormData.value.id
+      await CourseTagApi.updateCourseTag(data)
+      message.success('标签更新成功')
+    } else {
+      await CourseTagApi.createCourseTag(data)
+      message.success('标签创建成功')
+    }
+    tagFormData.value = { name: '', sort: 0 }
+    await loadTagManageList()
+    // 同步刷新标签下拉列表
+    await loadCourseTags(formData.value.trainingId!)
+  } catch (e) {
+    // 错误已由全局拦截器处理
+  } finally {
+    tagFormLoading.value = false
+  }
+}
+
+// 删除标签
+const handleDeleteTag = async (id: number) => {
+  try {
+    await message.confirm('确定删除该标签？')
+    await CourseTagApi.deleteCourseTag(id)
+    message.success('标签删除成功')
+    // 如果当前课程选中的就是这个标签，清空它
+    if (formData.value.courseTagId === id) {
+      formData.value.courseTagId = undefined
+    }
+    await loadTagManageList()
+    await loadCourseTags(formData.value.trainingId!)
+  } catch (e) {
+    // 用户取消或错误已由全局拦截器处理
   }
 }
 </script>

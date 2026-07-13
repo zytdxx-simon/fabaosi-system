@@ -9,6 +9,49 @@
       <span class="nav-placeholder"></span>
     </header>
 
+    <!-- 搜索栏 -->
+    <div class="search-bar">
+      <div class="search-input-wrapper">
+        <van-icon name="search" class="search-icon" />
+        <input
+          v-model="searchKeyword"
+          type="text"
+          class="search-input"
+          placeholder="搜索课程标题、作者..."
+          @focus="searchFocused = true"
+          @blur="searchFocused = false"
+        />
+        <van-icon
+          v-if="searchKeyword"
+          name="clear"
+          class="clear-icon"
+          @click="searchKeyword = ''"
+        />
+      </div>
+    </div>
+
+    <!-- 标签筛选栏 -->
+    <div v-if="tagList.length > 0" class="tag-filter-bar">
+      <div class="tag-filter-scroll">
+        <div
+          class="tag-filter-item"
+          :class="{ active: selectedTagId === null }"
+          @click="selectTag(null)"
+        >
+          全部
+        </div>
+        <div
+          v-for="tag in tagList"
+          :key="tag.id"
+          class="tag-filter-item"
+          :class="{ active: selectedTagId === tag.id }"
+          @click="selectTag(tag.id)"
+        >
+          {{ tag.name }}
+        </div>
+      </div>
+    </div>
+
     <!-- 课程列表 -->
     <div class="list-container">
       <van-pull-refresh v-model="refreshing" @refresh="onRefresh">
@@ -20,7 +63,7 @@
         >
           <div class="course-feed">
             <article
-              v-for="course in displayList"
+              v-for="course in filteredDisplayList"
               :key="course.id"
               class="course-card"
               @click="goToDetail(course.id)"
@@ -69,8 +112,8 @@
           </div>
 
           <van-empty
-            v-if="!loading && displayList.length === 0"
-            description="暂无课程内容"
+            v-if="!loading && filteredDisplayList.length === 0"
+            :description="searchKeyword ? '未找到匹配的课程' : '暂无课程内容'"
             class="empty-state"
           />
         </van-list>
@@ -98,6 +141,19 @@ const finished = ref(false)
 const refreshing = ref(false)
 let hasLoaded = false
 
+// 搜索相关
+const searchKeyword = ref('')
+const searchFocused = ref(false)
+
+// 课程标签筛选
+interface CourseTag {
+  id: number
+  name: string
+  sort?: number
+}
+const tagList = ref<CourseTag[]>([])
+const selectedTagId = ref<number | null>(null) // null 表示"全部"
+
 // 获取学修班ID参数
 const trainingId = computed(() => {
   const tid = route.params.trainingId || route.query.trainingId
@@ -116,15 +172,46 @@ const displayList = computed(() => {
   return [...list.value]
 })
 
+// 搜索过滤：按标题或作者匹配
+const filteredDisplayList = computed(() => {
+  let result = displayList.value
+  // 标签筛选
+  if (selectedTagId.value !== null) {
+    result = result.filter(course => course.courseTagId === selectedTagId.value)
+  }
+  // 关键词搜索
+  const keyword = searchKeyword.value.trim().toLowerCase()
+  if (!keyword) return result
+  return result.filter(course =>
+    (course.title && course.title.toLowerCase().includes(keyword)) ||
+    (course.author && course.author.toLowerCase().includes(keyword))
+  )
+})
+
 onMounted(async () => {
   // 检查移动端登录状态
   const isLoggedIn = await checkAndRedirectToLogin(route.fullPath)
   if (!isLoggedIn) return
 
+  // 加载课程标签
+  if (trainingId.value) {
+    try {
+      const tags = await MobileCourseApi.getPublicTagList(trainingId.value)
+      tagList.value = tags || []
+    } catch (error) {
+      console.error('加载课程标签失败:', error)
+    }
+  }
+
   if (!hasLoaded) {
     onLoad()
   }
 })
+
+// 选择标签筛选
+const selectTag = (tagId: number | null) => {
+  selectedTagId.value = tagId
+}
 
 const onLoad = async () => {
   if (finished.value) {
@@ -224,6 +311,106 @@ const goToDetail = (id: number) => {
 
 .nav-placeholder {
   width: 36px;
+}
+
+// 搜索栏
+.search-bar {
+  padding: 10px 14px;
+  background: #fffdf8;
+  border-bottom: 1px solid #efe6d8;
+  flex-shrink: 0;
+}
+
+.search-input-wrapper {
+  display: flex;
+  align-items: center;
+  background: #f7f2ea;
+  border: 1.5px solid #e8ddcf;
+  border-radius: 22px;
+  padding: 0 14px;
+  height: 40px;
+  transition: all 0.25s ease;
+
+  &:focus-within {
+    border-color: #c4a97d;
+    background: #fffdf8;
+    box-shadow: 0 0 0 3px rgba(196, 169, 125, 0.15);
+  }
+}
+
+.search-icon {
+  font-size: 16px;
+  color: #b0a08a;
+  margin-right: 8px;
+  flex-shrink: 0;
+}
+
+.search-input {
+  flex: 1;
+  border: none;
+  outline: none;
+  background: transparent;
+  font-size: 14px;
+  color: #3d3226;
+  line-height: 20px;
+
+  &::placeholder {
+    color: #c4b89e;
+  }
+}
+
+.clear-icon {
+  font-size: 16px;
+  color: #c4b89e;
+  margin-left: 8px;
+  cursor: pointer;
+  flex-shrink: 0;
+
+  &:active {
+    color: #8b775a;
+  }
+}
+
+// 标签筛选栏
+.tag-filter-bar {
+  padding: 10px 14px;
+  background: #fffdf8;
+  border-bottom: 1px solid #efe6d8;
+  flex-shrink: 0;
+}
+
+.tag-filter-scroll {
+  display: flex;
+  gap: 8px;
+  overflow-x: auto;
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+  &::-webkit-scrollbar {
+    display: none;
+  }
+}
+
+.tag-filter-item {
+  flex-shrink: 0;
+  padding: 6px 14px;
+  font-size: 13px;
+  color: #6b5a4a;
+  background: #f7f2ea;
+  border: 1.5px solid #e8ddcf;
+  border-radius: 16px;
+  cursor: pointer;
+  transition: all 0.2s ease;
+  white-space: nowrap;
+
+  &:active {
+    background: #ebe4d5;
+  }
+
+  &.active {
+    color: #fff;
+    background: #c4a97d;
+    border-color: #c4a97d;
+  }
 }
 
 // 列表容器

@@ -4,6 +4,7 @@ import cn.iocoder.yudao.framework.common.util.json.JsonUtils;
 import cn.idev.excel.converters.Converter;
 import cn.idev.excel.enums.CellDataTypeEnum;
 import cn.idev.excel.metadata.GlobalConfiguration;
+import cn.idev.excel.metadata.data.ReadCellData;
 import cn.idev.excel.metadata.data.WriteCellData;
 import cn.idev.excel.metadata.property.ExcelContentProperty;
 
@@ -29,6 +30,17 @@ public class JsonConvert implements Converter<Object> {
                                                     GlobalConfiguration globalConfiguration) {
         // 生成 Excel 小表格
         return new WriteCellData<>(JsonUtils.toJsonString(value));
+    }
+
+    @Override
+    public Object convertToJavaData(ReadCellData<?> cellData, ExcelContentProperty contentProperty,
+                                    GlobalConfiguration globalConfiguration) {
+        // 空值处理
+        if (cellData == null || cellData.getStringValue() == null || cellData.getStringValue().trim().isEmpty()) {
+            return null;
+        }
+        // 解析 JSON 字符串为 Java 对象（使用 Hutool JSONUtil）
+        return cn.hutool.json.JSONUtil.toBean(cellData.getStringValue(), contentProperty.getField().getType());
     }
 
 }

@@ -103,6 +103,10 @@ public interface ErrorCodeConstants {
     // ========== Course 1-200-015-000 ==========
     ErrorCode COURSE_NOT_EXISTS = new ErrorCode(1_200_015_000, "课程不存在");
 
+    // ========== Course Tag 1-200-015-100 ==========
+    ErrorCode COURSE_TAG_NOT_EXISTS = new ErrorCode(1_200_015_100, "课程标签不存在");
+    ErrorCode COURSE_TAG_IN_USE = new ErrorCode(1_200_015_101, "此标签已经被使用，不能删除");
+
     // ========== Message 1-200-016-000 ==========
     ErrorCode MESSAGE_NOT_EXISTS = new ErrorCode(1_200_016_000, "消息不存在");
     ErrorCode MESSAGE_CREATE_FAILED = new ErrorCode(1_200_016_001, "消息发送失败");
@@ -116,5 +120,25 @@ public interface ErrorCodeConstants {
     ErrorCode CHECKIN_ORDER_NOT_EXISTS = new ErrorCode(1_200_018_000, "入住订单不存在");
     ErrorCode CHECKIN_ORDER_STATUS_ERROR = new ErrorCode(1_200_018_001, "订单当前状态不允许此操作");
     ErrorCode CHECKIN_ORDER_BED_OCCUPIED = new ErrorCode(1_200_018_002, "该床位当前已被占用");
+
+    // ========== Material Category 1-200-020-000 ==========
+    ErrorCode MATERIAL_CATEGORY_NOT_EXISTS = new ErrorCode(1_200_020_000, "物资分类不存在");
+    ErrorCode MATERIAL_CATEGORY_EXISTS_CHILDREN = new ErrorCode(1_200_020_001, "该分类下存在子分类，无法删除");
+
+    // ========== Material Inbound 1-200-021-000 ==========
+    ErrorCode MATERIAL_INBOUND_NOT_EXISTS = new ErrorCode(1_200_021_000, "物资入库记录不存在");
+    ErrorCode MATERIAL_INBOUND_ALREADY_REVERSED = new ErrorCode(1_200_021_001, "该记录已被红冲");
+
+    // ========== Material Outbound 1-200-022-000 ==========
+    ErrorCode MATERIAL_OUTBOUND_NOT_EXISTS = new ErrorCode(1_200_022_000, "物资出库记录不存在");
+    ErrorCode MATERIAL_OUTBOUND_STOCK_INSUFFICIENT = new ErrorCode(1_200_022_001, "库存不足，当前库存：{}，出库数量：{}");
+
+    // ========== Warehouse 1-200-023-000 ==========
+    ErrorCode WAREHOUSE_NOT_EXISTS = new ErrorCode(1_200_023_000, "库房不存在");
+
+    // ========== Inventory Check 1-200-025-000 ==========
+    ErrorCode INVENTORY_CHECK_NOT_EXISTS = new ErrorCode(1_200_025_000, "盘点单不存在");
+    ErrorCode INVENTORY_CHECK_STATUS_NOT_DRAFT = new ErrorCode(1_200_025_001, "只有草稿状态的盘点单才能操作");
+    ErrorCode INVENTORY_CHECK_STATUS_NOT_CHECKED = new ErrorCode(1_200_025_002, "只有已盘点状态的盘点单才能审核");
 
 }

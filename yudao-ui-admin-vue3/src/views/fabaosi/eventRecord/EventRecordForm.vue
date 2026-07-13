@@ -37,20 +37,12 @@
           <el-form-item label="事务类型" prop="eventType">
             <el-select v-model="formData.eventType" placeholder="请选择事务类型" style="width: 100%">
               <el-option
-                v-for="dict in getStrDictOptions(DICT_TYPE.FABAOSI_EVENT_TYPE)"
-                :key="dict.value"
-                :label="dict.label"
-                :value="dict.value"
+                v-for="type in eventTypeList"
+                :key="type"
+                :label="type"
+                :value="type"
               />
             </el-select>
-          </el-form-item>
-        </el-col>
-        <el-col :span="12">
-          <el-form-item label="状态" prop="status">
-            <el-radio-group v-model="formData.status">
-              <el-radio :label="0">正常</el-radio>
-              <el-radio :label="1">停用</el-radio>
-            </el-radio-group>
           </el-form-item>
         </el-col>
       </el-row>
@@ -113,8 +105,7 @@
 </template>
 
 <script setup lang="ts">
-import { getEventRecord, createEventRecord, updateEventRecord } from '@/api/fabaosi/eventRecord'
-import { DICT_TYPE, getStrDictOptions } from '@/utils/dict'
+import { getEventRecord, createEventRecord, updateEventRecord, getDistinctEventTypes } from '@/api/fabaosi/eventRecord'
 
 defineOptions({ name: 'EventRecordForm' })
 
@@ -125,12 +116,13 @@ const dialogVisible = ref(false)
 const dialogTitle = ref('')
 const formLoading = ref(false)
 const formType = ref('')
+const eventTypeList = ref<string[]>([])
 
 const formData = ref({
   id: undefined,
   eventDate: '',
   weekday: '',
-  weekNumber: undefined,
+  weekNumber: undefined as number | undefined,
   eventType: '',
   content: '',
   tags: [] as string[],
@@ -200,6 +192,13 @@ const open = async (type: string, id?: number) => {
   formType.value = type
 
   resetForm()
+
+  // 加载事务类型列表
+  try {
+    eventTypeList.value = await getDistinctEventTypes()
+  } catch (e) {
+    eventTypeList.value = []
+  }
 
   // 修改时，设置数据
   if (id) {

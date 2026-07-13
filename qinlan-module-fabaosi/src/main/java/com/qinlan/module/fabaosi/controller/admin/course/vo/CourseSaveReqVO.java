@@ -47,4 +47,7 @@ public class CourseSaveReqVO {
     @Schema(description = "排序（数字越大越靠后，默认0）", example = "0")
     private Integer sortOrder;
 
+    @Schema(description = "课程标签ID", example = "1")
+    private Long courseTagId;
+
 }

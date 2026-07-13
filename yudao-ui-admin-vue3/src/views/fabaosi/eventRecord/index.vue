@@ -30,10 +30,10 @@
             class="!w-200px"
           >
             <el-option
-              v-for="dict in getStrDictOptions(DICT_TYPE.FABAOSI_EVENT_TYPE)"
-              :key="dict.value"
-              :label="dict.label"
-              :value="dict.value"
+              v-for="type in eventTypeList"
+              :key="type"
+              :label="type"
+              :value="type"
             />
           </el-select>
         </el-form-item>
@@ -95,7 +95,7 @@
         </el-table-column>
         <el-table-column label="事务类型" align="center" prop="eventType" width="120">
           <template #default="{ row }">
-            <dict-tag :type="DICT_TYPE.FABAOSI_EVENT_TYPE" :value="row.eventType" />
+            <span>{{ row.eventType }}</span>
           </template>
         </el-table-column>
         <el-table-column label="记录内容" align="center" prop="content" min-width="300" />
@@ -151,8 +151,7 @@
 </template>
 
 <script setup lang="ts" name="FabaosiEventRecord">
-import { getEventRecordPage, deleteEventRecord, exportEventRecord } from '@/api/fabaosi/eventRecord'
-import { DICT_TYPE, getStrDictOptions } from '@/utils/dict'
+import { getEventRecordPage, deleteEventRecord, exportEventRecord, getDistinctEventTypes } from '@/api/fabaosi/eventRecord'
 import download from '@/utils/download'
 import EventRecordForm from './EventRecordForm.vue'
 import EventRecordImportForm from './EventRecordImportForm.vue'
@@ -165,6 +164,7 @@ const { t } = useI18n()
 const loading = ref(true)
 const list = ref([])
 const total = ref(0)
+const eventTypeList = ref<string[]>([])
 const queryParams = ref<any>({
   pageNo: 1,
   pageSize: 10,
@@ -176,6 +176,15 @@ const queryParams = ref<any>({
 })
 const queryFormRef = ref()
 const exportLoading = ref(false)
+
+/** 加载事务类型列表 */
+const loadEventTypes = async () => {
+  try {
+    eventTypeList.value = await getDistinctEventTypes()
+  } catch (e) {
+    eventTypeList.value = []
+  }
+}
 
 /** 查询列表 */
 const getList = async () => {
@@ -239,6 +248,7 @@ const openImportForm = () => {
 /** 初始化 */
 onMounted(() => {
   getList()
+  loadEventTypes()
 })
 </script>
 

@@ -86,4 +86,21 @@ public interface FileService {
      */
     byte[] getFileContent(Long configId, String path) throws Exception;
 
+    /**
+     * 根据配置编号和文件路径删除文件
+     *
+     * @param configId 配置编号
+     * @param path     文件路径
+     */
+    void deleteFileByConfigIdAndPath(Long configId, String path) throws Exception;
+
+    /**
+     * 获取文件的物理路径（仅本地存储支持）
+     *
+     * @param configId 配置编号
+     * @param path     文件相对路径
+     * @return 物理文件路径，非本地存储返回 null
+     */
+    String getFilePath(Long configId, String path);
+
 }

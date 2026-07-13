@@ -66,3 +66,8 @@ export const getEventRecordStatistics = (params: any) => {
 export const exportEventRecordStatistics = (params: any) => {
   return request.download({ url: '/fabaosi/event-record/export-statistics-excel', params })
 }
+
+// 获取去重的事务类型列表
+export const getDistinctEventTypes = () => {
+  return request.get({ url: '/fabaosi/event-record/distinct-event-types' })
+}

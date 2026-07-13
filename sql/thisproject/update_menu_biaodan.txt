@@ -1,0 +1,46 @@
+-- ============================================================
+-- 补全 表单字段定义 缺失的按钮权限
+-- 父菜单：表单管理(5999)
+-- ============================================================
+
+-- 字段查询
+INSERT INTO system_menu (name, permission, type, sort, parent_id, path, icon, component, component_name, status, visible, keep_alive, always_show, creator, create_time, updater, update_time, deleted)
+SELECT '字段定义查询', 'fabaosi:form-field:query', 3, 20, 5999, '', '', '', NULL, 0, b'1', b'1', b'1', 'admin', NOW(), 'admin', NOW(), b'0'
+WHERE NOT EXISTS (SELECT 1 FROM system_menu WHERE permission = 'fabaosi:form-field:query' COLLATE utf8mb4_unicode_ci AND deleted = b'0');
+
+-- 字段新增
+INSERT INTO system_menu (name, permission, type, sort, parent_id, path, icon, component, component_name, status, visible, keep_alive, always_show, creator, create_time, updater, update_time, deleted)
+SELECT '字段定义新增', 'fabaosi:form-field:create', 3, 21, 5999, '', '', '', NULL, 0, b'1', b'1', b'1', 'admin', NOW(), 'admin', NOW(), b'0'
+WHERE NOT EXISTS (SELECT 1 FROM system_menu WHERE permission = 'fabaosi:form-field:create' COLLATE utf8mb4_unicode_ci AND deleted = b'0');
+
+-- 字段修改
+INSERT INTO system_menu (name, permission, type, sort, parent_id, path, icon, component, component_name, status, visible, keep_alive, always_show, creator, create_time, updater, update_time, deleted)
+SELECT '字段定义修改', 'fabaosi:form-field:update', 3, 22, 5999, '', '', '', NULL, 0, b'1', b'1', b'1', 'admin', NOW(), 'admin', NOW(), b'0'
+WHERE NOT EXISTS (SELECT 1 FROM system_menu WHERE permission = 'fabaosi:form-field:update' COLLATE utf8mb4_unicode_ci AND deleted = b'0');
+
+-- 字段删除
+INSERT INTO system_menu (name, permission, type, sort, parent_id, path, icon, component, component_name, status, visible, keep_alive, always_show, creator, create_time, updater, update_time, deleted)
+SELECT '字段定义删除', 'fabaosi:form-field:delete', 3, 23, 5999, '', '', '', NULL, 0, b'1', b'1', b'1', 'admin', NOW(), 'admin', NOW(), b'0'
+WHERE NOT EXISTS (SELECT 1 FROM system_menu WHERE permission = 'fabaosi:form-field:delete' COLLATE utf8mb4_unicode_ci AND deleted = b'0');
+
+-- ============================================================
+-- 给 super_admin 角色授权
+-- ============================================================
+SET @super_admin_role_id = (SELECT id FROM system_role WHERE code = 'super_admin' COLLATE utf8mb4_unicode_ci AND deleted = b'0' LIMIT 1);
+
+INSERT INTO system_role_menu (role_id, menu_id, creator, create_time, updater, update_time, deleted, tenant_id)
+SELECT @super_admin_role_id, m.id, 'admin', NOW(), 'admin', NOW(), b'0', 1
+FROM system_menu m
+WHERE m.permission IN (
+    'fabaosi:form-field:query' COLLATE utf8mb4_unicode_ci,
+    'fabaosi:form-field:create' COLLATE utf8mb4_unicode_ci,
+    'fabaosi:form-field:update' COLLATE utf8mb4_unicode_ci,
+    'fabaosi:form-field:delete' COLLATE utf8mb4_unicode_ci
+)
+AND m.deleted = b'0'
+AND NOT EXISTS (
+    SELECT 1 FROM system_role_menu rm
+    WHERE rm.role_id = @super_admin_role_id AND rm.menu_id = m.id AND rm.deleted = b'0'
+);
+
+SELECT '表单字段定义权限补全完成！' AS info;

@@ -76,7 +76,7 @@ import { UploadFile } from 'element-plus/es/components/upload/src/upload'
 defineOptions({ name: 'UploadFile' })
 
 const message = useMessage() // 消息弹窗
-const emit = defineEmits(['update:modelValue'])
+const emit = defineEmits(['update:modelValue', 'upload-start', 'upload-end'])
 
 const props = defineProps({
   modelValue: propTypes.oneOfType<string | string[]>([String, Array<String>]).isRequired,
@@ -87,7 +87,8 @@ const props = defineProps({
   drag: propTypes.bool.def(false), // 拖拽上传
   isShowTip: propTypes.bool.def(true), // 是否显示提示
   disabled: propTypes.bool.def(false), // 是否禁用上传组件 ==> 非必传（默认为 false）
-  directory: propTypes.string.def(undefined) // 上传目录 ==> 非必传（默认为 undefined）
+  directory: propTypes.string.def(undefined), // 上传目录 ==> 非必传（默认为 undefined）
+  beforeRemove: propTypes.func.def(undefined) // 删除前回调，返回 false 取消删除
 })
 
 // ========== 上传相关 ==========
@@ -124,6 +125,7 @@ const beforeUpload: UploadProps['beforeUpload'] = (file: UploadRawFile) => {
   message.success('正在上传文件，请稍候...')
   // 只有在验证通过后才增加计数器
   uploadNumber.value++
+  emit('upload-start')
   return true
 }
 // 处理上传的文件发生变化
@@ -132,15 +134,19 @@ const beforeUpload: UploadProps['beforeUpload'] = (file: UploadRawFile) => {
 // }
 // 文件上传成功
 const handleFileSuccess: UploadProps['onSuccess'] = (res: any): void => {
+  // console.log('[UploadFile] ① 上传成功回调, res.data=', res.data)
   message.success('上传成功')
+  emit('upload-end')
   // 删除自身
   const index = fileList.value.findIndex((item) => item.response?.data === res.data)
   fileList.value.splice(index, 1)
   uploadList.value.push({ name: res.data, url: res.data })
+  // console.log('[UploadFile] ② uploadList长度=', uploadList.value.length, ', uploadNumber=', uploadNumber.value)
   if (uploadList.value.length == uploadNumber.value) {
     fileList.value.push(...uploadList.value)
     uploadList.value = []
     uploadNumber.value = 0
+    // console.log('[UploadFile] ③ 准备emitUpdateModelValue')
     emitUpdateModelValue()
   }
 }
@@ -151,11 +157,17 @@ const handleExceed: UploadProps['onExceed'] = (): void => {
 // 上传错误提示
 const excelUploadError: UploadProps['onError'] = (): void => {
   message.error('导入数据失败，请您重新上传！')
+  emit('upload-end')
   // 上传失败时减少计数器，避免后续上传被阻塞
   uploadNumber.value = Math.max(0, uploadNumber.value - 1)
 }
 // 删除上传文件
-const handleRemove = (file: UploadFile) => {
+const handleRemove = async (file: UploadFile) => {
+  // 如果配置了 beforeRemove 回调，先执行确认逻辑；返回 false 则取消删除
+  if (props.beforeRemove) {
+    const result = await props.beforeRemove(file)
+    if (result === false) return
+  }
   const index = fileList.value.map((f) => f.name).indexOf(file.name)
   if (index > -1) {
     fileList.value.splice(index, 1)
@@ -198,6 +210,7 @@ const emitUpdateModelValue = () => {
   if (props.limit === 1 || isString(props.modelValue)) {
     result = result.join(',')
   }
+  // console.log('[UploadFile] ④ emitUpdateModelValue, result=', result)
   emit('update:modelValue', result)
 }
 </script>

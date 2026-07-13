@@ -1,0 +1,31 @@
+-- 物资出库管理表
+DROP TABLE IF EXISTS `fabaosi_material_outbound`;
+CREATE TABLE `fabaosi_material_outbound` (
+    `id` bigint NOT NULL AUTO_INCREMENT COMMENT '出库编号',
+    `outbound_type` tinyint NOT NULL DEFAULT 1 COMMENT '出库类型（1内部领用 2对外销售）',
+    `material_id` bigint DEFAULT NULL COMMENT '物资ID（关联fabaosi_material_inbound.id）',
+    `material_name` varchar(200) NOT NULL COMMENT '物资名称',
+    `specification` varchar(200) DEFAULT NULL COMMENT '规格型号',
+    `unit` varchar(50) NOT NULL COMMENT '单位（箱/桶/瓶/斤/件）',
+    `quantity` decimal(10,2) NOT NULL COMMENT '出库数量',
+    `receiver_name` varchar(100) DEFAULT NULL COMMENT '领用人/购买人',
+    `dept_id` bigint DEFAULT NULL COMMENT '领用部门ID（内部领用时使用）',
+    `purpose` varchar(500) DEFAULT NULL COMMENT '用途（内部领用时使用）',
+    `sale_price` decimal(10,2) DEFAULT NULL COMMENT '销售单价（对外销售时使用）',
+    `sale_amount` decimal(10,2) DEFAULT NULL COMMENT '销售金额（对外销售时使用）',
+    `warehouse_id` bigint DEFAULT NULL COMMENT '存放库房ID',
+    `remark` varchar(500) DEFAULT NULL COMMENT '备注',
+    `outbound_time` datetime DEFAULT NULL COMMENT '出库时间',
+    `creator` varchar(64) DEFAULT '' COMMENT '创建者',
+    `create_time` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '创建时间',
+    `updater` varchar(64) DEFAULT '' COMMENT '更新者',
+    `update_time` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP COMMENT '更新时间',
+    `deleted` bit(1) NOT NULL DEFAULT b'0' COMMENT '是否删除',
+    `tenant_id` bigint NOT NULL DEFAULT 0 COMMENT '租户编号',
+    PRIMARY KEY (`id`),
+    KEY `idx_outbound_type` (`outbound_type`),
+    KEY `idx_material_id` (`material_id`),
+    KEY `idx_dept_id` (`dept_id`),
+    KEY `idx_warehouse_id` (`warehouse_id`),
+    KEY `idx_tenant_id` (`tenant_id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='物资出库管理表';

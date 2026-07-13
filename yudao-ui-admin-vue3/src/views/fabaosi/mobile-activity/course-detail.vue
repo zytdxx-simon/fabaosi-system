@@ -73,17 +73,18 @@
       </section>
 
       <!-- 音频播放器（音频类型） -->
-      <section v-if="course.courseType === 'AUDIO' && course.audioFile" class="audio-section">
+      <section v-if="course.courseType === 'AUDIO' && resolvedAudioUrl" class="audio-section">
         <!-- 隐藏原生音频控件 -->
         <audio
           ref="audioRef"
-          :src="course.audioFile"
+          :src="resolvedAudioUrl"
           preload="auto"
           @play="handleAudioPlay"
           @pause="handleAudioPause"
           @ended="handleAudioEnded"
           @timeupdate="handleAudioTimeUpdate"
           @loadedmetadata="handleAudioLoadedMetadata"
+          @ratechange="handleAudioRateChange"
           style="display: none;"
         >
           您的浏览器不支持音频播放
@@ -96,12 +97,34 @@
           </button>
           <div class="audio-progress-section">
             <span class="audio-time">{{ formatAudioTime(currentTime) }}</span>
-            <div class="audio-progress-bar" @click="seekAudio">
+            <div
+              class="audio-progress-bar"
+              ref="progressBarRef"
+              @mousedown="handleProgressDragStart"
+              @touchstart.prevent="handleProgressDragStart"
+            >
               <div class="audio-progress-fill" :style="{ width: `${audioProgress}%` }">
                 <div class="progress-thumb"></div>
               </div>
             </div>
             <span class="audio-time">{{ formatAudioTime(duration) }}</span>
+          </div>
+          <!-- 倍速按钮 -->
+          <div class="audio-speed-wrapper">
+            <button class="audio-speed-btn" type="button" @click.stop="showSpeedMenu = !showSpeedMenu">
+              {{ currentSpeed }}x
+            </button>
+            <div v-if="showSpeedMenu" class="audio-speed-menu" @click.stop>
+              <div
+                v-for="speed in speedOptions"
+                :key="speed"
+                class="audio-speed-menu-item"
+                :class="{ active: currentSpeed === speed }"
+                @click="selectPlaybackSpeed(speed)"
+              >
+                {{ speed }}x
+              </div>
+            </div>
           </div>
         </div>
       </section>
@@ -220,6 +243,13 @@ const audioProgress = computed(() => {
   if (duration.value === 0) return 0
   return (currentTime.value / duration.value) * 100
 })
+const progressBarRef = ref<HTMLElement | null>(null)
+
+// 播放倍速
+const speedOptions = [0.5, 0.75, 1, 1.25, 1.5, 2, 2.5, 3]
+const speedIndex = ref(2) // 默认 1x，对应 speedOptions[2]
+const currentSpeed = computed(() => speedOptions[speedIndex.value])
+const showSpeedMenu = ref(false)
 
 // 视频控制
 const isVideoPlaying = ref(false)
@@ -254,6 +284,34 @@ const displayContent = computed(() => {
     return content.replace(/<audio[\s\S]*?<\/audio>/gi, '')
   }
   return content
+})
+
+// 解析音频URL：本地相对路径拼接后端地址，外部URL直接使用
+const resolvedAudioUrl = computed(() => {
+  let audioFile = course.value.audioFile
+  if (!audioFile) return ''
+  
+  // 如果是本地开发地址或生产域名前缀，提取相对路径
+  const localPrefixRegex = /^https?:\/\/(localhost|127\.0\.0\.1|adm\.fabaosi\.cn)(:\d+)?/i
+  if (localPrefixRegex.test(audioFile)) {
+    const match = audioFile.match(/(\/(?:admin-api|dev-api)\/.*)$/)
+    if (match) {
+      audioFile = match[1].replace(/\/+/g, '/')
+    } else {
+      audioFile = audioFile.replace(localPrefixRegex, '').replace(/\/+/g, '/')
+    }
+  }
+  // 已经是完整外部URL（http/https开头），修复路径中的双斜杠但保护协议头
+  if (audioFile.startsWith('http://') || audioFile.startsWith('https://')) {
+    return audioFile.replace(/(:\/\/)/, '___').replace(/\/+/g, '/').replace(/___/, '://')
+  }
+  // 修复相对路径中的双斜杠
+  audioFile = audioFile.replace(/\/+/g, '/')
+  // 修复可能的重复路径（如 /admin-api/infra/file/admin-api/infra/file/...）
+  audioFile = audioFile.replace(/(\/admin-api\/infra\/file)+\/admin-api\/infra\/file/g, '/admin-api/infra/file')
+  // 相对路径，拼接后端地址
+  const baseUrl = import.meta.env.VITE_BASE_URL || ''
+  return baseUrl + audioFile
 })
 
 // 浏览时长文本格式化
@@ -404,7 +462,11 @@ const extractFirstVideoUrl = (content: string): string => {
 }
 
 const goBack = () => {
-  router.back()
+  if (course.value.trainingId) {
+    router.push(`/mobile/course/list/${course.value.trainingId}`)
+  } else {
+    router.back()
+  }
 }
 
 const loadCourse = async () => {
@@ -415,29 +477,6 @@ const loadCourse = async () => {
   try {
     const data = await MobileCourseApi.getPublicDetail(id)
     course.value = data
-    
-    // 增加浏览人次（异步，不阻塞页面加载）
-    MobileCourseApi.incrementViewCount(id).catch(err => {
-      // 静默处理错误
-    })
-    
-    // 创建浏览记录（IP地址由后端获取）
-    const currentUser = getCurrentUser()
-    const userId = currentUser?.userId || null
-    const userName = currentUser?.name || null
-    const userMobile = currentUser?.mobile || null
-    
-    try {
-      const recordId = await MobileCourseApi.createViewRecord({
-        courseId: id,
-        userId: userId || undefined,
-        userName: userName || undefined,
-        userMobile: userMobile || undefined
-      })
-      viewRecordId.value = recordId
-    } catch (error) {
-      // 静默处理错误
-    }
   } catch (error) {
     showNotify({
       type: 'danger',
@@ -447,6 +486,22 @@ const loadCourse = async () => {
   } finally {
     loading.value = false
   }
+
+  // ===== 以下统计类请求均为 fire-and-forget，不阻塞页面加载 =====
+
+  // 增加浏览人次
+  MobileCourseApi.incrementViewCount(id).catch(() => {})
+
+  // 创建浏览记录（IP地址由后端获取）
+  const currentUser = getCurrentUser()
+  MobileCourseApi.createViewRecord({
+    courseId: id,
+    userId: currentUser?.userId || undefined,
+    userName: currentUser?.name || undefined,
+    userMobile: currentUser?.mobile || undefined
+  }).then(recordId => {
+    viewRecordId.value = recordId
+  }).catch(() => {})
 }
 
 const handleVideoPlay = () => {
@@ -581,7 +636,10 @@ const handleAudioTimeUpdate = (e: Event) => {
 
 const handleAudioLoadedMetadata = (e: Event) => {
   const audio = e.target as HTMLAudioElement
-  if (audio.duration && !isNaN(audio.duration)) {
+  // 优先使用后端检测的时长（ffprobe），其次使用音频元素自身时长
+  if (course.value.courseDuration && course.value.courseDuration > 0) {
+    duration.value = course.value.courseDuration
+  } else if (audio.duration && !isNaN(audio.duration) && isFinite(audio.duration)) {
     duration.value = audio.duration
   }
 }
@@ -608,17 +666,68 @@ const formatAudioTime = (seconds: number): string => {
   return `${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')}`
 }
 
-// 跳转音频进度
-const seekAudio = (e: MouseEvent) => {
+// 拖动/点击进度条（支持鼠标和触摸）
+let isDragging = false
+
+const getProgressFromEvent = (clientX: number): number => {
+  const bar = progressBarRef.value
+  if (!bar || !duration.value) return 0
+  const rect = bar.getBoundingClientRect()
+  let progress = (clientX - rect.left) / rect.width
+  return Math.max(0, Math.min(1, progress))
+}
+
+const seekToProgress = (progress: number) => {
   const audio = audioRef.value
-  if (!audio || !duration.value) return
-  
-  const progressBar = e.currentTarget as HTMLElement
-  const rect = progressBar.getBoundingClientRect()
-  const clickX = e.clientX - rect.left
-  const progress = clickX / rect.width
-  
+  if (!audio) return
   audio.currentTime = progress * duration.value
+  currentTime.value = audio.currentTime
+}
+
+const handleProgressDragStart = (e: MouseEvent | TouchEvent) => {
+  isDragging = true
+  const clientX = 'touches' in e ? e.touches[0].clientX : e.clientX
+  seekToProgress(getProgressFromEvent(clientX))
+
+  const onMove = (moveEvent: MouseEvent | TouchEvent) => {
+    if (!isDragging) return
+    const moveX = 'touches' in moveEvent ? moveEvent.touches[0].clientX : moveEvent.clientX
+    seekToProgress(getProgressFromEvent(moveX))
+  }
+
+  const onEnd = () => {
+    isDragging = false
+    document.removeEventListener('mousemove', onMove)
+    document.removeEventListener('mouseup', onEnd)
+    document.removeEventListener('touchmove', onMove)
+    document.removeEventListener('touchend', onEnd)
+  }
+
+  document.addEventListener('mousemove', onMove)
+  document.addEventListener('mouseup', onEnd)
+  document.addEventListener('touchmove', onMove, { passive: false })
+  document.addEventListener('touchend', onEnd)
+}
+
+// 倍速播放：选择指定倍速
+const selectPlaybackSpeed = (speed: number) => {
+  const audio = audioRef.value
+  if (!audio) return
+  const idx = speedOptions.indexOf(speed)
+  if (idx >= 0) {
+    speedIndex.value = idx
+    audio.playbackRate = speed
+  }
+  showSpeedMenu.value = false
+}
+
+const handleAudioRateChange = (e: Event) => {
+  const audio = e.target as HTMLAudioElement
+  // 同步倍速按钮状态
+  const idx = speedOptions.indexOf(audio.playbackRate)
+  if (idx >= 0) {
+    speedIndex.value = idx
+  }
 }
 
 // 切换打卡区域展开/收起
@@ -690,7 +799,15 @@ onMounted(async () => {
   startStudyTimer()
   // 开始定时保存
   startAutoSaveTimer()
+
+  // 点击页面其他区域时关闭倍速菜单
+  document.addEventListener('click', closeSpeedMenuOnClickOutside)
 })
+
+// 关闭倍速菜单（点击外部时）
+const closeSpeedMenuOnClickOutside = () => {
+  showSpeedMenu.value = false
+}
 
 // 组件卸载时清理计时器并保存浏览记录
 onUnmounted(() => {
@@ -699,6 +816,9 @@ onUnmounted(() => {
   
   // 清理视频控制条计时器
   clearVideoControlsHideTimer()
+  
+  // 移除倍速菜单外部点击监听
+  document.removeEventListener('click', closeSpeedMenuOnClickOutside)
   
   // 保存浏览记录
   saveViewRecord()
@@ -1208,6 +1328,65 @@ if (typeof window !== 'undefined') {
   box-shadow: 0 1px 3px rgba(0, 0, 0, 0.2);
   transition: all 0.2s ease;
   pointer-events: none;
+}
+
+// 倍速按钮
+.audio-speed-wrapper {
+  flex-shrink: 0;
+  margin-left: 4px;
+  position: relative;
+}
+
+.audio-speed-btn {
+  min-width: 44px;
+  height: 30px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: #f5efe5;
+  border: 1.5px solid #d4a24e;
+  border-radius: 15px;
+  color: #8b6914;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+  padding: 0 10px;
+  transition: all 0.2s ease;
+  
+  &:active {
+    background: #d4a24e;
+    color: #fff;
+  }
+}
+
+.audio-speed-menu {
+  position: absolute;
+  bottom: 38px;
+  right: 0;
+  background: #fff;
+  border-radius: 10px;
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.15);
+  padding: 6px 0;
+  z-index: 100;
+  min-width: 80px;
+}
+
+.audio-speed-menu-item {
+  padding: 8px 16px;
+  text-align: center;
+  font-size: 14px;
+  color: #333;
+  cursor: pointer;
+  transition: all 0.15s ease;
+  
+  &:active {
+    background: #f5efe5;
+  }
+  
+  &.active {
+    color: #d4a24e;
+    font-weight: 600;
+  }
 }
 
 // 内容区域

@@ -47,8 +47,8 @@
       </el-button>
     </div>
 
-    <el-table v-loading="loading" :data="list" :show-overflow-tooltip="true" :stripe="true">
-      <el-table-column align="center" label="标题" prop="title" min-width="160" />
+    <el-table v-loading="loading" :data="list" :show-overflow-tooltip="true" :stripe="true" border>
+      <el-table-column align="center" label="标题" prop="title" min-width="280" />
       <el-table-column align="center" label="封面" width="100">
         <template #default="scope">
           <el-image
@@ -61,10 +61,16 @@
           <span v-else class="text-gray-400">-</span>
         </template>
       </el-table-column>
-      <el-table-column align="center" label="作者" prop="author" width="120" />
+      <!-- <el-table-column align="center" label="作者" prop="author" width="120" /> -->
       <el-table-column align="center" label="所属学修班" prop="trainingName" min-width="120">
         <template #default="scope">
           <span v-if="scope.row.trainingName">{{ scope.row.trainingName }}</span>
+          <span v-else class="text-gray-400">-</span>
+        </template>
+      </el-table-column>
+      <el-table-column align="center" label="课程标签" prop="courseTagName" width="100">
+        <template #default="scope">
+          <el-tag v-if="scope.row.courseTagName" size="small" type="warning">{{ scope.row.courseTagName }}</el-tag>
           <span v-else class="text-gray-400">-</span>
         </template>
       </el-table-column>
@@ -187,7 +193,7 @@ const resetQuery = () => {
 }
 
 const formRef = ref()
-const openForm = (type: string, id?: number) => formRef.value.open(type, id)
+const openForm = (type: string, id?: number) => formRef.value.open(type, id, selectedTrainingId.value)
 
 const handleUpdateStatus = async (id: number, status: string) => {
   const statusText = status === 'ENABLE' ? '启用' : '停用'

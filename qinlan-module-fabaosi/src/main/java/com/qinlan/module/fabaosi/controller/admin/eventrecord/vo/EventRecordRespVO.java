@@ -1,12 +1,13 @@
 package com.qinlan.module.fabaosi.controller.admin.eventrecord.vo;
 
+import cn.idev.excel.annotation.ExcelIgnore;
 import cn.idev.excel.annotation.ExcelProperty;
 import cn.idev.excel.annotation.format.DateTimeFormat;
 import cn.iocoder.yudao.framework.excel.core.convert.JsonConvert;
+import com.qinlan.module.fabaosi.controller.admin.eventrecord.converter.DateStringConverter;
 import io.swagger.v3.oas.annotations.media.Schema;
 import lombok.Data;
 
-import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.List;
 
@@ -14,13 +15,13 @@ import java.util.List;
 @Data
 public class EventRecordRespVO {
 
+    @ExcelIgnore
     @Schema(description = "记录编号", requiredMode = Schema.RequiredMode.REQUIRED, example = "1")
     private Long id;
 
-    @ExcelProperty("日期")
-    @DateTimeFormat("yyyy-MM-dd")
+    @ExcelProperty(value = "日期", converter = DateStringConverter.class)
     @Schema(description = "日期", requiredMode = Schema.RequiredMode.REQUIRED, example = "2026-06-25")
-    private LocalDate eventDate;
+    private String eventDate;
 
     @ExcelProperty("星期")
     @Schema(description = "星期", example = "星期四")
@@ -28,7 +29,7 @@ public class EventRecordRespVO {
 
     @ExcelProperty("第几周")
     @Schema(description = "第几周", example = "26")
-    private Integer weekNumber;
+    private String weekNumber;
 
     @ExcelProperty("事务类型")
     @Schema(description = "事务类型", requiredMode = Schema.RequiredMode.REQUIRED, example = "正常学修")
@@ -46,7 +47,7 @@ public class EventRecordRespVO {
     @Schema(description = "备注", example = "备注信息")
     private String remark;
 
-    @ExcelProperty("创建时间")
+    @ExcelIgnore
     @DateTimeFormat("yyyy-MM-dd HH:mm:ss")
     @Schema(description = "创建时间")
     private LocalDateTime createTime;

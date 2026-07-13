@@ -117,8 +117,7 @@ public class TrainingServiceImpl implements TrainingService {
         LambdaQueryWrapper<TrainingDO> wrapper = new LambdaQueryWrapper<>();
         wrapper.eq(TrainingDO::getStatus, "ENABLE");
         wrapper.eq(TrainingDO::getOpenRegistration, RegistrationOpenEnum.OPEN);
-        wrapper.orderByAsc(TrainingDO::getSort);
-        wrapper.orderByDesc(TrainingDO::getId);
+        wrapper.orderByAsc(TrainingDO::getId);
         return trainingMapper.selectList(wrapper);
     }
 

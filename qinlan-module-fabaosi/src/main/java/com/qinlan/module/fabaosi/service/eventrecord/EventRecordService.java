@@ -60,4 +60,11 @@ public interface EventRecordService {
      */
     List<EventRecordStatisticsRespVO> getEventRecordStatistics(EventRecordStatisticsReqVO reqVO);
 
+    /**
+     * 获取去重的事务类型列表
+     *
+     * @return 事务类型列表
+     */
+    List<String> getDistinctEventTypes();
+
 }

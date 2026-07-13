@@ -16,6 +16,8 @@ export interface CourseVO {
   viewCount?: number
   status?: string
   sortOrder?: number
+  courseTagId?: number
+  courseTagName?: string
   createTime?: string
 }
 
@@ -120,8 +122,13 @@ export const CourseApi = {
     return await request.download({ url: '/fabaosi/course/view-records/export', params: { courseId } })
   },
 
-  // 检测音频文件时长（秒）
+  // 检测音频/视频文件时长（秒）- 外部大文件可能需要较长时间，设置600秒（10分钟）最大超时
   detectAudioDuration: async (url: string): Promise<number> => {
-    return await request.get({ url: '/fabaosi/course/detect-audio-duration', params: { url } })
+    return await request.get({ url: '/fabaosi/course/detect-audio-duration', params: { url }, timeout: 600000 })
+  },
+
+  // 删除课程音频文件
+  deleteAudioFile: async (url: string): Promise<boolean> => {
+    return await request.delete({ url: '/fabaosi/course/delete-audio-file', params: { url } })
   }
 }

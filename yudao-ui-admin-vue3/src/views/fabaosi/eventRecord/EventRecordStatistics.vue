@@ -28,10 +28,10 @@
             class="!w-200px"
           >
             <el-option
-              v-for="dict in getStrDictOptions(DICT_TYPE.FABAOSI_EVENT_TYPE)"
-              :key="dict.value"
-              :label="dict.label"
-              :value="dict.value"
+              v-for="type in eventTypeList"
+              :key="type"
+              :label="type"
+              :value="type"
             />
           </el-select>
         </el-form-item>
@@ -106,8 +106,7 @@
 
 <script setup lang="ts" name="FabaosiEventRecordStatistics">
 import * as echarts from 'echarts'
-import { getEventRecordStatistics, exportEventRecordStatistics, EventRecordStatisticsVO } from '@/api/fabaosi/eventRecord'
-import { DICT_TYPE, getStrDictOptions } from '@/utils/dict'
+import { getEventRecordStatistics, exportEventRecordStatistics, getDistinctEventTypes, EventRecordStatisticsVO } from '@/api/fabaosi/eventRecord'
 import download from '@/utils/download'
 
 defineOptions({ name: 'FabaosiEventRecordStatistics' })
@@ -122,6 +121,7 @@ const queryFormRef = ref()
 const chartRef = ref<HTMLDivElement>()
 const chartType = ref<'bar' | 'line'>('bar')
 let chartInstance: echarts.ECharts | null = null
+const eventTypeList = ref<string[]>([])
 
 const queryParams = ref({
   startDate: undefined,
@@ -131,6 +131,15 @@ const queryParams = ref({
   tag: undefined,
   dimension: 'event_type'
 })
+
+/** 加载事务类型列表 */
+const loadEventTypes = async () => {
+  try {
+    eventTypeList.value = await getDistinctEventTypes()
+  } catch (e) {
+    eventTypeList.value = []
+  }
+}
 
 /** 查询统计数据 */
 const getStatistics = async () => {
@@ -257,6 +266,7 @@ watch(chartType, () => {
 /** 初始化 */
 onMounted(() => {
   getStatistics()
+  loadEventTypes()
 })
 
 /** 组件卸载时销毁图表 */

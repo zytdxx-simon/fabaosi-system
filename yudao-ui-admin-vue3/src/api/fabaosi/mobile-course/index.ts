@@ -50,6 +50,8 @@ export interface MobileCourseVO {
   viewCount?: number
   status?: string
   sortOrder?: number
+  courseTagId?: number
+  courseTagName?: string
   createTime?: string
 }
 
@@ -72,7 +74,7 @@ export const MobileCourseApi = {
 
   // 增加课程浏览人次
   incrementViewCount: async (id: number): Promise<boolean> => {
-    return await appRequest.put('/fabaosi/course/increment-view-count', null, { params: { id } })
+    return await appRequest.put('/fabaosi/course/increment-view-count', null, { params: { id }, timeout: 5000 })
   },
 
   // 创建课程浏览记录（进入页面时调用）
@@ -82,7 +84,7 @@ export const MobileCourseApi = {
     userName?: string
     userMobile?: string
   }): Promise<number> => {
-    return await appRequest.post('/fabaosi/course/view-record/create', null, { params })
+    return await appRequest.post('/fabaosi/course/view-record/create', null, { params, timeout: 5000 })
   },
 
   // 更新课程浏览记录（离开页面时调用）
@@ -90,5 +92,10 @@ export const MobileCourseApi = {
     return await appRequest.put('/fabaosi/course/view-record/update', null, { 
       params: { recordId, viewSeconds } 
     })
+  },
+
+  // 获取课程标签列表（按学修班）
+  getPublicTagList: async (trainingId: number): Promise<{ id: number; name: string; sort?: number }[]> => {
+    return await appRequest.get('/fabaosi/course-tag/public/list', { params: { trainingId } })
   }
 }

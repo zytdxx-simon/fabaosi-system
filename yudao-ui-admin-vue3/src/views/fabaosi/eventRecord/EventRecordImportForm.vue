@@ -90,7 +90,11 @@ const submitFormSuccess = (response: any) => {
     resetForm()
     return
   }
-  message.success('导入成功！')
+  if (response.data === false) {
+    message.warning('导入成功，但没有新增或更新任何记录（可能数据已存在或未勾选更新）')
+  } else {
+    message.success('导入成功！')
+  }
   formLoading.value = false
   dialogVisible.value = false
   emits('success')

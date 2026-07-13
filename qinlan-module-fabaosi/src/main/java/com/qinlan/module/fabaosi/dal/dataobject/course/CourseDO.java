@@ -94,4 +94,9 @@ public class CourseDO extends BaseDO {
      */
     private Integer sortOrder;
 
+    /**
+     * 课程标签ID
+     */
+    private Long courseTagId;
+
 }

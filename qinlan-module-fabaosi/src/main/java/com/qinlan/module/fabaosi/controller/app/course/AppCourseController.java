@@ -3,7 +3,9 @@ package com.qinlan.module.fabaosi.controller.app.course;
 import cn.iocoder.yudao.framework.common.pojo.CommonResult;
 import com.qinlan.module.fabaosi.controller.app.course.vo.AppCourseRespVO;
 import com.qinlan.module.fabaosi.dal.dataobject.course.CourseDO;
+import com.qinlan.module.fabaosi.dal.dataobject.course.CourseTagDO;
 import com.qinlan.module.fabaosi.dal.dataobject.training.TrainingDO;
+import com.qinlan.module.fabaosi.dal.mysql.course.CourseTagMapper;
 import com.qinlan.module.fabaosi.dal.mysql.training.TrainingMapper;
 import com.qinlan.module.fabaosi.service.course.CourseService;
 import io.swagger.v3.oas.annotations.Operation;
@@ -38,6 +40,9 @@ public class AppCourseController {
 
     @Resource
     private TrainingMapper trainingMapper;
+
+    @Resource
+    private CourseTagMapper courseTagMapper;
 
     @GetMapping("/public/list")
     @Operation(summary = "获取公开课程列表（无需登录，仅返回已启用的，支持按学修班过滤）")
@@ -115,12 +120,21 @@ public class AppCourseController {
         respVO.setStatus(course.getStatus());
         respVO.setSortOrder(course.getSortOrder());
         respVO.setCreateTime(course.getCreateTime());
+        respVO.setCourseTagId(course.getCourseTagId());
 
         // 查询学修班名称
         if (course.getTrainingId() != null) {
             TrainingDO training = trainingMapper.selectById(course.getTrainingId());
             if (training != null) {
                 respVO.setTrainingName(training.getTitle());
+            }
+        }
+
+        // 查询课程标签名称
+        if (course.getCourseTagId() != null) {
+            CourseTagDO tag = courseTagMapper.selectById(course.getCourseTagId());
+            if (tag != null) {
+                respVO.setCourseTagName(tag.getName());
             }
         }
 
@@ -131,7 +145,28 @@ public class AppCourseController {
         if (list == null || list.isEmpty()) {
             return Collections.emptyList();
         }
-        return list.stream().map(this::convertToRespVO).collect(Collectors.toList());
+        // 批量查询标签名称
+        java.util.Set<Long> tagIds = new java.util.HashSet<>();
+        for (CourseDO course : list) {
+            if (course.getCourseTagId() != null) {
+                tagIds.add(course.getCourseTagId());
+            }
+        }
+        java.util.Map<Long, String> tagNameMap = new java.util.HashMap<>();
+        if (!tagIds.isEmpty()) {
+            List<CourseTagDO> tags = courseTagMapper.selectBatchIds(tagIds);
+            for (CourseTagDO tag : tags) {
+                tagNameMap.put(tag.getId(), tag.getName());
+            }
+        }
+
+        return list.stream().map(course -> {
+            AppCourseRespVO vo = convertToRespVO(course);
+            if (course.getCourseTagId() != null && tagNameMap.containsKey(course.getCourseTagId())) {
+                vo.setCourseTagName(tagNameMap.get(course.getCourseTagId()));
+            }
+            return vo;
+        }).collect(Collectors.toList());
     }
 
     /**

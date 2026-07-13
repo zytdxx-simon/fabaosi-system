@@ -129,17 +129,37 @@ public class EventRecordServiceImpl implements EventRecordService {
     @Transactional(rollbackFor = Exception.class)
     public int importEventRecordList(List<EventRecordRespVO> list, Boolean updateSupport) {
         if (list == null || list.isEmpty()) {
+            log.warn("[importEventRecordList] 导入列表为空");
             return 0;
         }
         
+        log.info("[importEventRecordList] 开始导入，共 {} 条数据，updateSupport={}", list.size(), updateSupport);
+        
+        // 打印前3条数据的原始内容用于调试
+        for (int i = 0; i < Math.min(3, list.size()); i++) {
+            EventRecordRespVO vo = list.get(i);
+            log.info("[importEventRecordList] 第{}条数据: eventDate={}, weekday={}, weekNumber={}, eventType={}, content={}", 
+                    i + 1, vo.getEventDate(), vo.getWeekday(), vo.getWeekNumber(), vo.getEventType(), vo.getContent());
+        }
+        
         int count = 0;
+        int skipCount = 0;
+        int errorCount = 0;
         for (EventRecordRespVO respVO : list) {
             try {
+                // 解析日期字符串为 LocalDate
+                LocalDate eventDate = parseDate(respVO.getEventDate());
+                if (eventDate == null) {
+                    errorCount++;
+                    log.warn("[importEventRecordList] 日期解析失败: '{}'", respVO.getEventDate());
+                    continue;
+                }
+                
                 // 检查是否已存在（根据日期和事务类型判断）
                 EventRecordDO existingRecord = null;
-                if (respVO.getEventDate() != null && respVO.getEventType() != null) {
+                if (respVO.getEventType() != null) {
                     List<EventRecordDO> existingList = eventRecordMapper.selectList(
-                            EventRecordDO::getEventDate, respVO.getEventDate(),
+                            EventRecordDO::getEventDate, eventDate,
                             EventRecordDO::getEventType, respVO.getEventType()
                     );
                     if (!existingList.isEmpty()) {
@@ -159,11 +179,22 @@ public class EventRecordServiceImpl implements EventRecordService {
                         updateObj.setRemark(respVO.getRemark());
                         eventRecordMapper.updateById(updateObj);
                         count++;
+                    } else {
+                        skipCount++;
                     }
                 } else {
                     // 不存在，新增
                     EventRecordSaveReqVO saveReqVO = new EventRecordSaveReqVO();
-                    saveReqVO.setEventDate(respVO.getEventDate());
+                    saveReqVO.setEventDate(eventDate);
+                    saveReqVO.setWeekday(respVO.getWeekday());
+                    // weekNumber 从 String 转换为 Integer
+                    if (respVO.getWeekNumber() != null && !respVO.getWeekNumber().trim().isEmpty()) {
+                        try {
+                            saveReqVO.setWeekNumber(Integer.parseInt(respVO.getWeekNumber().trim()));
+                        } catch (NumberFormatException e) {
+                            log.warn("[importEventRecordList] weekNumber 转换失败: {}", respVO.getWeekNumber());
+                        }
+                    }
                     saveReqVO.setEventType(respVO.getEventType());
                     saveReqVO.setContent(respVO.getContent());
                     saveReqVO.setTags(respVO.getTags());
@@ -174,11 +205,60 @@ public class EventRecordServiceImpl implements EventRecordService {
                     count++;
                 }
             } catch (Exception e) {
-                log.warn("[importEventRecordList] 导入失败，数据: {}, 错误: {}", respVO, e.getMessage());
+                errorCount++;
+                log.warn("[importEventRecordList] 导入失败，数据: {}, 错误: {}", respVO, e.getMessage(), e);
             }
         }
         
+        log.info("[importEventRecordList] 导入完成，新增 {} 条，跳过 {} 条，失败 {} 条", count, skipCount, errorCount);
         return count;
+    }
+    
+    /**
+     * 解析日期字符串为 LocalDate
+     * 支持多种格式：yyyy-MM-dd, yyyy/MM/dd, yyyy年MM月dd日, Excel日期数字等
+     */
+    private LocalDate parseDate(String dateStr) {
+        if (dateStr == null || dateStr.trim().isEmpty()) {
+            return null;
+        }
+        dateStr = dateStr.trim();
+        
+        // 尝试判断是否为数字（Excel日期数字）
+        try {
+            double numValue = Double.parseDouble(dateStr);
+            // Excel 日期数字转换为 LocalDate（从 1899-12-30 开始计算）
+            return LocalDate.ofEpochDay((long) (numValue - 25569));
+        } catch (NumberFormatException e) {
+            // 不是数字，继续尝试日期格式
+        }
+        
+        // 尝试多种日期格式
+        java.time.format.DateTimeFormatter[] formatters = {
+                java.time.format.DateTimeFormatter.ofPattern("yyyy-MM-dd"),
+                java.time.format.DateTimeFormatter.ofPattern("yyyy/MM/dd"),
+                java.time.format.DateTimeFormatter.ofPattern("yyyy年MM月dd日"),
+                java.time.format.DateTimeFormatter.ofPattern("yyyy-M-d"),
+                java.time.format.DateTimeFormatter.ofPattern("yyyy/M/d"),
+                java.time.format.DateTimeFormatter.ISO_LOCAL_DATE
+        };
+        
+        for (java.time.format.DateTimeFormatter formatter : formatters) {
+            try {
+                return LocalDate.parse(dateStr, formatter);
+            } catch (Exception e) {
+                // 继续尝试下一个格式
+            }
+        }
+        
+        // 尝试解析为 LocalDateTime 然后取日期部分
+        try {
+            return java.time.LocalDateTime.parse(dateStr).toLocalDate();
+        } catch (Exception e) {
+            // 忽略
+        }
+        
+        return null;
     }
 
     @Override
@@ -239,6 +319,11 @@ public class EventRecordServiceImpl implements EventRecordService {
                 .collect(Collectors.toList());
         
         return result;
+    }
+
+    @Override
+    public List<String> getDistinctEventTypes() {
+        return eventRecordMapper.selectDistinctEventTypes();
     }
 
 }

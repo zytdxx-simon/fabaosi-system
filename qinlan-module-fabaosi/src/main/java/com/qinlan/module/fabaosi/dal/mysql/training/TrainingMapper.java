@@ -20,7 +20,6 @@ public interface TrainingMapper extends BaseMapperX<TrainingDO> {
                 .likeIfPresent(TrainingDO::getTitle, reqVO.getTitle())
                 .eqIfPresent(TrainingDO::getLevel, reqVO.getLevel())
                 .eqIfPresent(TrainingDO::getStatus, reqVO.getStatus())
-                .orderByAsc(TrainingDO::getSort)
-                .orderByDesc(TrainingDO::getId));
+                .orderByAsc(TrainingDO::getId));
     }
 }

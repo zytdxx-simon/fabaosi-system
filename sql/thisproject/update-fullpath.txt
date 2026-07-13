@@ -1,0 +1,30 @@
+-- 新增字段
+ALTER TABLE fabaosi_bed ADD COLUMN `full_path` varchar(500) DEFAULT NULL COMMENT '床位全路径' AFTER `gender`;
+
+-- 更新全路径
+UPDATE fabaosi_bed b
+LEFT JOIN fabaosi_room r    ON (b.parent_type = 'ROOM'  AND b.parent_id = r.id)
+LEFT JOIN fabaosi_unit u    ON (b.parent_type = 'UNIT'  AND b.parent_id = u.id)
+                           OR (b.parent_type = 'ROOM'  AND u.id = r.unit_id)
+LEFT JOIN fabaosi_building bld ON (b.parent_type = 'BUILDING' AND b.parent_id = bld.id)
+                               OR (b.parent_type IN ('UNIT','ROOM') AND bld.id = u.building_id)
+LEFT JOIN fabaosi_room_type rt ON rt.id = bld.room_type_id
+SET b.full_path = CASE b.parent_type
+    WHEN 'ROOM' THEN CONCAT(
+        IFNULL(rt.name,''), '/', IFNULL(bld.name,''), '/', IFNULL(u.name,''), '/', IFNULL(r.room_no,''), '/', b.bed_no,
+        CASE WHEN b.position IS NOT NULL AND b.position != 'DEFAULT' 
+             THEN CONCAT('/', CASE b.position WHEN 'UPPER' THEN '上铺' WHEN 'LOWER' THEN '下铺' WHEN 'MIDDLE' THEN '中铺' ELSE '' END)
+             ELSE '' END)
+    WHEN 'UNIT' THEN CONCAT(
+        IFNULL(rt.name,''), '/', IFNULL(bld.name,''), '/', IFNULL(u.name,''), '/', b.bed_no,
+        CASE WHEN b.position IS NOT NULL AND b.position != 'DEFAULT' 
+             THEN CONCAT('/', CASE b.position WHEN 'UPPER' THEN '上铺' WHEN 'LOWER' THEN '下铺' WHEN 'MIDDLE' THEN '中铺' ELSE '' END)
+             ELSE '' END)
+    WHEN 'BUILDING' THEN CONCAT(
+        IFNULL(rt.name,''), '/', IFNULL(bld.name,''), '/', b.bed_no,
+        CASE WHEN b.position IS NOT NULL AND b.position != 'DEFAULT' 
+             THEN CONCAT('/', CASE b.position WHEN 'UPPER' THEN '上铺' WHEN 'LOWER' THEN '下铺' WHEN 'MIDDLE' THEN '中铺' ELSE '' END)
+             ELSE '' END)
+    ELSE b.bed_no
+END
+WHERE b.deleted = 0;

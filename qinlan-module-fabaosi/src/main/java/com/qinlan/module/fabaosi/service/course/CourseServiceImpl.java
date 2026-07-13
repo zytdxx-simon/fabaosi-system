@@ -2,6 +2,7 @@ package com.qinlan.module.fabaosi.service.course;
 
 import cn.iocoder.yudao.framework.common.pojo.PageParam;
 import cn.iocoder.yudao.framework.common.pojo.PageResult;
+import cn.iocoder.yudao.module.infra.service.file.FileService;
 import com.qinlan.module.fabaosi.controller.admin.course.vo.CoursePageReqVO;
 import com.qinlan.module.fabaosi.controller.admin.course.vo.CourseSaveReqVO;
 import com.qinlan.module.fabaosi.dal.dataobject.course.CourseDO;
@@ -9,6 +10,7 @@ import com.qinlan.module.fabaosi.dal.dataobject.course.CourseViewRecordDO;
 import com.qinlan.module.fabaosi.dal.mysql.course.CourseMapper;
 import com.qinlan.module.fabaosi.dal.mysql.course.CourseViewRecordMapper;
 import com.qinlan.module.fabaosi.util.AudioDurationUtils;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 import org.springframework.validation.annotation.Validated;
 
@@ -24,6 +26,7 @@ import static com.qinlan.module.fabaosi.enums.ErrorCodeConstants.COURSE_NOT_EXIS
  *
  * @author fabaosi
  */
+@Slf4j
 @Service
 @Validated
 public class CourseServiceImpl implements CourseService {
@@ -34,8 +37,14 @@ public class CourseServiceImpl implements CourseService {
     @Resource
     private CourseViewRecordMapper courseViewRecordMapper;
 
+    @Resource
+    private FileService fileService;
+
     @Override
     public Long createCourse(CourseSaveReqVO createReqVO) {
+        log.info("[createCourse] 创建课程: courseType={}, audioFile={}, audioFile为空={}", 
+            createReqVO.getCourseType(), createReqVO.getAudioFile(), 
+            createReqVO.getAudioFile() == null || createReqVO.getAudioFile().isEmpty());
         CourseDO course = new CourseDO();
         course.setTitle(createReqVO.getTitle());
         course.setAuthor(createReqVO.getAuthor());
@@ -50,6 +59,7 @@ public class CourseServiceImpl implements CourseService {
         course.setViewCount(0);
         course.setStatus("ENABLE");
         course.setSortOrder(createReqVO.getSortOrder() != null ? createReqVO.getSortOrder() : 0);
+        course.setCourseTagId(createReqVO.getCourseTagId());
 
         courseMapper.insert(course);
         return course.getId();
@@ -57,6 +67,9 @@ public class CourseServiceImpl implements CourseService {
 
     @Override
     public void updateCourse(CourseSaveReqVO updateReqVO) {
+        log.info("[updateCourse] 更新课程: courseType={}, audioFile={}, audioFile为空={}", 
+            updateReqVO.getCourseType(), updateReqVO.getAudioFile(), 
+            updateReqVO.getAudioFile() == null || updateReqVO.getAudioFile().isEmpty());
         validateCourseExists(updateReqVO.getId());
 
         CourseDO updateObj = new CourseDO();
@@ -71,6 +84,7 @@ public class CourseServiceImpl implements CourseService {
         updateObj.setCourseDuration(resolveCourseDuration(updateReqVO));
         updateObj.setContent(updateReqVO.getContent());
         updateObj.setSortOrder(updateReqVO.getSortOrder());
+        updateObj.setCourseTagId(updateReqVO.getCourseTagId());
 
         courseMapper.updateById(updateObj);
     }
@@ -79,12 +93,60 @@ public class CourseServiceImpl implements CourseService {
      * 解析课程时长：音频类型课程自动通过 ffprobe 检测时长
      */
     private Integer resolveCourseDuration(CourseSaveReqVO reqVO) {
-        // 音频类型且有音频文件 → 后端自动检测时长
-        if ("AUDIO".equals(reqVO.getCourseType()) && reqVO.getAudioFile() != null && !reqVO.getAudioFile().isEmpty()) {
-            int detected = AudioDurationUtils.detectDurationSeconds(reqVO.getAudioFile());
-            if (detected > 0) {
-                return detected;
+        log.info("[resolveCourseDuration] 入口参数: courseType={}, audioFile={}, courseDuration={}", 
+            reqVO.getCourseType(), reqVO.getAudioFile(), reqVO.getCourseDuration());
+            
+        // 音频类型且有音频文件 → 后端自动检测时长（大小写不敏感）
+        String courseType = reqVO.getCourseType();
+        boolean isAudio = courseType != null && courseType.toUpperCase().equals("AUDIO");
+            
+        if (isAudio && reqVO.getAudioFile() != null && !reqVO.getAudioFile().isEmpty()) {
+            try {
+                String audioUrl = reqVO.getAudioFile();
+                Long configId = AudioDurationUtils.parseConfigId(audioUrl);
+                String filePath = AudioDurationUtils.parseFilePath(audioUrl);
+                log.info("[resolveCourseDuration] 解析结果: configId={}, filePath={}", configId, filePath);
+                
+                if (configId != null && filePath != null) {
+                    // 优先尝试：获取物理路径，直接传给 ffprobe（零拷贝，毫秒级）
+                    long t0 = System.currentTimeMillis();
+                    String physicalPath = fileService.getFilePath(configId, filePath);
+                    if (physicalPath != null) {
+                        log.info("[resolveCourseDuration] 本地文件路径: {}", physicalPath);
+                        int detected = AudioDurationUtils.detectDurationByPath(physicalPath);
+                        long t1 = System.currentTimeMillis();
+                        log.info("[resolveCourseDuration] 路径模式检测完成: {} 秒, 耗时: {}ms", detected, (t1 - t0));
+                        if (detected > 0) {
+                            return detected;
+                        }
+                    } else {
+                        // 非本地存储，降级为读取内容方式
+                        log.info("[resolveCourseDuration] 非本地存储，降级为内容读取模式");
+                        byte[] content = fileService.getFileContent(configId, filePath);
+                        long t1 = System.currentTimeMillis();
+                        log.info("[resolveCourseDuration] 文件读取完成, 大小: {} 字节, 耗时: {}ms", content.length, (t1 - t0));
+                        String ext = AudioDurationUtils.getFileExtension(audioUrl);
+                        int detected = AudioDurationUtils.detectDurationSeconds(content, ext);
+                        long t2 = System.currentTimeMillis();
+                        log.info("[resolveCourseDuration] 内容模式检测完成: {} 秒, 耗时: {}ms", detected, (t2 - t1));
+                        if (detected > 0) {
+                            return detected;
+                        }
+                    }
+                } else {
+                    // 外部 URL：通过 HTTP 下载检测
+                    log.info("[resolveCourseDuration] 外部 URL，开始下载检测");
+                    int detected = AudioDurationUtils.detectDurationFromUrl(audioUrl);
+                    log.info("[resolveCourseDuration] 外部 URL 检测完成: {} 秒", detected);
+                    if (detected > 0) {
+                        return detected;
+                    }
+                }
+            } catch (Exception e) {
+                log.error("[resolveCourseDuration] 检测音频时长异常", e);
             }
+        } else {
+            log.info("[resolveCourseDuration] 不满足检测条件，使用前端传入值: {}", reqVO.getCourseDuration());
         }
         // 其他情况使用前端传入的值
         return reqVO.getCourseDuration();

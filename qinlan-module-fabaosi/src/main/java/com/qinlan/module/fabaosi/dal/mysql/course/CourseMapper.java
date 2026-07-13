@@ -24,4 +24,9 @@ public interface CourseMapper extends BaseMapperX<CourseDO> {
                 .orderByAsc(CourseDO::getSortOrder)
                 .orderByDesc(CourseDO::getId));
     }
+
+    default Long selectCountByCourseTagId(Long courseTagId) {
+        return selectCount(new LambdaQueryWrapperX<CourseDO>()
+                .eq(CourseDO::getCourseTagId, courseTagId));
+    }
 }
