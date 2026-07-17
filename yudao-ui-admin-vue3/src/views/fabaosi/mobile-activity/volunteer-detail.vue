@@ -18,9 +18,6 @@
         <h1 class="hero-title">{{ recruitment.title }}</h1>
         <div class="hero-tags">
           <span v-if="recruitment.department" class="hero-tag dept">{{ recruitment.department }}</span>
-          <span v-if="recruitment.volunteerType" class="hero-tag type">
-            {{ volunteerTypeLabel }}
-          </span>
         </div>
       </section>
 
@@ -211,7 +208,7 @@
 </template>
 
 <script setup lang="ts">
-import { ref, onMounted, reactive, computed } from 'vue'
+import { ref, onMounted, reactive } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { showToast } from 'vant'
 import { MobileRecruitmentApi, type FormFieldVO, type FormDetailVO, type MobileVolunteerRecruitVO } from '@/api/fabaosi/mobile-recruitment'
@@ -257,27 +254,6 @@ const recruitment = ref<MobileVolunteerRecruitVO>({
   volunteerType: ''
 })
 
-// 招募类型→中文映射
-const volunteerTypeLabelMap: Record<string, string> = {
-  'RECEPTION': '接待',
-  'ACCOMMODATION': '安单',
-  'DISHWASHING': '洗碗',
-  'FOOD_SERVICE': '行堂',
-  'FLOWER_ARRANGEMENT': '插花',
-  'PHOTOGRAPHY': '摄影',
-  'EDITING': '编校',
-  'AUDIO_PROCESSING': '音频处理',
-  'VIDEO_PRODUCTION': '视频制作',
-  'CONFERENCE': '会务',
-  'EVENT_PLANNING': '活动策划'
-}
-
-// 招募类型标签（转换为中文）
-const volunteerTypeLabel = computed(() => {
-  const rawType = recruitment.value.volunteerType || ''
-  return volunteerTypeLabelMap[rawType] || rawType
-})
-
 // 报名表单弹层相关
 const applyVisible = ref(false)
 const applySubmitted = ref(false)
@@ -300,9 +276,31 @@ const goBack = () => {
 }
 
 // 格式化日期
-function formatDate(dateStr: string): string {
+function formatDate(dateStr: string | number): string {
   if (!dateStr) return ''
-  const date = new Date(dateStr)
+  // 数字时间戳直接解析
+  if (typeof dateStr === 'number') {
+    const date = new Date(dateStr)
+    if (isNaN(date.getTime())) return String(dateStr)
+    const y = date.getFullYear()
+    const m = String(date.getMonth() + 1).padStart(2, '0')
+    const d = String(date.getDate()).padStart(2, '0')
+    return `${y}-${m}-${d}`
+  }
+  // iOS Safari 兼容：将日期字符串转换为安全的解析格式
+  const str = String(dateStr).replace('T', ' ').replace(/-/g, '/')
+  const date = new Date(str)
+  if (isNaN(date.getTime())) {
+    // 对于 "yyyy-MM-dd" 或 "yyyy-MM-dd HH:mm:ss" 格式，手动解析
+    const parts = String(dateStr).split(/[-\s:]/)
+    const y = Number(parts[0])
+    const m = Number(parts[1])
+    const d = Number(parts[2])
+    if (!isNaN(y) && !isNaN(m) && !isNaN(d)) {
+      return `${y}-${String(m).padStart(2, '0')}-${String(d).padStart(2, '0')}`
+    }
+    return String(dateStr).split(' ')[0] || String(dateStr)
+  }
   const y = date.getFullYear()
   const m = String(date.getMonth() + 1).padStart(2, '0')
   const d = String(date.getDate()).padStart(2, '0')
@@ -521,9 +519,11 @@ onMounted(() => {
 
 <style scoped lang="scss">
 .mobile-volunteer-detail {
-  min-height: 100vh;
+  height: 100vh;
+  height: 100dvh;
   display: flex;
   flex-direction: column;
+  overflow: hidden;
   background: #fffdf8;
   color: #4d3324;
 }

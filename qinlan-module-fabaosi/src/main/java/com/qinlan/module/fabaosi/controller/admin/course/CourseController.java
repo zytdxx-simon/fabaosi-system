@@ -30,12 +30,14 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.validation.annotation.Validated;
 import org.springframework.web.bind.annotation.*;
+import org.springframework.web.context.request.async.DeferredResult;
 
 import javax.annotation.Resource;
 import javax.servlet.http.HttpServletResponse;
 import javax.validation.Valid;
 import java.io.IOException;
 import java.util.*;
+import java.util.concurrent.*;
 import java.util.stream.Collectors;
 
 import static cn.iocoder.yudao.framework.common.pojo.CommonResult.success;
@@ -47,6 +49,22 @@ import static cn.iocoder.yudao.framework.apilog.core.enums.OperateTypeEnum.EXPOR
 @Validated
 @Slf4j
 public class CourseController {
+
+    /** 音频检测线程池，用于支持可取消的异步检测任务 */
+    private static final ExecutorService detectExecutor = new ThreadPoolExecutor(
+            2, 4, 60L, TimeUnit.SECONDS,
+            new LinkedBlockingQueue<>(4),
+            new ThreadFactory() {
+                private int count = 0;
+                @Override
+                public Thread newThread(Runnable r) {
+                    Thread t = new Thread(r, "audio-detect-" + (++count));
+                    t.setDaemon(true);
+                    return t;
+                }
+            },
+            new ThreadPoolExecutor.CallerRunsPolicy()
+    );
 
     @Resource
     private CourseService courseService;
@@ -123,45 +141,22 @@ public class CourseController {
     @Operation(summary = "检测音频文件时长")
     @Parameter(name = "url", description = "音频文件URL", required = true)
     @PreAuthorize("@ss.hasPermission('fabaosi:course:query')")
-    public CommonResult<Integer> detectAudioDuration(@RequestParam("url") String url) {
-        // long tStart = System.currentTimeMillis();
-        // log.info("[detectAudioDuration] ① 入口, url={}", url);
+    public Object detectAudioDuration(@RequestParam("url") String url) {
         
-        // 从 URL 中解析 configId 和文件路径
         Long configId = AudioDurationUtils.parseConfigId(url);
         String filePath = AudioDurationUtils.parseFilePath(url);
-        // long tParse = System.currentTimeMillis();
-        // log.info("[detectAudioDuration] ② 解析完成, configId={}, filePath={}, 耗时={}ms", 
-        //     configId, filePath, (tParse - tStart));
         
         if (configId != null && filePath != null) {
-            // 本地文件：优先用物理路径直接检测（零拷贝）
+            // 本地文件：同步检测（毫秒级完成，无需异步）
             try {
-                // long t1 = System.currentTimeMillis();
                 String physicalPath = fileService.getFilePath(configId, filePath);
-                // long t2 = System.currentTimeMillis();
-                // log.info("[detectAudioDuration] ③ getFilePath完成, physicalPath={}, 耗时={}ms", 
-                //     physicalPath, (t2 - t1));
-                
                 if (physicalPath != null) {
                     int duration = AudioDurationUtils.detectDurationByPath(physicalPath);
-                    // long t3 = System.currentTimeMillis();
-                    // log.info("[detectAudioDuration] ④ detectDurationByPath完成, duration={}, 耗时={}ms, 总耗时={}ms", 
-                    //     duration, (t3 - t2), (t3 - tStart));
                     return success(duration);
                 } else {
-                    // 非本地存储，降级为读取内容方式
-                    // log.info("[detectAudioDuration] ③' 非本地存储，降级为内容读取模式");
-                    // long t2b = System.currentTimeMillis();
                     byte[] content = fileService.getFileContent(configId, filePath);
-                    // long t3b = System.currentTimeMillis();
-                    // log.info("[detectAudioDuration] ④' getFileContent完成, 大小={}字节, 耗时={}ms", 
-                    //     content.length, (t3b - t2b));
                     String ext = AudioDurationUtils.getFileExtension(url);
                     int duration = AudioDurationUtils.detectDurationSeconds(content, ext);
-                    // long t4b = System.currentTimeMillis();
-                    // log.info("[detectAudioDuration] ⑤' detectDurationSeconds完成, duration={}, 耗时={}ms, 总耗时={}ms", 
-                    //     duration, (t4b - t3b), (t4b - tStart));
                     return success(duration);
                 }
             } catch (Exception e) {
@@ -169,16 +164,38 @@ public class CourseController {
                 return success(0);
             }
         } else if (url.startsWith("http://") || url.startsWith("https://")) {
-            // 外部 URL：后端下载后再检测
-            // log.info("[detectAudioDuration] ③ 外部URL，开始下载检测");
-            // long t2 = System.currentTimeMillis();
-            int duration = AudioDurationUtils.detectDurationFromUrl(url);
-            // long t3 = System.currentTimeMillis();
-            // log.info("[detectAudioDuration] ④ 外部URL检测完成, duration={}, 耗时={}ms, 总耗时={}ms", 
-            //     duration, (t3 - t2), (t3 - tStart));
-            return success(duration);
+            // 外部 URL：使用 DeferredResult 异步执行，支持客户端断开时取消下载
+            DeferredResult<CommonResult<Integer>> deferredResult = new DeferredResult<>(600000L);
+            
+            Future<Integer> future = detectExecutor.submit(() -> AudioDurationUtils.detectDurationFromUrl(url));
+            
+            // 客户端断开连接时，取消下载任务并中断线程
+            deferredResult.onCompletion(() -> {
+                if (!future.isDone()) {
+                    future.cancel(true);
+                    log.info("[detectAudioDuration] 客户端断开，已取消下载: {}", url);
+                }
+            });
+            
+            // 在检测线程完成后，设置响应结果
+            detectExecutor.submit(() -> {
+                try {
+                    Integer duration = future.get();
+                    if (duration == -1) {
+                        deferredResult.setResult(CommonResult.error(400, "检测已取消"));
+                    } else {
+                        deferredResult.setResult(success(duration));
+                    }
+                } catch (CancellationException | InterruptedException e) {
+                    deferredResult.setResult(CommonResult.error(400, "检测已取消"));
+                } catch (ExecutionException e) {
+                    log.error("[detectAudioDuration] 外部URL检测异常: {}", url, e.getCause());
+                    deferredResult.setResult(success(0));
+                }
+            });
+            
+            return deferredResult;
         }
-        // log.info("[detectAudioDuration] 未匹配任何模式, 返回0, 总耗时={}ms", (System.currentTimeMillis() - tStart));
         return success(0);
     }
 

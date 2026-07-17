@@ -1,11 +1,18 @@
 package com.qinlan.module.fabaosi.controller.app.course;
 
 import cn.iocoder.yudao.framework.common.pojo.CommonResult;
+import cn.iocoder.yudao.framework.security.core.util.SecurityFrameworkUtils;
+import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.qinlan.module.fabaosi.controller.app.course.vo.AppCourseRespVO;
+import com.qinlan.module.fabaosi.controller.app.course.vo.MyCourseStatusRespVO;
 import com.qinlan.module.fabaosi.dal.dataobject.course.CourseDO;
+import com.qinlan.module.fabaosi.dal.dataobject.course.CourseStudyRecordDO;
 import com.qinlan.module.fabaosi.dal.dataobject.course.CourseTagDO;
+import com.qinlan.module.fabaosi.dal.dataobject.course.CourseViewRecordDO;
 import com.qinlan.module.fabaosi.dal.dataobject.training.TrainingDO;
+import com.qinlan.module.fabaosi.dal.mysql.course.CourseStudyRecordMapper;
 import com.qinlan.module.fabaosi.dal.mysql.course.CourseTagMapper;
+import com.qinlan.module.fabaosi.dal.mysql.course.CourseViewRecordMapper;
 import com.qinlan.module.fabaosi.dal.mysql.training.TrainingMapper;
 import com.qinlan.module.fabaosi.service.course.CourseService;
 import io.swagger.v3.oas.annotations.Operation;
@@ -17,8 +24,8 @@ import org.springframework.web.bind.annotation.*;
 import javax.annotation.Resource;
 import javax.annotation.security.PermitAll;
 import javax.servlet.http.HttpServletRequest;
-import java.util.Collections;
-import java.util.List;
+import java.time.LocalDateTime;
+import java.util.*;
 import java.util.stream.Collectors;
 
 import static cn.iocoder.yudao.framework.common.pojo.CommonResult.success;
@@ -43,6 +50,12 @@ public class AppCourseController {
 
     @Resource
     private CourseTagMapper courseTagMapper;
+
+    @Resource
+    private CourseStudyRecordMapper courseStudyRecordMapper;
+
+    @Resource
+    private CourseViewRecordMapper courseViewRecordMapper;
 
     @GetMapping("/public/list")
     @Operation(summary = "获取公开课程列表（无需登录，仅返回已启用的，支持按学修班过滤）")
@@ -167,6 +180,63 @@ public class AppCourseController {
             }
             return vo;
         }).collect(Collectors.toList());
+    }
+
+    @GetMapping("/my-course-status")
+    @Operation(summary = "获取我的课程学习状态（需要登录）")
+    @Parameter(name = "trainingId", description = "学修班ID")
+    public CommonResult<List<MyCourseStatusRespVO>> getMyCourseStatus(
+            @RequestParam(value = "trainingId", required = false) Long trainingId) {
+        Long userId = SecurityFrameworkUtils.getLoginUserId();
+        if (userId == null) {
+            return success(Collections.emptyList());
+        }
+
+        // 1. 查询当前用户所有打卡完成的课程ID
+        List<CourseStudyRecordDO> studyRecords = courseStudyRecordMapper.selectList(
+                new LambdaQueryWrapper<CourseStudyRecordDO>()
+                        .eq(CourseStudyRecordDO::getUserId, userId)
+                        .select(CourseStudyRecordDO::getCourseId));
+        Set<Long> completedCourseIds = studyRecords.stream()
+                .map(CourseStudyRecordDO::getCourseId)
+                .collect(Collectors.toSet());
+
+        // 2. 查询当前用户所有浏览记录，按课程ID分组取最近浏览时间
+        List<CourseViewRecordDO> viewRecords = courseViewRecordMapper.selectList(
+                new LambdaQueryWrapper<CourseViewRecordDO>()
+                        .eq(CourseViewRecordDO::getUserId, userId)
+                        .select(CourseViewRecordDO::getCourseId, CourseViewRecordDO::getEnterTime)
+                        .orderByDesc(CourseViewRecordDO::getEnterTime));
+        Map<Long, LocalDateTime> latestViewTimeMap = new HashMap<>();
+        for (CourseViewRecordDO record : viewRecords) {
+            latestViewTimeMap.putIfAbsent(record.getCourseId(), record.getEnterTime());
+        }
+
+        // 3. 查询当前学修班下所有已启用的课程
+        com.qinlan.module.fabaosi.controller.admin.course.vo.CoursePageReqVO pageReqVO =
+                new com.qinlan.module.fabaosi.controller.admin.course.vo.CoursePageReqVO();
+        pageReqVO.setPageNo(1);
+        pageReqVO.setPageSize(200);
+        pageReqVO.setTrainingId(trainingId);
+        pageReqVO.setStatus("ENABLE");
+        List<CourseDO> courses = courseService.getCoursePage(pageReqVO).getList();
+
+        // 4. 组装每个课程的状态
+        List<MyCourseStatusRespVO> result = new ArrayList<>();
+        for (CourseDO course : courses) {
+            MyCourseStatusRespVO vo = new MyCourseStatusRespVO();
+            vo.setCourseId(course.getId());
+            if (completedCourseIds.contains(course.getId())) {
+                vo.setStatus("COMPLETED");
+            } else if (latestViewTimeMap.containsKey(course.getId())) {
+                vo.setStatus("IN_PROGRESS");
+                vo.setLastViewTime(latestViewTimeMap.get(course.getId()));
+            } else {
+                vo.setStatus("NOT_STUDIED");
+            }
+            result.add(vo);
+        }
+        return success(result);
     }
 
     /**

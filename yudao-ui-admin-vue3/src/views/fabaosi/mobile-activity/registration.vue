@@ -307,10 +307,33 @@ onMounted(async () => {
   }
 })
 
-const formatDateTime = (value?: string) => {
+const formatDateTime = (value?: string | number) => {
   if (!value) return ''
-  const date = new Date(value)
-  if (Number.isNaN(date.getTime())) return value
+  // 数字时间戳直接解析
+  if (typeof value === 'number') {
+    const date = new Date(value)
+    if (isNaN(date.getTime())) return String(value)
+    const year = date.getFullYear()
+    const month = `${date.getMonth() + 1}`.padStart(2, '0')
+    const day = `${date.getDate()}`.padStart(2, '0')
+    const hours = `${date.getHours()}`.padStart(2, '0')
+    const minutes = `${date.getMinutes()}`.padStart(2, '0')
+    return `${year}年${month}月${day}日 ${hours}:${minutes}`
+  }
+  const str = String(value).replace('T', ' ').replace(/-/g, '/')
+  const date = new Date(str)
+  if (Number.isNaN(date.getTime())) {
+    const parts = String(value).split(/[-\s:]/)
+    const y = Number(parts[0])
+    const m = Number(parts[1])
+    const d = Number(parts[2])
+    const h = Number(parts[3] || '0')
+    const min = Number(parts[4] || '0')
+    if (!isNaN(y) && !isNaN(m) && !isNaN(d)) {
+      return `${y}年${String(m).padStart(2, '0')}月${String(d).padStart(2, '0')}日 ${String(h).padStart(2, '0')}:${String(min).padStart(2, '0')}`
+    }
+    return String(value).split(' ')[0] || String(value)
+  }
   const year = date.getFullYear()
   const month = `${date.getMonth() + 1}`.padStart(2, '0')
   const day = `${date.getDate()}`.padStart(2, '0')

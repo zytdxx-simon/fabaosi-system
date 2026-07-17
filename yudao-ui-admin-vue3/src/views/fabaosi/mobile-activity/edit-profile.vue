@@ -274,7 +274,7 @@ onMounted(async () => {
         birthdayStr = `${year}-${month}-${day}`
       }
       
-      const date = new Date(birthdayStr)
+      const date = new Date(String(birthdayStr).replace('T', ' ').replace(/-/g, '/'))
       if (!isNaN(date.getTime())) {
         currentDate.value = [
           String(date.getFullYear()),

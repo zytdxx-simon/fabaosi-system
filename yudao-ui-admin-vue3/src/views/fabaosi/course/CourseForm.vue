@@ -72,10 +72,10 @@
           </el-form-item>
         </el-col>
         <el-col :span="12">
-          <el-form-item label="所属学修班" prop="trainingId">
+          <el-form-item label="所属学修" prop="trainingId">
             <el-select
               v-model="formData.trainingId"
-              placeholder="请选择学修班"
+              placeholder="请选择学修"
               filterable
               :disabled="trainingLocked"
               class="!w-100%"
@@ -127,7 +127,7 @@
               placeholder="请输入音频文件URL地址，如 https://example.com/audio.mp3"
               clearable
               style="flex: 1;"
-              @blur="audioUrlInput && handleDetectAudioUrl()"
+              @blur="audioUrlInput && !audioUrlDetecting && handleDetectAudioUrl()"
             />
             <el-button
               type="primary"
@@ -140,14 +140,14 @@
           </div>
           <!-- 检测状态提示 -->
           <div v-if="audioUrlStatus" style="margin-top: 4px; font-size: 12px;">
-            <span v-if="audioUrlStatus === 'loading'" style="color: #409eff;">
-              正在检测音频URL是否可访问...
-            </span>
-            <span v-else-if="audioUrlStatus === 'success'" style="color: #67c23a;">
-              ✓ 音频URL有效，时长：{{ Math.floor((formData.courseDuration || 0) / 60) }}分{{ (formData.courseDuration || 0) % 60 }}秒
+            <span v-if="audioUrlStatus === 'success'" style="color: #67c23a;">
+              ✓ 音频URL有效，时长：{{ formatDuration(formData.courseDuration || 0) }}
             </span>
             <span v-else-if="audioUrlStatus === 'error'" style="color: #f56c6c;">
               ✗ {{ audioUrlErrorMsg }}
+            </span>
+            <span v-else-if="audioUrlStatus === 'cancelled'" style="color: #e6a23c;">
+              ⚠ 取消检测，请手动输入时长
             </span>
           </div>
           <div style="margin-top: 2px; font-size: 12px; color: #909399;">
@@ -170,7 +170,7 @@
           />
           <span class="unit-text">（秒）</span>
           <span v-if="formData.courseDuration && formData.courseDuration >= 60" class="ml-10px text-primary">
-            即 {{ Math.floor(formData.courseDuration / 60) }}分{{ formData.courseDuration % 60 }}秒
+            即 {{ formatDuration(formData.courseDuration) }}
           </span>
           <span v-else-if="formData.courseType === 'AUDIO' || formData.courseType === 'VIDEO'" class="text-gray-400 text-xs">
             上传{{ formData.courseType === 'AUDIO' ? '音频' : '视频' }}后自动计算
@@ -219,6 +219,18 @@
       <p style="margin-top: 16px; font-size: 16px; color: #303133;">正在上传中...</p>
       <p style="margin-top: 8px; font-size: 13px; color: #909399;">请稍候，上传完成后自动关闭</p>
     </div>
+  </el-dialog>
+
+  <!-- 网络音频时长检测弹窗 -->
+  <el-dialog v-model="detectDialogVisible" title="检测音频时长" width="360px" :close-on-click-modal="false" :show-close="false" align-center>
+    <div style="text-align: center; padding: 20px 0;">
+      <el-icon class="is-loading" :size="40" color="#409EFF"><Loading /></el-icon>
+      <p style="margin-top: 16px; font-size: 16px; color: #303133;">正在下载并检测网络音频时长...</p>
+      <p style="margin-top: 8px; font-size: 13px; color: #909399;">大文件可能需要较长时间，请耐心等待</p>
+    </div>
+    <template #footer>
+      <el-button @click="handleCancelDetect">取 消</el-button>
+    </template>
   </el-dialog>
 
   <!-- 课程标签管理弹层 -->
@@ -329,10 +341,25 @@ const audioSourceMode = ref<'upload' | 'url'>('upload')
 // 音频URL检测相关状态
 const audioUrlInput = ref('')
 const audioUrlDetecting = ref(false)
-const audioUrlStatus = ref<'loading' | 'success' | 'error' | ''>('')
+const audioUrlStatus = ref<'success' | 'error' | 'cancelled' | ''>('')
 const audioUrlErrorMsg = ref('')
+const detectDialogVisible = ref(false)
+const detectAbortController = ref<AbortController | null>(null)
 
 const courseTypeDicts = getStrDictOptions(DICT_TYPE.FABAOSI_COURSE_TYPE)
+
+/** 将秒数格式化为 x小时x分x秒 */
+const formatDuration = (seconds: number): string => {
+  if (!seconds || seconds <= 0) return '0秒'
+  const h = Math.floor(seconds / 3600)
+  const m = Math.floor((seconds % 3600) / 60)
+  const s = seconds % 60
+  let result = ''
+  if (h > 0) result += h + '小时'
+  if (m > 0) result += m + '分'
+  if (s > 0 || result === '') result += s + '秒'
+  return result
+}
 
 /**
  * 规范化音频URL：
@@ -373,7 +400,7 @@ const formData = ref<CourseVO>({
 const formRules = reactive({
   title: [{ required: true, message: '标题不能为空', trigger: 'blur' }],
   courseType: [{ required: true, message: '课程类型不能为空', trigger: 'change' }],
-  trainingId: [{ required: true, message: '所属学修班不能为空', trigger: 'change' }]
+  trainingId: [{ required: true, message: '所属学修不能为空', trigger: 'change' }]
 })
 
 const loadTrainingList = async () => {
@@ -542,6 +569,8 @@ const resetForm = () => {
   audioUrlStatus.value = ''
   audioUrlErrorMsg.value = ''
   audioUrlDetecting.value = false
+  detectDialogVisible.value = false
+  detectAbortController.value = null
   originalAudioFile.value = ''
 
   // 重置课程标签（不清空 allCourseTags，避免重新加载）
@@ -638,25 +667,43 @@ const handleDetectAudioUrl = async () => {
   }
 
   audioUrlDetecting.value = true
-  audioUrlStatus.value = 'loading'
+  audioUrlStatus.value = ''
   audioUrlErrorMsg.value = ''
+  detectDialogVisible.value = true
+
+  const controller = new AbortController()
+  detectAbortController.value = controller
 
   try {
     // 调用后端 ffprobe 检测时长
-    const duration = await CourseApi.detectAudioDuration(url)
+    const duration = await CourseApi.detectAudioDuration(url, controller.signal)
     if (duration && duration > 0) {
       formData.value.courseDuration = duration
       // 同时将URL填入audioFile字段，以便保存到后端
       formData.value.audioFile = url
       audioUrlStatus.value = 'success'
     } else {
-      throw new Error('INVALID_DURATION')
+      audioUrlStatus.value = 'error'
+      audioUrlErrorMsg.value = '无法识别音频时长，请手动输入'
     }
   } catch (e: any) {
-    audioUrlStatus.value = 'error'
-    audioUrlErrorMsg.value = '无法访问该URL或检测失败，请检查地址是否正确、网络是否畅通'
+    if (e?.code === 'ERR_CANCELED' || e?.name === 'CanceledError') {
+      audioUrlStatus.value = 'cancelled'
+    } else {
+      audioUrlStatus.value = 'error'
+      audioUrlErrorMsg.value = '无法访问该URL或检测失败，请检查地址是否正确、网络是否畅通'
+    }
   } finally {
     audioUrlDetecting.value = false
+    detectDialogVisible.value = false
+    detectAbortController.value = null
+  }
+}
+
+// 取消音频时长检测
+const handleCancelDetect = () => {
+  if (detectAbortController.value) {
+    detectAbortController.value.abort()
   }
 }
 

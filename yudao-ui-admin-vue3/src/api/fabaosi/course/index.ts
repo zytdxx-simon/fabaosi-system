@@ -63,6 +63,7 @@ export interface CoursePageReqVO {
   trainingId?: number
   courseType?: string
   status?: string
+  courseTagId?: number
 }
 
 // 课程管理 API
@@ -123,8 +124,8 @@ export const CourseApi = {
   },
 
   // 检测音频/视频文件时长（秒）- 外部大文件可能需要较长时间，设置600秒（10分钟）最大超时
-  detectAudioDuration: async (url: string): Promise<number> => {
-    return await request.get({ url: '/fabaosi/course/detect-audio-duration', params: { url }, timeout: 600000 })
+  detectAudioDuration: async (url: string, signal?: AbortSignal): Promise<number> => {
+    return await request.get({ url: '/fabaosi/course/detect-audio-duration', params: { url }, timeout: 600000, signal })
   },
 
   // 删除课程音频文件

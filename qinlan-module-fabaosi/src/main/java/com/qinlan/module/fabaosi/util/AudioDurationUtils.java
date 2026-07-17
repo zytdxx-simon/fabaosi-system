@@ -93,57 +93,44 @@ public class AudioDurationUtils {
     /**
      * 从外部 URL 下载音频文件并检测时长（秒）
      * <p>
-     * 适用于非本地文件系统的 URL（如 http://fqinf.weixiao51.com/mp3/xxx.mp3）
-     * 策略：先尝试 Range 请求下载文件头部（快速），若 ffprobe 无法检测则降级为完整下载
+     * 适用于非本地文件系统的 URL（如 OSS 链接等）
+     * 直接完整下载后使用 ffprobe 检测，确保 VBR 编码的音频能获取准确时长。
+     * 支持线程中断取消，取消时自动清理临时文件。
      * </p>
      *
      * @param audioUrl 外部音频文件的完整 URL
-     * @return 时长（秒），检测失败返回 0
+     * @return 时长（秒），检测失败返回 0，被取消返回 -1
      */
     public static int detectDurationFromUrl(String audioUrl) {
         if (audioUrl == null || audioUrl.isEmpty()) {
             return 0;
         }
         
-        // 第一步：尝试 Range 请求下载文件头部（5MB），快速检测
-        int duration = detectWithDurationRange(audioUrl, 5 * 1024 * 1024);
-        if (duration > 0) {
-            log.info("[detectDurationFromUrl] Range 请求检测成功: {} 秒", duration);
-            return duration;
-        }
-        
-        // 第二步：Range 请求失败，降级为完整下载
-        log.info("[detectDurationFromUrl] Range 请求检测失败，降级为完整下载");
+        log.info("[detectDurationFromUrl] 外部URL音频，开始完整下载检测: {}", audioUrl);
         return detectWithDurationRange(audioUrl, -1);
     }
 
     /**
-     * 使用 Range 请求或完整下载检测时长
+     * 下载音频文件并检测时长
      * @param audioUrl 音频 URL
-     * @param rangeBytes Range 大小（字节），-1 表示完整下载
-     * @return 时长（秒），检测失败返回 0
+     * @param rangeBytes 保留参数，当前固定为 -1（完整下载）
+     * @return 时长（秒），检测失败返回 0，被取消返回 -1
      */
     private static int detectWithDurationRange(String audioUrl, long rangeBytes) {
         File tempFile = null;
         HttpURLConnection conn = null;
         try {
             String ext = getFileExtension(audioUrl);
-            log.info("[detectDurationFromUrl] 下载外部音频文件: {}, Range={}", audioUrl, rangeBytes > 0 ? rangeBytes + "字节" : "完整");
+            log.info("[detectDurationFromUrl] 下载外部音频文件: {}", audioUrl);
 
             conn = (HttpURLConnection) new URL(audioUrl).openConnection();
             conn.setRequestMethod("GET");
             conn.setConnectTimeout(10000);
-            conn.setReadTimeout(120000); // 完整下载需要更长的超时时间
+            conn.setReadTimeout(120000);
             conn.setInstanceFollowRedirects(true);
             
-            // 设置 Range 请求头（如果 rangeBytes > 0）
-            if (rangeBytes > 0) {
-                conn.setRequestProperty("Range", "bytes=0-" + (rangeBytes - 1));
-            }
-            
             int responseCode = conn.getResponseCode();
-            // 206=部分内容 (Range 成功), 200=服务器不支持 Range 则返回全文
-            if (responseCode != 206 && responseCode != 200) {
+            if (responseCode != 200) {
                 log.warn("[detectDurationFromUrl] 下载失败, HTTP {}: {}", responseCode, audioUrl);
                 return 0;
             }
@@ -154,11 +141,19 @@ public class AudioDurationUtils {
                 byte[] buffer = new byte[8192];
                 int bytesRead;
                 while ((bytesRead = is.read(buffer)) != -1) {
+                    if (Thread.currentThread().isInterrupted()) {
+                        log.info("[detectDurationFromUrl] 检测到线程中断，停止下载");
+                        throw new InterruptedException("下载被取消");
+                    }
                     fos.write(buffer, 0, bytesRead);
                 }
             }
-            log.info("[detectDurationFromUrl] 下载完成, 大小: {} 字节, HTTP {}", tempFile.length(), responseCode);
+            log.info("[detectDurationFromUrl] 下载完成, 大小: {} 字节", tempFile.length());
             return runFfprobe(tempFile);
+        } catch (InterruptedException e) {
+            log.info("[detectDurationFromUrl] 下载被取消: {}", audioUrl);
+            Thread.currentThread().interrupt();
+            return -1;
         } catch (Exception e) {
             log.error("[detectDurationFromUrl] 检测外部音频时长失败: {}", audioUrl, e);
             return 0;
@@ -278,13 +273,13 @@ public class AudioDurationUtils {
         log.info("[runFfprobe] ffprobe 进程已启动, pid 等待中...");
 
         // 先等待进程结束（带超时），再读取输出，避免 readLine 无限阻塞
-        boolean finished = process.waitFor(30, java.util.concurrent.TimeUnit.SECONDS);
+        boolean finished = process.waitFor(60, java.util.concurrent.TimeUnit.SECONDS);
         long elapsed = System.currentTimeMillis() - startTime;
         log.info("[runFfprobe] ffprobe waitFor 返回, finished={}, 耗时={}ms", finished, elapsed);
 
         if (!finished) {
             process.destroyForcibly();
-            log.warn("[runFfprobe] ffprobe 执行超时(30s), 已强制终止");
+            log.warn("[runFfprobe] ffprobe 执行超时(60s), 已强制终止");
             return 0;
         }
 

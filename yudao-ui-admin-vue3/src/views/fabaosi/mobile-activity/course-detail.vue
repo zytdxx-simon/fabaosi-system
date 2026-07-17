@@ -196,6 +196,20 @@
             {{ checkingIn ? '提交中...' : '提交打卡' }}
           </button>
         </div>
+
+        <!-- 历史学习心得 -->
+        <div v-if="studyRecords.length > 0" class="study-records-history">
+          <div class="history-title">历史学习心得</div>
+          <div
+            v-for="record in studyRecords"
+            :key="record.id"
+            class="history-record-item"
+          >
+            <div class="history-record-time">{{ formatRecordTime(record.studyTime) }}</div>
+            <div v-if="record.studyNotes" class="history-record-notes">{{ record.studyNotes }}</div>
+            <div v-else class="history-record-notes history-record-empty">无心得内容</div>
+          </div>
+        </div>
       </div>
     </footer>
   </div>
@@ -205,7 +219,7 @@
 import { ref, onMounted, onUnmounted, computed } from 'vue'
 import { useRouter, useRoute } from 'vue-router'
 import { showNotify } from 'vant'
-import { MobileCourseApi, MobileCourseVO } from '@/api/fabaosi/mobile-course'
+import { MobileCourseApi, MobileCourseVO, StudyRecordVO } from '@/api/fabaosi/mobile-course'
 import { getMobileToken, checkAndRedirectToLogin, getCurrentUser } from '@/utils/mobile-auth'
 
 defineOptions({ name: 'MobileCourseDetail' })
@@ -218,6 +232,10 @@ const course = ref<MobileCourseVO>({ id: 0, title: '' })
 const checkingIn = ref(false)
 const checkinExpanded = ref(false)
 const studyNotes = ref('')
+
+// 历史学习心得
+const studyRecords = ref<StudyRecordVO[]>([])
+const loadingRecords = ref(false)
 const videoRef = ref<HTMLVideoElement | null>(null)
 const audioRef = ref<HTMLAudioElement | null>(null)
 
@@ -735,7 +753,56 @@ const toggleCheckin = () => {
   checkinExpanded.value = !checkinExpanded.value
   if (!checkinExpanded.value) {
     studyNotes.value = ''
+  } else {
+    // 展开时加载历史学习心得
+    loadStudyRecords()
   }
+}
+
+// 加载历史学习心得
+const loadStudyRecords = async () => {
+  if (!course.value.id) return
+  loadingRecords.value = true
+  try {
+    studyRecords.value = await MobileCourseApi.getMyStudyRecords(course.value.id)
+  } catch (error) {
+    // 静默处理
+  } finally {
+    loadingRecords.value = false
+  }
+}
+
+// 格式化学习记录时间
+const formatRecordTime = (time: string | number): string => {
+  if (!time) return ''
+  // 数字时间戳直接解析
+  if (typeof time === 'number') {
+    const date = new Date(time)
+    if (isNaN(date.getTime())) return String(time)
+    const month = String(date.getMonth() + 1).padStart(2, '0')
+    const day = String(date.getDate()).padStart(2, '0')
+    const hours = String(date.getHours()).padStart(2, '0')
+    const mins = String(date.getMinutes()).padStart(2, '0')
+    return `${month}-${day} ${hours}:${mins}`
+  }
+  const timeStr = String(time).replace('T', ' ').replace(/-/g, '/')
+  const date = new Date(timeStr)
+  if (isNaN(date.getTime())) {
+    const parts = String(time).split(/[-\s:]/)
+    const m = Number(parts[1])
+    const d = Number(parts[2])
+    const h = Number(parts[3] || '0')
+    const min = Number(parts[4] || '0')
+    if (!isNaN(m) && !isNaN(d)) {
+      return `${String(m).padStart(2, '0')}-${String(d).padStart(2, '0')} ${String(h).padStart(2, '0')}:${String(min).padStart(2, '0')}`
+    }
+    return String(time).split(' ')[0] || String(time)
+  }
+  const month = String(date.getMonth() + 1).padStart(2, '0')
+  const day = String(date.getDate()).padStart(2, '0')
+  const hours = String(date.getHours()).padStart(2, '0')
+  const mins = String(date.getMinutes()).padStart(2, '0')
+  return `${month}-${day} ${hours}:${mins}`
 }
 
 // 提交打卡
@@ -768,6 +835,8 @@ const handleCheckin = async () => {
       })
       checkinExpanded.value = false
       studyNotes.value = ''
+      // 刷新历史学习心得
+      loadStudyRecords()
     } else {
       showNotify({
         type: 'danger',
@@ -1584,5 +1653,44 @@ if (typeof window !== 'undefined') {
   &:active:not(:disabled) {
     transform: translateY(1px);
   }
+}
+
+// 历史学习心得
+.study-records-history {
+  margin-top: 14px;
+  padding-top: 12px;
+  border-top: 1px solid #efe6d8;
+}
+
+.history-title {
+  font-size: 13px;
+  font-weight: 600;
+  color: #8b775a;
+  margin-bottom: 10px;
+}
+
+.history-record-item {
+  padding: 10px 12px;
+  background: #faf7f2;
+  border-radius: 8px;
+  margin-bottom: 8px;
+}
+
+.history-record-time {
+  font-size: 12px;
+  color: #b0a08a;
+  margin-bottom: 4px;
+}
+
+.history-record-notes {
+  font-size: 13px;
+  color: #5c4a3a;
+  line-height: 1.6;
+  word-break: break-word;
+}
+
+.history-record-empty {
+  color: #c4b89e;
+  font-style: italic;
 }
 </style>

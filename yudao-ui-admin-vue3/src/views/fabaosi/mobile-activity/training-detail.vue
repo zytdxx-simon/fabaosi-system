@@ -37,7 +37,7 @@
             <span class="info-value">{{ course.duration }}</span>
           </div>
         </div>
-        <div v-if="course.schedule" class="info-item">
+        <!-- <div v-if="course.schedule" class="info-item">
           <van-icon name="calendar-o" class="info-icon" />
           <div class="info-content">
             <span class="info-label">学修周期</span>
@@ -50,7 +50,7 @@
             <span class="info-label">已报名</span>
             <span class="info-value">{{ course.currentParticipants || 0 }}/{{ formatParticipantLimit(course.maxParticipants) }}人</span>
           </div>
-        </div>
+        </div> -->
       </section>
 
       <!-- 详情内容区域 -->

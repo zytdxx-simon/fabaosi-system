@@ -1,28 +1,21 @@
-1. fabaosi_material_category.sql
-2.手动建立物资管理菜单
-3.手动新增“物资分类”菜单
- 'material-category', 'ep:box', 'fabaosi/materialCategory/index', 
-4.fabaosi_material_inbound.sql
-5.手动新增物资入库菜单
- 'material-inbound', 'ep:download', 'fabaosi/materialInbound/index',
- 6. fabaosi_warehouse.sql
- 7.手动新增库房管理菜单
- 'warehouse', 'ep:office-building', 'fabaosi/warehouse/index'
- 8.fabaosi_material_outbound.sql
- 9.手动新增出库管理菜单
-  'material-outbound', 'ep:upload', 'fabaosi/materialOutbound/index
-  10.
-  alter_material_inbound_dict.sql
-  11.alter_warehouse_type_dict.sql
-  12.fabaosi_material_info.sql
-  13.fabaosi_inventory_check.sql
-  14.手动新增库存盘点菜单
-    fabaosi/inventoryCheck/index
-15.
- alter_material_inbound_add_category_name
- 16.
- alter_material_outbound_add_purchase_price
- 17.alter_material_inbound_add_reversed.sql
- 18.create_material_inbound_change.sql
- 19. alter_material_outbound_add_warehouse_name
- 
+/dev/vdb1: LABEL="data" BLOCK_SIZE="512" UUID="7484F51984F4DF14" TYPE="ntfs" PARTUUID="6f40d2e5-01"
+/dev/vda2: UUID="7D11-7B64" BLOCK_SIZE="512" TYPE="vfat" PARTUUID="ce873721-9ec0-4cac-b259-abf2b4f9c8af"
+/dev/vda3: UUID="9d3ca6c5-87c5-4fe7-bdd0-92006f903232" BLOCK_SIZE="4096" TYPE="ext4" PARTUUID="97b0ebbf-22e6-47d9-a08a-23f2c33eba7f"
+/dev/loop1: TYPE="squashfs"
+/dev/loop2: TYPE="squashfs"
+/dev/loop0: TYPE="squashfs"
+/dev/vda1: PARTUUID="9500a400-8766-4182-a204-4060c7b490cf"
+
+
+
+UUID="7484F51984F4DF14"  /data  ntfs-3g  defaults,uid=1000,gid=1000  0 0
+
+
+echo 'export APT_LISTCHANGES_FRONTEND=none' >> /etc/profile
+echo 'export DEBIAN_FRONTEND=noninteractive' >> /etc/profile
+source /etc/profile
+
+
+echo "export JAVA_HOME=/usr/lib/jvm/java-8-openjdk-amd64" >> /etc/profile
+echo "export PATH=\$JAVA_HOME/bin:\$PATH" >> /etc/profile
+ALTER USER 'root'@'localhost' IDENTIFIED WITH mysql_native_password BY 'Zyt8051639';

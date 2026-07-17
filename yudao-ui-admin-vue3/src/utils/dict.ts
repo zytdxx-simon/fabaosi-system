@@ -123,6 +123,8 @@ export enum DICT_TYPE {
   FABAOSI_COURSE_TYPE = 'fabaosi_course_type',
   FABAOSI_MESSAGE_TYPE = 'fabaosi_message_type',
   FABAOSI_EVENT_TYPE = 'fabaosi_event_type',
+  FABAOSI_MATERIAL_UNIT = 'fabaosi_material_unit',
+  FABAOSI_WAREHOUSE_TYPE = 'fabaosi_warehouse_type',
 
   // ========== SYSTEM 模块 ==========
   SYSTEM_USER_SEX = 'system_user_sex',

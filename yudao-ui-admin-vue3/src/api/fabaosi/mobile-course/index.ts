@@ -61,6 +61,23 @@ export interface StudyRecordCreateVO {
   studyNotes?: string
 }
 
+// 我的课程状态
+export interface MyCourseStatusVO {
+  courseId: number
+  status: 'NOT_STUDIED' | 'IN_PROGRESS' | 'COMPLETED'
+  lastViewTime?: string
+}
+
+// 学习记录
+export interface StudyRecordVO {
+  id: number
+  courseId: number
+  userId: number
+  studyTime: string
+  studyNotes?: string
+  createTime?: string
+}
+
 export const MobileCourseApi = {
   // 获取课程列表（按学修班过滤）
   getPublicList: async (trainingId?: number): Promise<MobileCourseVO[]> => {
@@ -97,5 +114,15 @@ export const MobileCourseApi = {
   // 获取课程标签列表（按学修班）
   getPublicTagList: async (trainingId: number): Promise<{ id: number; name: string; sort?: number }[]> => {
     return await appRequest.get('/fabaosi/course-tag/public/list', { params: { trainingId } })
+  },
+
+  // 获取我的课程学习状态（需要登录）
+  getMyCourseStatus: async (trainingId?: number): Promise<MyCourseStatusVO[]> => {
+    return await appRequest.get('/fabaosi/course/my-course-status', { params: { trainingId } })
+  },
+
+  // 获取我的学习记录列表（按课程，需要登录）
+  getMyStudyRecords: async (courseId: number): Promise<StudyRecordVO[]> => {
+    return await appRequest.get('/fabaosi/course/study-record/my-list', { params: { courseId } })
   }
 }

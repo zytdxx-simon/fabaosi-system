@@ -52,6 +52,40 @@
       </div>
     </div>
 
+    <!-- 我的课程筛选栏 -->
+    <div v-if="Object.keys(myCourseStatusMap).length > 0" class="my-course-filter-bar">
+      <div class="tag-filter-scroll">
+        <div
+          class="tag-filter-item"
+          :class="{ active: myCourseFilter === null }"
+          @click="myCourseFilter = null"
+        >
+          全部
+        </div>
+        <div
+          class="tag-filter-item"
+          :class="{ active: myCourseFilter === 'NOT_STUDIED' }"
+          @click="myCourseFilter = 'NOT_STUDIED'"
+        >
+          未学习
+        </div>
+        <div
+          class="tag-filter-item"
+          :class="{ active: myCourseFilter === 'IN_PROGRESS' }"
+          @click="myCourseFilter = 'IN_PROGRESS'"
+        >
+          学习中
+        </div>
+        <div
+          class="tag-filter-item"
+          :class="{ active: myCourseFilter === 'COMPLETED' }"
+          @click="myCourseFilter = 'COMPLETED'"
+        >
+          打卡完成
+        </div>
+      </div>
+    </div>
+
     <!-- 课程列表 -->
     <div class="list-container">
       <van-pull-refresh v-model="refreshing" @refresh="onRefresh">
@@ -127,7 +161,7 @@
 <script setup lang="ts">
 import { computed, ref, onMounted, onActivated } from 'vue'
 import { useRouter, useRoute } from 'vue-router'
-import { MobileCourseApi, MobileCourseVO } from '@/api/fabaosi/mobile-course'
+import { MobileCourseApi, MobileCourseVO, MyCourseStatusVO } from '@/api/fabaosi/mobile-course'
 import MobileTabbar from './components/MobileTabbar.vue'
 import { checkAndRedirectToLogin } from '@/utils/mobile-auth'
 
@@ -154,6 +188,10 @@ interface CourseTag {
 const tagList = ref<CourseTag[]>([])
 const selectedTagId = ref<number | null>(null) // null 表示"全部"
 
+// 我的课程筛选
+const myCourseFilter = ref<string | null>(null) // null=全部, NOT_STUDIED=未学习, IN_PROGRESS=学习中, COMPLETED=打卡完成
+const myCourseStatusMap = ref<Record<number, MyCourseStatusVO>>({})
+
 // 获取学修班ID参数
 const trainingId = computed(() => {
   const tid = route.params.trainingId || route.query.trainingId
@@ -172,12 +210,30 @@ const displayList = computed(() => {
   return [...list.value]
 })
 
-// 搜索过滤：按标题或作者匹配
+// 搜索过滤 + 标签筛选 + 我的课程筛选
 const filteredDisplayList = computed(() => {
   let result = displayList.value
   // 标签筛选
   if (selectedTagId.value !== null) {
     result = result.filter(course => course.courseTagId === selectedTagId.value)
+  }
+  // 我的课程筛选
+  if (myCourseFilter.value !== null && Object.keys(myCourseStatusMap.value).length > 0) {
+    result = result.filter(course => {
+      const status = myCourseStatusMap.value[course.id]?.status
+      if (myCourseFilter.value === 'NOT_STUDIED') {
+        return !status || status === 'NOT_STUDIED'
+      }
+      return status === myCourseFilter.value
+    })
+    // 学习中按最近浏览时间降序排列
+    if (myCourseFilter.value === 'IN_PROGRESS') {
+      result.sort((a, b) => {
+        const timeA = String(myCourseStatusMap.value[a.id]?.lastViewTime || '')
+        const timeB = String(myCourseStatusMap.value[b.id]?.lastViewTime || '')
+        return timeB.localeCompare(timeA)
+      })
+    }
   }
   // 关键词搜索
   const keyword = searchKeyword.value.trim().toLowerCase()
@@ -201,6 +257,18 @@ onMounted(async () => {
     } catch (error) {
       console.error('加载课程标签失败:', error)
     }
+  }
+
+  // 加载我的课程学习状态（已登录时）
+  try {
+    const statusList = await MobileCourseApi.getMyCourseStatus(trainingId.value)
+    const map: Record<number, MyCourseStatusVO> = {}
+    for (const item of (statusList || [])) {
+      map[item.courseId] = item
+    }
+    myCourseStatusMap.value = map
+  } catch (error) {
+    // 未登录或接口异常时静默处理
   }
 
   if (!hasLoaded) {
@@ -411,6 +479,14 @@ const goToDetail = (id: number) => {
     background: #c4a97d;
     border-color: #c4a97d;
   }
+}
+
+// 我的课程筛选栏
+.my-course-filter-bar {
+  padding: 10px 14px;
+  background: #fffdf8;
+  border-bottom: 1px solid #efe6d8;
+  flex-shrink: 0;
 }
 
 // 列表容器

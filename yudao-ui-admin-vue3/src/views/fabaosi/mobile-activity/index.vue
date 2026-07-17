@@ -252,13 +252,32 @@ const formatParticipantLimit = (limit?: number): string => {
   return String(limit)
 }
 
-const formatTimeRange = (startTime?: string, endTime?: string): string => {
+const formatTimeRange = (startTime?: string | number, endTime?: string | number): string => {
   if (!startTime && !endTime) return '时间待定'
   
-  const formatDate = (dateStr?: string): string => {
+  const formatDate = (dateStr?: string | number): string => {
     if (!dateStr) return ''
-    const date = new Date(dateStr)
-    if (Number.isNaN(date.getTime())) return dateStr
+    // 数字时间戳直接解析
+    if (typeof dateStr === 'number') {
+      const date = new Date(dateStr)
+      if (isNaN(date.getTime())) return String(dateStr)
+      const year = date.getFullYear()
+      const month = `${date.getMonth() + 1}`.padStart(2, '0')
+      const day = `${date.getDate()}`.padStart(2, '0')
+      return `${year}年${month}月${day}日`
+    }
+    const str = String(dateStr).replace('T', ' ').replace(/-/g, '/')
+    const date = new Date(str)
+    if (Number.isNaN(date.getTime())) {
+      const parts = String(dateStr).split(/[-\s:]/)
+      const y = Number(parts[0])
+      const m = Number(parts[1])
+      const d = Number(parts[2])
+      if (!isNaN(y) && !isNaN(m) && !isNaN(d)) {
+        return `${y}年${String(m).padStart(2, '0')}月${String(d).padStart(2, '0')}日`
+      }
+      return String(dateStr).split(' ')[0] || String(dateStr)
+    }
     const year = date.getFullYear()
     const month = `${date.getMonth() + 1}`.padStart(2, '0')
     const day = `${date.getDate()}`.padStart(2, '0')

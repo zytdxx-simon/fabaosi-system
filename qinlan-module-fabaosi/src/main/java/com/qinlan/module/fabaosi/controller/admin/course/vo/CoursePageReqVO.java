@@ -24,4 +24,7 @@ public class CoursePageReqVO extends PageParam {
     @Schema(description = "状态", example = "ENABLE")
     private String status;
 
+    @Schema(description = "课程标签ID", example = "1")
+    private Long courseTagId;
+
 }

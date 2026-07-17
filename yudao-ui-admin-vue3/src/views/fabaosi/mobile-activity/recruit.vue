@@ -6,39 +6,12 @@
         <div class="hero-subtitle">发心护持 共建道场</div>
       </section>
 
-      <section class="tabs-section">
-        <van-tabs v-model:active="activeTab" class="recruit-tabs" :swipeable="false">
-          <van-tab title="寺院招聘" name="recruit" />
-          <van-tab title="志工招募" name="volunteer" />
-        </van-tabs>
-      </section>
-
+      <!-- 隐藏寺院招聘，仅保留志工招募 -->
       <section class="intro-block">
-        <p v-if="activeTab === 'recruit'">
-          法宝寺诚聘以下岗位，欢迎有志于护持佛教事业的同修加入。
-        </p>
-        <p v-else>
-          长期志工是寺院运转的重要力量，欢迎发心的善信报名参与。
-        </p>
+        <p>长期志工是寺院运转的重要力量，欢迎发心的善信报名参与。</p>
       </section>
 
-      <section v-if="activeTab === 'recruit'" class="list-section">
-        <article v-for="item in recruitJobs" :key="item.id" class="job-card" @click="goToDetail(item)">
-          <div class="job-head">
-            <div>
-              <h3 class="job-title">{{ item.title }}</h3>
-              <div class="job-tags">
-                <span v-for="tag in item.tags" :key="tag" class="job-tag">{{ tag }}</span>
-              </div>
-            </div>
-            <span class="salary-tag">{{ item.salary }}</span>
-          </div>
-
-          <p class="job-desc">{{ item.desc }}</p>
-        </article>
-      </section>
-
-      <section v-else class="list-section">
+      <section class="list-section">
         <article v-for="item in volunteerJobs" :key="item.id" class="job-card" @click="goToVolunteerDetail(item)">
           <div class="job-head">
             <div>
@@ -65,7 +38,7 @@
 </template>
 
 <script setup lang="ts">
-import { ref, onMounted, computed, watch } from 'vue'
+import { ref, onMounted, computed } from 'vue'
 import { useRouter } from 'vue-router'
 import { MobileRecruitmentApi, MobileRecruitmentVO, MobileVolunteerRecruitVO } from '@/api/fabaosi/mobile-recruitment'
 import MobileTabbar from './components/MobileTabbar.vue'
@@ -73,7 +46,8 @@ import MobileTabbar from './components/MobileTabbar.vue'
 defineOptions({ name: 'MobileRecruit' })
 
 const router = useRouter()
-const activeTab = ref<'recruit' | 'volunteer'>('recruit')
+// activeTab 保留但默认 volunteer（寺院招聘已隐藏）
+const activeTab = ref<'recruit' | 'volunteer'>('volunteer')
 const loading = ref(false)
 
 // 从数据库加载的招聘数据
@@ -112,9 +86,31 @@ function stripHtml(html: string): string {
 }
 
 // 格式化日期
-function formatDate(dateStr: string): string {
+function formatDate(dateStr: string | number): string {
   if (!dateStr) return ''
-  const date = new Date(dateStr)
+  // 数字时间戳直接解析
+  if (typeof dateStr === 'number') {
+    const date = new Date(dateStr)
+    if (isNaN(date.getTime())) return String(dateStr)
+    const y = date.getFullYear()
+    const m = String(date.getMonth() + 1).padStart(2, '0')
+    const d = String(date.getDate()).padStart(2, '0')
+    return `${y}-${m}-${d}`
+  }
+  // iOS Safari 兼容：将日期字符串转换为安全的解析格式
+  const str = String(dateStr).replace('T', ' ').replace(/-/g, '/')
+  const date = new Date(str)
+  if (isNaN(date.getTime())) {
+    // 对于 "yyyy-MM-dd" 或 "yyyy-MM-dd HH:mm:ss" 格式，手动解析
+    const parts = String(dateStr).split(/[-\s:]/)
+    const y = Number(parts[0])
+    const m = Number(parts[1])
+    const d = Number(parts[2])
+    if (!isNaN(y) && !isNaN(m) && !isNaN(d)) {
+      return `${y}-${String(m).padStart(2, '0')}-${String(d).padStart(2, '0')}`
+    }
+    return String(dateStr).split(' ')[0] || String(dateStr)
+  }
   const y = date.getFullYear()
   const m = String(date.getMonth() + 1).padStart(2, '0')
   const d = String(date.getDate()).padStart(2, '0')
@@ -158,25 +154,13 @@ const loadVolunteerData = async () => {
   }
 }
 
-// 切换tab时加载对应数据
-watch(activeTab, (tab) => {
-  if (tab === 'volunteer' && dbVolunteerJobs.value.length === 0) {
-    loadVolunteerData()
-  }
-})
-
-// 跳转到详情页(寺院招聘)
-const goToDetail = (item: { id: number }) => {
-  router.push(`/mobile/recruit/detail/${item.id}`)
-}
-
 // 点击志工招募跳转到志工详情页
 const goToVolunteerDetail = (item: { id: number }) => {
   router.push(`/mobile/recruit/volunteer-detail/${item.id}`)
 }
 
 onMounted(() => {
-  loadRecruitData()
+  loadVolunteerData()
 })
 </script>
 

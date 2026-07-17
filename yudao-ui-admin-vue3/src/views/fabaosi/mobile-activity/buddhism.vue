@@ -53,14 +53,34 @@ const goToActivityDetail = (id: number) => {
   router.push(`/mobile/buddhism/activity-detail/${id}`)
 }
 
-// 格式化日期
-const formatDate = (dateStr?: string) => {
+// 格式化日期（兼容数字时间戳和字符串，适配 iOS Safari）
+const formatDate = (dateStr?: string | number) => {
   if (!dateStr) return ''
-  const date = new Date(dateStr)
+  // 数字时间戳直接解析（所有浏览器兼容）
+  if (typeof dateStr === 'number') {
+    const date = new Date(dateStr)
+    if (isNaN(date.getTime())) return String(dateStr)
+    const year = date.getFullYear()
+    const month = String(date.getMonth() + 1).padStart(2, '0')
+    const day = String(date.getDate()).padStart(2, '0')
+    return `${year}-${month}-${day}`
+  }
+  const str = String(dateStr).replace('T', ' ').replace(/-/g, '/')
+  const date = new Date(str)
+  if (isNaN(date.getTime())) {
+    const parts = String(dateStr).split(/[-\s:]/)
+    const y = Number(parts[0])
+    const m = Number(parts[1])
+    const d = Number(parts[2])
+    if (!isNaN(y) && !isNaN(m) && !isNaN(d)) {
+      return `${y}-${String(m).padStart(2, '0')}-${String(d).padStart(2, '0')}`
+    }
+    return String(dateStr).split(' ')[0] || String(dateStr)
+  }
   const year = date.getFullYear()
   const month = String(date.getMonth() + 1).padStart(2, '0')
   const day = String(date.getDate()).padStart(2, '0')
-  return `${year}年${month}月${day}日`
+  return `${year}-${month}-${day}`
 }
 
 onMounted(loadList)

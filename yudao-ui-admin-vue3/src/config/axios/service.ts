@@ -241,6 +241,10 @@ service.interceptors.response.use(
     console.log('err' + error) // for debug
     let { message } = error
     const { t } = useI18n()
+    // 请求被主动取消（如用户点击取消按钮），不弹错误提示，静默传递到业务层处理
+    if (error.code === 'ERR_CANCELED') {
+      return Promise.reject(error)
+    }
     if (!error.response || message === 'Network Error' || error.code === 'ERR_NETWORK') {
       message = t('sys.api.errorMessage')
     } else if (message.includes('timeout') || error.code === 'ECONNABORTED') {

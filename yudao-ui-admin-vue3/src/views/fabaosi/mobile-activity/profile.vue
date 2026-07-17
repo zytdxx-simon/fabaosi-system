@@ -1387,10 +1387,29 @@ const viewFeedbackDetail = async (item: any) => {
   }
 }
 
-const formatDate = (dateStr?: string): string => {
+const formatDate = (dateStr?: string | number): string => {
   if (!dateStr) return ''
-  const date = new Date(dateStr)
-  if (Number.isNaN(date.getTime())) return dateStr
+  // 数字时间戳直接解析
+  if (typeof dateStr === 'number') {
+    const date = new Date(dateStr)
+    if (isNaN(date.getTime())) return String(dateStr)
+    const year = date.getFullYear()
+    const month = String(date.getMonth() + 1).padStart(2, '0')
+    const day = String(date.getDate()).padStart(2, '0')
+    return `${year}-${month}-${day}`
+  }
+  const str = String(dateStr).replace('T', ' ').replace(/-/g, '/')
+  const date = new Date(str)
+  if (Number.isNaN(date.getTime())) {
+    const parts = String(dateStr).split(/[-\s:]/)
+    const y = Number(parts[0])
+    const m = Number(parts[1])
+    const d = Number(parts[2])
+    if (!isNaN(y) && !isNaN(m) && !isNaN(d)) {
+      return `${y}-${String(m).padStart(2, '0')}-${String(d).padStart(2, '0')}`
+    }
+    return String(dateStr).split(' ')[0] || String(dateStr)
+  }
   const year = date.getFullYear()
   const month = String(date.getMonth() + 1).padStart(2, '0')
   const day = String(date.getDate()).padStart(2, '0')
@@ -1398,10 +1417,35 @@ const formatDate = (dateStr?: string): string => {
 }
 
 // 格式化时间为 YYYY-MM-DD HH:mm:ss 格式
-const formatDateTime = (dateStr?: string): string => {
+const formatDateTime = (dateStr?: string | number): string => {
   if (!dateStr) return ''
-  const date = new Date(dateStr)
-  if (Number.isNaN(date.getTime())) return dateStr
+  // 数字时间戳直接解析
+  if (typeof dateStr === 'number') {
+    const date = new Date(dateStr)
+    if (isNaN(date.getTime())) return String(dateStr)
+    const year = date.getFullYear()
+    const month = String(date.getMonth() + 1).padStart(2, '0')
+    const day = String(date.getDate()).padStart(2, '0')
+    const hours = String(date.getHours()).padStart(2, '0')
+    const minutes = String(date.getMinutes()).padStart(2, '0')
+    const seconds = String(date.getSeconds()).padStart(2, '0')
+    return `${year}-${month}-${day} ${hours}:${minutes}:${seconds}`
+  }
+  const str = String(dateStr).replace('T', ' ').replace(/-/g, '/')
+  const date = new Date(str)
+  if (Number.isNaN(date.getTime())) {
+    const parts = String(dateStr).split(/[-\s:]/)
+    const y = Number(parts[0])
+    const m = Number(parts[1])
+    const d = Number(parts[2])
+    const h = Number(parts[3] || '0')
+    const min = Number(parts[4] || '0')
+    const s = Number(parts[5] || '0')
+    if (!isNaN(y) && !isNaN(m) && !isNaN(d)) {
+      return `${y}-${String(m).padStart(2, '0')}-${String(d).padStart(2, '0')} ${String(h).padStart(2, '0')}:${String(min).padStart(2, '0')}:${String(s).padStart(2, '0')}`
+    }
+    return String(dateStr).split(' ')[0] || String(dateStr)
+  }
   const year = date.getFullYear()
   const month = String(date.getMonth() + 1).padStart(2, '0')
   const day = String(date.getDate()).padStart(2, '0')
@@ -1518,21 +1562,45 @@ const getStatusType = (status: string): string => {
   return map[status] || 'pending'
 }
 
-const formatTimeRange = (startTime?: string, endTime?: string): string => {
+const formatTimeRange = (startTime?: string | number, endTime?: string | number): string => {
   if (!startTime && !endTime) return ''
 
-  const formatDate = (dateStr?: string, omitYear = false): string => {
+  const formatDate = (dateStr?: string | number, omitYear = false): string => {
     if (!dateStr) return ''
-    const date = new Date(dateStr)
-    if (Number.isNaN(date.getTime())) return dateStr
+    // 数字时间戳直接解析
+    if (typeof dateStr === 'number') {
+      const date = new Date(dateStr)
+      if (isNaN(date.getTime())) return String(dateStr)
+      const year = date.getFullYear()
+      const month = date.getMonth() + 1
+      const day = date.getDate()
+      return omitYear ? `${month}月${day}日` : `${year}年${month}月${day}日`
+    }
+    const str = String(dateStr).replace('T', ' ').replace(/-/g, '/')
+    const date = new Date(str)
+    if (Number.isNaN(date.getTime())) {
+      const parts = String(dateStr).split(/[-\s:]/)
+      const y = Number(parts[0])
+      const m = Number(parts[1])
+      const d = Number(parts[2])
+      if (!isNaN(y) && !isNaN(m) && !isNaN(d)) {
+        return omitYear ? `${m}月${d}日` : `${y}年${m}月${d}日`
+      }
+      return String(dateStr).split(' ')[0] || String(dateStr)
+    }
     const year = date.getFullYear()
     const month = date.getMonth() + 1
     const day = date.getDate()
     return omitYear ? `${month}月${day}日` : `${year}年${month}月${day}日`
   }
 
-  const startDate = startTime ? new Date(startTime) : null
-  const endDate = endTime ? new Date(endTime) : null
+  const parseDate = (val?: string | number): Date | null => {
+    if (!val) return null
+    if (typeof val === 'number') return new Date(val)
+    return new Date(String(val).replace('T', ' ').replace(/-/g, '/'))
+  }
+  const startDate = parseDate(startTime)
+  const endDate = parseDate(endTime)
   const sameYear =
     startDate &&
     endDate &&

@@ -47,6 +47,26 @@
       </el-button>
     </div>
 
+    <!-- 课程标签筛选 -->
+    <div v-if="courseTagList.length > 0" class="tag-filter-bar">
+      <span
+        class="tag-item"
+        :class="{ active: selectedTagId === undefined }"
+        @click="selectTag(undefined)"
+      >
+        所有
+      </span>
+      <span
+        v-for="tag in courseTagList"
+        :key="tag.id"
+        class="tag-item"
+        :class="{ active: selectedTagId === tag.id }"
+        @click="selectTag(tag.id)"
+      >
+        {{ tag.name }}
+      </span>
+    </div>
+
     <el-table v-loading="loading" :data="list" :show-overflow-tooltip="true" :stripe="true" border>
       <el-table-column align="center" label="标题" prop="title" min-width="280" />
       <el-table-column align="center" label="封面" width="100">
@@ -62,7 +82,7 @@
         </template>
       </el-table-column>
       <!-- <el-table-column align="center" label="作者" prop="author" width="120" /> -->
-      <el-table-column align="center" label="所属学修班" prop="trainingName" min-width="120">
+      <el-table-column align="center" label="所属学修" prop="trainingName" min-width="120">
         <template #default="scope">
           <span v-if="scope.row.trainingName">{{ scope.row.trainingName }}</span>
           <span v-else class="text-gray-400">-</span>
@@ -119,6 +139,7 @@
 <script lang="ts" setup>
 import { dateFormatter } from '@/utils/formatTime'
 import { CourseApi, CourseVO } from '@/api/fabaosi/course'
+import { CourseTagApi, CourseTagVO } from '@/api/fabaosi/course-tag'
 import { TrainingApi, TrainingVO } from '@/api/fabaosi/training'
 import CourseForm from './CourseForm.vue'
 import StudyRecordsDialog from './StudyRecordsDialog.vue'
@@ -136,6 +157,8 @@ const total = ref(0)
 const queryFormRef = ref()
 const trainingList = ref<TrainingVO[]>([])
 const selectedTrainingId = ref<number | undefined>(undefined)
+const courseTagList = ref<CourseTagVO[]>([])
+const selectedTagId = ref<number | undefined>(undefined)
 
 const courseTypeDicts = getStrDictOptions(DICT_TYPE.FABAOSI_COURSE_TYPE)
 
@@ -145,8 +168,22 @@ const queryParams = reactive({
   title: undefined as string | undefined,
   trainingId: undefined as number | undefined,
   courseType: undefined as string | undefined,
-  status: undefined as string | undefined
+  status: undefined as string | undefined,
+  courseTagId: undefined as number | undefined
 })
+
+// 加载当前学修班的课程标签列表
+const loadCourseTags = async (trainingId: number | undefined) => {
+  if (!trainingId) {
+    courseTagList.value = []
+    return
+  }
+  try {
+    courseTagList.value = await CourseTagApi.getCourseTagList(trainingId)
+  } catch (e) {
+    courseTagList.value = []
+  }
+}
 
 // 加载学修班列表
 const loadTrainingList = async () => {
@@ -157,6 +194,7 @@ const loadTrainingList = async () => {
     if (trainingList.value.length > 0) {
       selectedTrainingId.value = trainingList.value[0].id
       queryParams.trainingId = trainingList.value[0].id
+      await loadCourseTags(trainingList.value[0].id)
     }
   } catch (e) {
     console.error('加载学修班列表失败:', e)
@@ -164,9 +202,21 @@ const loadTrainingList = async () => {
 }
 
 // 选择学修班
-const selectTraining = (id: number) => {
+const selectTraining = async (id: number) => {
   selectedTrainingId.value = id
   queryParams.trainingId = id
+  // 切换学修班时重置标签筛选
+  selectedTagId.value = undefined
+  queryParams.courseTagId = undefined
+  await loadCourseTags(id)
+  queryParams.pageNo = 1
+  getList()
+}
+
+// 选择课程标签筛选
+const selectTag = (tagId: number | undefined) => {
+  selectedTagId.value = tagId
+  queryParams.courseTagId = tagId
   queryParams.pageNo = 1
   getList()
 }
@@ -283,6 +333,35 @@ onMounted(async () => {
     background: #e1f3d8;
     color: #67c23a;
     border-color: #67c23a;
+  }
+}
+
+.tag-filter-bar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 12px;
+  padding: 8px 0;
+}
+
+.tag-item {
+  padding: 4px 12px;
+  border-radius: 12px;
+  font-size: 12px;
+  cursor: pointer;
+  background: #f0f2f5;
+  color: #606266;
+  border: 1px solid transparent;
+  transition: all 0.2s;
+
+  &:hover {
+    opacity: 0.8;
+  }
+
+  &.active {
+    background: #ecf5ff;
+    color: #409eff;
+    border-color: #409eff;
   }
 }
 </style>
