@@ -35,6 +35,7 @@ public class MaterialCategoryServiceImpl implements MaterialCategoryService {
         materialCategory.setDescription(createReqVO.getDescription());
         materialCategory.setSort(createReqVO.getSort());
         materialCategory.setStatus(createReqVO.getStatus());
+        materialCategory.setWarehouseId(createReqVO.getWarehouseId());
         materialCategoryMapper.insert(materialCategory);
 
         // 返回
@@ -53,6 +54,7 @@ public class MaterialCategoryServiceImpl implements MaterialCategoryService {
         updateObj.setDescription(updateReqVO.getDescription());
         updateObj.setSort(updateReqVO.getSort());
         updateObj.setStatus(updateReqVO.getStatus());
+        updateObj.setWarehouseId(updateReqVO.getWarehouseId());
         materialCategoryMapper.updateById(updateObj);
     }
 
@@ -93,6 +95,16 @@ public class MaterialCategoryServiceImpl implements MaterialCategoryService {
     @Override
     public List<MaterialCategoryDO> getMaterialCategoryListByParentId(Long parentId) {
         return materialCategoryMapper.selectListByParentId(parentId);
+    }
+
+    @Override
+    public List<MaterialCategoryDO> getWarehouseCategoryTree(Long warehouseId) {
+        return materialCategoryMapper.selectListByWarehouseId(warehouseId);
+    }
+
+    @Override
+    public List<MaterialCategoryDO> getWarehouseCategoryListByParentId(Long warehouseId, Long parentId) {
+        return materialCategoryMapper.selectListByWarehouseIdAndParentId(warehouseId, parentId);
     }
 
 }

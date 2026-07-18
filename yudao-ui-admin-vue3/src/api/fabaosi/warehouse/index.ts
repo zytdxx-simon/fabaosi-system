@@ -71,5 +71,10 @@ export const WarehouseApi = {
   // 删除库房
   deleteWarehouse: async (id: number) => {
     return await request.delete({ url: `/fabaosi/warehouse/delete?id=` + id })
+  },
+
+  // 获取库房简单列表（用于标签页筛选）
+  getWarehouseSimpleList: async () => {
+    return await request.get({ url: `/fabaosi/warehouse/simple-list` })
   }
 }

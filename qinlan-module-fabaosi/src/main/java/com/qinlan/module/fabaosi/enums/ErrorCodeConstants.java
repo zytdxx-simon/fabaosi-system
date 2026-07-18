@@ -141,4 +141,13 @@ public interface ErrorCodeConstants {
     ErrorCode INVENTORY_CHECK_STATUS_NOT_DRAFT = new ErrorCode(1_200_025_001, "只有草稿状态的盘点单才能操作");
     ErrorCode INVENTORY_CHECK_STATUS_NOT_CHECKED = new ErrorCode(1_200_025_002, "只有已盘点状态的盘点单才能审核");
 
+    // ========== Warehouse Asset 1-200-024-000 ==========
+    ErrorCode WAREHOUSE_ASSET_NOT_EXISTS = new ErrorCode(1_200_024_000, "库房资产不存在");
+    ErrorCode WAREHOUSE_ASSET_CATEGORY_NOT_EXISTS = new ErrorCode(1_200_024_001, "资产类别不存在");
+
+    // ========== Fixed Asset 1-200-026-000 ==========
+    ErrorCode FIXED_ASSET_NOT_EXISTS = new ErrorCode(1_200_026_000, "固定资产不存在");
+    ErrorCode FIXED_ASSET_DEPT_HAS_ASSETS = new ErrorCode(1_200_026_001, "该部门下存在固定资产，无法删除");
+    ErrorCode FIXED_ASSET_LOCATION_HAS_ASSETS = new ErrorCode(1_200_026_002, "该地点下存在固定资产，无法删除");
+
 }

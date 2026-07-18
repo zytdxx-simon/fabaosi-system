@@ -6,6 +6,7 @@ import com.qinlan.module.fabaosi.controller.admin.warehouse.vo.WarehousePageReqV
 import com.qinlan.module.fabaosi.controller.admin.warehouse.vo.WarehouseRespVO;
 import com.qinlan.module.fabaosi.controller.admin.warehouse.vo.WarehouseSaveReqVO;
 import com.qinlan.module.fabaosi.dal.dataobject.warehouse.WarehouseDO;
+import com.qinlan.module.fabaosi.dal.mysql.warehouse.WarehouseMapper;
 import com.qinlan.module.fabaosi.service.warehouse.WarehouseService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
@@ -16,6 +17,7 @@ import org.springframework.web.bind.annotation.*;
 
 import javax.annotation.Resource;
 import javax.validation.Valid;
+import java.util.List;
 
 import static cn.iocoder.yudao.framework.common.pojo.CommonResult.success;
 import static cn.iocoder.yudao.framework.common.util.object.BeanUtils.toBean;
@@ -28,6 +30,9 @@ public class WarehouseController {
 
     @Resource
     private WarehouseService warehouseService;
+
+    @Resource
+    private WarehouseMapper warehouseMapper;
 
     @PostMapping("/create")
     @Operation(summary = "创建库房")
@@ -68,6 +73,14 @@ public class WarehouseController {
     public CommonResult<PageResult<WarehouseRespVO>> getWarehousePage(@Valid WarehousePageReqVO pageReqVO) {
         PageResult<WarehouseDO> pageResult = warehouseService.getWarehousePage(pageReqVO);
         return success(toBean(pageResult, WarehouseRespVO.class));
+    }
+
+    @GetMapping("/simple-list")
+    @Operation(summary = "获得库房简单列表（用于标签页筛选）")
+    @PreAuthorize("@ss.hasPermission('fabaosi:warehouse:query')")
+    public CommonResult<List<WarehouseRespVO>> getWarehouseSimpleList() {
+        List<WarehouseDO> list = warehouseMapper.selectList();
+        return success(toBean(list, WarehouseRespVO.class));
     }
 
 }

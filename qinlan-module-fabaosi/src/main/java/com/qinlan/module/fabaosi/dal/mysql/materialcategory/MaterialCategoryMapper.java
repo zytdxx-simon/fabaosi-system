@@ -39,4 +39,33 @@ public interface MaterialCategoryMapper extends BaseMapperX<MaterialCategoryDO> 
                 .orderByAsc(MaterialCategoryDO::getSort));
     }
 
+    /**
+     * 按库房ID查询分类树形列表（仅该库房的专属分类）
+     */
+    default List<MaterialCategoryDO> selectListByWarehouseId(Long warehouseId) {
+        return selectList(new LambdaQueryWrapperX<MaterialCategoryDO>()
+                .eq(MaterialCategoryDO::getWarehouseId, warehouseId)
+                .orderByAsc(MaterialCategoryDO::getSort));
+    }
+
+    /**
+     * 按库房ID和父分类ID查询子分类列表
+     */
+    default List<MaterialCategoryDO> selectListByWarehouseIdAndParentId(Long warehouseId, Long parentId) {
+        return selectList(new LambdaQueryWrapperX<MaterialCategoryDO>()
+                .eq(MaterialCategoryDO::getWarehouseId, warehouseId)
+                .eq(parentId == null, MaterialCategoryDO::getParentId, null)
+                .eq(parentId != null, MaterialCategoryDO::getParentId, parentId)
+                .orderByAsc(MaterialCategoryDO::getSort));
+    }
+
+    /**
+     * 按库房ID和分类名称查询分类
+     */
+    default MaterialCategoryDO selectByWarehouseIdAndName(Long warehouseId, String name) {
+        return selectOne(new LambdaQueryWrapperX<MaterialCategoryDO>()
+                .eq(MaterialCategoryDO::getWarehouseId, warehouseId)
+                .eq(MaterialCategoryDO::getName, name));
+    }
+
 }

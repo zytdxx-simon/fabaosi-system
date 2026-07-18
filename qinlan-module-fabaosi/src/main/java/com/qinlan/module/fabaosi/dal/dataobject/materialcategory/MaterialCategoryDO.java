@@ -54,4 +54,9 @@ public class MaterialCategoryDO extends BaseDO {
      */
     private Integer status;
 
+    /**
+     * 所属库房ID（NULL=全局分类）
+     */
+    private Long warehouseId;
+
 }

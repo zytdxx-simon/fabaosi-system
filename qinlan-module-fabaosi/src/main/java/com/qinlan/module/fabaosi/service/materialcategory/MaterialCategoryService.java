@@ -68,4 +68,21 @@ public interface MaterialCategoryService {
      */
     List<MaterialCategoryDO> getMaterialCategoryListByParentId(Long parentId);
 
+    /**
+     * 获得指定库房的分类树形列表
+     *
+     * @param warehouseId 库房ID
+     * @return 树形分类列表
+     */
+    List<MaterialCategoryDO> getWarehouseCategoryTree(Long warehouseId);
+
+    /**
+     * 获得指定库房的子分类列表
+     *
+     * @param warehouseId 库房ID
+     * @param parentId 父分类编号
+     * @return 子分类列表
+     */
+    List<MaterialCategoryDO> getWarehouseCategoryListByParentId(Long warehouseId, Long parentId);
+
 }

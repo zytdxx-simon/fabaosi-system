@@ -96,6 +96,26 @@ public class MaterialCategoryController {
         return success(BeanUtils.toBean(list, MaterialCategoryRespVO.class));
     }
 
+    @GetMapping("/warehouse-tree")
+    @Operation(summary = "获得指定库房的分类树形列表")
+    @Parameter(name = "warehouseId", description = "库房ID", required = true)
+    @PreAuthorize("@ss.hasPermission('fabaosi:material-category:query')")
+    public CommonResult<List<MaterialCategoryRespVO>> getWarehouseCategoryTree(@RequestParam("warehouseId") Long warehouseId) {
+        List<MaterialCategoryDO> list = materialCategoryService.getWarehouseCategoryTree(warehouseId);
+        return success(buildTree(BeanUtils.toBean(list, MaterialCategoryRespVO.class)));
+    }
+
+    @GetMapping("/warehouse-list-by-parent")
+    @Operation(summary = "获得指定库房的子分类列表")
+    @PreAuthorize("@ss.hasPermission('fabaosi:material-category:query')")
+    public CommonResult<List<MaterialCategoryRespVO>> getWarehouseCategoryListByParent(
+            @RequestParam("warehouseId") Long warehouseId,
+            @Parameter(name = "parentId", description = "父分类编号（0或不传=根节点）") @RequestParam(required = false) Long parentId) {
+        List<MaterialCategoryDO> list = materialCategoryService.getWarehouseCategoryListByParentId(
+                warehouseId, parentId == null || parentId == 0 ? null : parentId);
+        return success(BeanUtils.toBean(list, MaterialCategoryRespVO.class));
+    }
+
     /**
      * 构建树形结构
      */

@@ -65,5 +65,15 @@ export const MaterialCategoryApi = {
   // 删除物资分类
   deleteMaterialCategory: async (id: number) => {
     return await request.delete({ url: `/fabaosi/material-category/delete?id=` + id })
+  },
+
+  // 查询指定库房的分类树形列表
+  getWarehouseCategoryTree: async (warehouseId: number) => {
+    return await request.get({ url: `/fabaosi/material-category/warehouse-tree`, params: { warehouseId } })
+  },
+
+  // 查询指定库房的子分类列表
+  getWarehouseCategoryListByParent: async (warehouseId: number, parentId?: number) => {
+    return await request.get({ url: `/fabaosi/material-category/warehouse-list-by-parent`, params: { warehouseId, parentId } })
   }
 }

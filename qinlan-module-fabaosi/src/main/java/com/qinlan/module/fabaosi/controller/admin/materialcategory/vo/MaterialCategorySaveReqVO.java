@@ -31,4 +31,7 @@ public class MaterialCategorySaveReqVO {
     @NotNull(message = "状态不能为空")
     private Integer status;
 
+    @Schema(description = "所属库房ID（不传或null=全局分类）", example = "1")
+    private Long warehouseId;
+
 }
