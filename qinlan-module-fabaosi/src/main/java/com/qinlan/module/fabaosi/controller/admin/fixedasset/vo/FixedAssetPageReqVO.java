@@ -29,4 +29,7 @@ public class FixedAssetPageReqVO extends PageParam {
     @Schema(description = "监管人", example = "李四")
     private String supervisor;
 
+    @Schema(description = "资产分类ID", example = "1")
+    private Long categoryId;
+
 }

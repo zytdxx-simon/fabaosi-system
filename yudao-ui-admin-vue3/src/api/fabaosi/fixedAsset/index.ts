@@ -4,6 +4,7 @@ import request from '@/config/axios'
 export interface FixedAssetVO {
   id: number
   deptId: number
+  deptName: string
   assetCode: string
   assetName: string
   specification: string
@@ -16,6 +17,8 @@ export interface FixedAssetVO {
   handoverDate: string
   supervisor: string
   remark: string
+  categoryId: number
+  categoryName: string
   createTime: string
 }
 
@@ -76,11 +79,18 @@ export const importFixedAsset = (deptId: number, file: File) => {
   return request.upload({ url: '/fabaosi/fixed-asset/import', data: formData })
 }
 
-/** 多Sheet导入固定资产（每个Sheet对应一个部门） */
+/** 多Sheet导入固定资产（每个Sheet对应一个部门）- 旧方法，暂不调用 */
 export const importFixedAssetMultiSheet = (file: File) => {
   const formData = new FormData()
   formData.append('file', file)
   return request.upload({ url: '/fabaosi/fixed-asset/import-multi', data: formData })
+}
+
+/** 单Sheet导入固定资产（新格式：含分类列）- 现在调用的是单sheet页面的导入方法 */
+export const importFixedAssetSingleSheet = (file: File) => {
+  const formData = new FormData()
+  formData.append('file', file)
+  return request.upload({ url: '/fabaosi/fixed-asset/import-single', data: formData })
 }
 
 /** 导出模板 */

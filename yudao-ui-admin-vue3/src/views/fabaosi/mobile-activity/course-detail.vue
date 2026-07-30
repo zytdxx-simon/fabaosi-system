@@ -47,6 +47,7 @@
               @ended="handleVideoEnded"
               @timeupdate="handleVideoTimeUpdate"
               @loadedmetadata="handleVideoLoadedMetadata"
+              @canplay="handleVideoCanPlay"
             >
               您的浏览器不支持视频播放
             </video>
@@ -60,6 +61,7 @@
             <div class="video-progress-section">
               <span class="video-time">{{ formatVideoTime(videoCurrentTime) }}</span>
               <div class="video-progress-bar" @click.stop="seekVideo">
+                <div class="video-buffered-bar" :style="{ width: `${videoBufferedPercent}%` }"></div>
                 <div class="video-progress-fill" :style="{ width: `${videoProgress}%` }">
                   <div class="video-progress-thumb"></div>
                 </div>
@@ -78,12 +80,13 @@
         <audio
           ref="audioRef"
           :src="resolvedAudioUrl"
-          preload="auto"
+          preload="metadata"
           @play="handleAudioPlay"
           @pause="handleAudioPause"
           @ended="handleAudioEnded"
           @timeupdate="handleAudioTimeUpdate"
           @loadedmetadata="handleAudioLoadedMetadata"
+          @canplay="handleAudioCanPlay"
           @ratechange="handleAudioRateChange"
           style="display: none;"
         >
@@ -103,6 +106,7 @@
               @mousedown="handleProgressDragStart"
               @touchstart.prevent="handleProgressDragStart"
             >
+              <div class="audio-buffered-bar" :style="{ width: `${audioBufferedPercent}%` }"></div>
               <div class="audio-progress-fill" :style="{ width: `${audioProgress}%` }">
                 <div class="progress-thumb"></div>
               </div>
@@ -185,6 +189,14 @@
       <div class="bottom-spacer"></div>
     </main>
 
+    <!-- 音/视频内容加载中弹层（参考合集点击加载样式） -->
+    <div v-if="mediaLoading" class="media-loading-overlay">
+      <div class="media-loading-content">
+        <van-loading type="spinner" color="#c4a97d" size="48" />
+        <span class="media-loading-text">内容加载中...</span>
+      </div>
+    </div>
+
     <!-- 底部固定打卡区域 -->
     <footer class="fixed-footer">
       <!-- 打卡按钮 -->
@@ -232,7 +244,7 @@
 </template>
 
 <script setup lang="ts">
-import { ref, onMounted, onUnmounted, computed } from 'vue'
+import { ref, onMounted, onUnmounted, computed, nextTick } from 'vue'
 import { useRouter, useRoute } from 'vue-router'
 import { showNotify } from 'vant'
 import { MobileCourseApi, MobileCourseVO, StudyRecordVO } from '@/api/fabaosi/mobile-course'
@@ -246,6 +258,10 @@ const route = useRoute()
 const loading = ref(false)
 const course = ref<MobileCourseVO>({ id: 0, title: '' })
 const checkingIn = ref(false)
+
+// 音/视频内容加载状态（课程加载完成后开启，加载完成后关闭）
+const mediaLoading = ref(false)
+let mediaLoadingTimer: number | null = null
 const checkinExpanded = ref(false)
 const studyNotes = ref('')
 
@@ -293,6 +309,12 @@ const videoProgress = computed(() => {
   if (videoDuration.value === 0) return 0
   return (videoCurrentTime.value / videoDuration.value) * 100
 })
+
+// 视频缓冲百分比（基于 buffered 属性）
+const videoBufferedPercent = ref(0)
+
+// 音频缓冲百分比（基于 buffered 属性）
+const audioBufferedPercent = ref(0)
 
 // 视频控制条显示控制
 const showVideoControls = ref(true)
@@ -534,6 +556,21 @@ const loadCourse = async () => {
   try {
     const data = await MobileCourseApi.getPublicDetail(id)
     course.value = data
+    // 立即用后端 ffprobe 检测的时长显示（不等 loadedmetadata 事件）
+    if (data.courseDuration && data.courseDuration > 0) {
+      duration.value = data.courseDuration
+      videoDuration.value = data.courseDuration
+    }
+    // 如果是音频或视频类型，开启加载弹层
+    if (data.courseType === 'AUDIO' || data.courseType === 'VIDEO') {
+      showMediaLoading()
+      // 主动触发媒体加载（preload="metadata" 只下载头部元数据，几KB即可触发 canplay）
+      if (data.courseType === 'AUDIO') {
+        nextTick(() => {
+          audioRef.value?.load()
+        })
+      }
+    }
   } catch (error) {
     showNotify({
       type: 'danger',
@@ -585,6 +622,8 @@ const handleVideoTimeUpdate = (e: Event) => {
   if (!videoDuration.value && video.duration) {
     videoDuration.value = video.duration
   }
+  // 更新缓冲百分比
+  updateVideoBuffer(video)
 }
 
 const handleVideoLoadedMetadata = (e: Event) => {
@@ -592,6 +631,33 @@ const handleVideoLoadedMetadata = (e: Event) => {
   if (video.duration && !isNaN(video.duration)) {
     videoDuration.value = video.duration
   }
+}
+
+// 视频可播放时关闭弹层（时长已确定、可拖动）
+const handleVideoCanPlay = () => {
+  hideMediaLoading()
+}
+
+// 开启音/视频加载弹层
+const showMediaLoading = () => {
+  mediaLoading.value = true
+  // 安全超时：8秒后强制关闭弹层（preload="metadata"下加载通常1-3秒完成）
+  if (mediaLoadingTimer) {
+    clearTimeout(mediaLoadingTimer)
+  }
+  mediaLoadingTimer = window.setTimeout(() => {
+    mediaLoading.value = false
+    mediaLoadingTimer = null
+  }, 8000)
+}
+
+// 关闭音/视频加载弹层
+const hideMediaLoading = () => {
+  if (mediaLoadingTimer) {
+    clearTimeout(mediaLoadingTimer)
+    mediaLoadingTimer = null
+  }
+  mediaLoading.value = false
 }
 
 // 切换视频播放/暂停
@@ -653,7 +719,7 @@ const formatVideoTime = (seconds: number): string => {
 // 跳转视频进度
 const seekVideo = (e: MouseEvent) => {
   const video = videoRef.value
-  if (!video || !videoDuration.value) return
+  if (!video || !videoDuration.value || video.readyState < 2) return
   
   // 操控后重新显示并重置计时器
   showVideoControls.value = true
@@ -667,7 +733,16 @@ const seekVideo = (e: MouseEvent) => {
   const clickX = e.clientX - rect.left
   const progress = clickX / rect.width
   
-  video.currentTime = progress * videoDuration.value
+  const targetTime = progress * videoDuration.value
+  // 检查目标位置是否可seek（服务器支持Range时整段可seek）
+  if (video.seekable.length > 0) {
+    const seekableEnd = video.seekable.end(video.seekable.length - 1)
+    if (targetTime <= seekableEnd) {
+      video.currentTime = targetTime
+    }
+  } else {
+    video.currentTime = targetTime
+  }
 }
 
 const handleAudioPlay = () => {
@@ -689,6 +764,8 @@ const handleAudioTimeUpdate = (e: Event) => {
   if (!duration.value && audio.duration) {
     duration.value = audio.duration
   }
+  // 更新缓冲百分比
+  updateAudioBuffer(audio)
 }
 
 const handleAudioLoadedMetadata = (e: Event) => {
@@ -698,6 +775,31 @@ const handleAudioLoadedMetadata = (e: Event) => {
     duration.value = course.value.courseDuration
   } else if (audio.duration && !isNaN(audio.duration) && isFinite(audio.duration)) {
     duration.value = audio.duration
+  }
+}
+
+// 音频可播放时关闭弹层（时长已确定、可拖动）
+const handleAudioCanPlay = () => {
+  hideMediaLoading()
+}
+
+// 更新视频缓冲百分比
+const updateVideoBuffer = (video: HTMLVideoElement) => {
+  if (!videoDuration.value || videoDuration.value <= 0) return
+  const buffered = video.buffered
+  if (buffered.length > 0) {
+    const bufferedEnd = buffered.end(buffered.length - 1)
+    videoBufferedPercent.value = Math.min((bufferedEnd / videoDuration.value) * 100, 100)
+  }
+}
+
+// 更新音频缓冲百分比
+const updateAudioBuffer = (audio: HTMLAudioElement) => {
+  if (!duration.value || duration.value <= 0) return
+  const buffered = audio.buffered
+  if (buffered.length > 0) {
+    const bufferedEnd = buffered.end(buffered.length - 1)
+    audioBufferedPercent.value = Math.min((bufferedEnd / duration.value) * 100, 100)
   }
 }
 
@@ -736,8 +838,17 @@ const getProgressFromEvent = (clientX: number): number => {
 
 const seekToProgress = (progress: number) => {
   const audio = audioRef.value
-  if (!audio) return
-  audio.currentTime = progress * duration.value
+  if (!audio || audio.readyState < 2) return
+  const targetTime = progress * duration.value
+  // 检查目标位置是否可seek（服务器支持Range时整段可seek）
+  if (audio.seekable.length > 0) {
+    const seekableEnd = audio.seekable.end(audio.seekable.length - 1)
+    if (targetTime <= seekableEnd) {
+      audio.currentTime = targetTime
+    }
+  } else {
+    audio.currentTime = targetTime
+  }
   currentTime.value = audio.currentTime
 }
 
@@ -921,9 +1032,15 @@ const closeSpeedMenuOnClickOutside = () => {
 onUnmounted(() => {
   stopStudyTimer()
   stopAutoSaveTimer()
-  
+
   // 清理视频控制条计时器
   clearVideoControlsHideTimer()
+
+  // 清理音/视频加载弹层定时器
+  if (mediaLoadingTimer) {
+    clearTimeout(mediaLoadingTimer)
+    mediaLoadingTimer = null
+  }
   
   // 移除倍速菜单外部点击监听
   document.removeEventListener('click', closeSpeedMenuOnClickOutside)
@@ -1001,6 +1118,38 @@ if (typeof window !== 'undefined') {
   display: flex;
   flex-direction: column;
   background-color: #f7f5f0;
+  position: relative;
+}
+
+// 音/视频内容加载中弹层（样式参考合集点击加载弹层）
+.media-loading-overlay {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  background: rgba(0, 0, 0, 0.35);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 20;
+}
+
+.media-loading-content {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 16px;
+  background: #fff;
+  border-radius: 16px;
+  padding: 32px 40px;
+  box-shadow: 0 8px 32px rgba(0, 0, 0, 0.15);
+}
+
+.media-loading-text {
+  font-size: 16px;
+  color: #3d3226;
+  font-weight: 500;
 }
 
 // 导航栏
@@ -1288,7 +1437,7 @@ if (typeof window !== 'undefined') {
   height: 6px;
   background: rgba(255, 255, 255, 0.3);
   border-radius: 3px;
-  overflow: visible;
+  overflow: hidden;
   cursor: pointer;
   position: relative;
   transition: height 0.2s;
@@ -1301,6 +1450,18 @@ if (typeof window !== 'undefined') {
     transform: translateY(-50%) scale(1.2);
     box-shadow: 0 2px 4px rgba(0, 0, 0, 0.3);
   }
+}
+
+// 视频缓冲区域（灰色，表示已下载到本地的部分）
+.video-buffered-bar {
+  position: absolute;
+  top: 0;
+  left: 0;
+  height: 100%;
+  background: rgba(255, 255, 255, 0.4);
+  border-radius: 3px;
+  transition: width 0.3s ease;
+  pointer-events: none;
 }
 
 .video-progress-fill {
@@ -1399,7 +1560,7 @@ if (typeof window !== 'undefined') {
   height: 6px;
   background: #e5d5b8;
   border-radius: 3px;
-  overflow: visible;
+  overflow: hidden;
   cursor: pointer;
   position: relative;
   box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.1);
@@ -1413,6 +1574,18 @@ if (typeof window !== 'undefined') {
     transform: translateY(-50%) scale(1.2);
     box-shadow: 0 2px 4px rgba(0, 0, 0, 0.2);
   }
+}
+
+// 音频缓冲区域（灰色，表示已下载到本地的部分）
+.audio-buffered-bar {
+  position: absolute;
+  top: 0;
+  left: 0;
+  height: 100%;
+  background: #c4b59a;
+  border-radius: 3px;
+  transition: width 0.3s ease;
+  pointer-events: none;
 }
 
 .audio-progress-fill {

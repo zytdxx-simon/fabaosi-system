@@ -153,4 +153,9 @@ public interface ErrorCodeConstants {
     ErrorCode FIXED_ASSET_DEPT_HAS_ASSETS = new ErrorCode(1_200_026_001, "该部门下存在固定资产，无法删除");
     ErrorCode FIXED_ASSET_LOCATION_HAS_ASSETS = new ErrorCode(1_200_026_002, "该地点下存在固定资产，无法删除");
 
+    // ========== Fixed Asset Category 1-200-027-000 ==========
+    ErrorCode FIXED_ASSET_CATEGORY_NOT_EXISTS = new ErrorCode(1_200_027_000, "固定资产分类不存在");
+    ErrorCode FIXED_ASSET_CATEGORY_EXISTS_CHILDREN = new ErrorCode(1_200_027_001, "存在子分类，无法删除");
+    ErrorCode FIXED_ASSET_CATEGORY_HAS_ASSETS = new ErrorCode(1_200_027_002, "该分类下存在固定资产，无法删除");
+
 }

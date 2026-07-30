@@ -17,6 +17,9 @@ public class WarehouseAssetRespVO {
     @Schema(description = "所属库房ID", requiredMode = Schema.RequiredMode.REQUIRED, example = "1")
     private Long warehouseId;
 
+    @Schema(description = "所在库房名称", example = "主库房")
+    private String warehouseName;
+
     @Schema(description = "资产类别ID", example = "1")
     private Long categoryId;
 

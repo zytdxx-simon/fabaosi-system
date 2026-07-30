@@ -90,8 +90,8 @@ public class FileTypeUtils {
         } else {
             response.setHeader("Content-Disposition", "attachment;filename=" + HttpUtils.encodeUtf8(filename));
         }
-        // 针对 video 的特殊处理，解决视频地址在移动端播放的兼容性问题
-        if (StrUtil.containsIgnoreCase(mineType, "video")) {
+        // 针对 video/audio 的特殊处理，解决移动端播放的兼容性问题
+        if (StrUtil.containsIgnoreCase(mineType, "video") || StrUtil.containsIgnoreCase(mineType, "audio")) {
             response.setHeader("Accept-Ranges", "bytes");
             response.setHeader("Content-Length", String.valueOf(content.length));
         }

@@ -51,4 +51,10 @@ public class FixedAssetSaveReqVO {
     @Schema(description = "备注", example = "备注说明")
     private String remark;
 
+    @Schema(description = "使用/保管地点ID", example = "1")
+    private Long locationId;
+
+    @Schema(description = "资产分类ID", example = "1")
+    private Long categoryId;
+
 }

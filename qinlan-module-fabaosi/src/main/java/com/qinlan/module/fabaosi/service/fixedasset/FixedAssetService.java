@@ -35,4 +35,10 @@ public interface FixedAssetService {
      */
     String importFixedAssetMultiSheet(MultipartFile file) throws Exception;
 
+    /**
+     * 单Sheet导入固定资产（新格式：含分类列）
+     * @return 导入结果摘要字符串
+     */
+    String importFixedAssetSingleSheet(MultipartFile file) throws Exception;
+
 }

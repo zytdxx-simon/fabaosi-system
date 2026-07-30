@@ -307,41 +307,6 @@
   </el-dialog>
 </template>
 
-<style scoped lang="scss">
-// 让弹窗内容区域允许溢出，日期选择面板才能正常显示在输入框下方
-:deep(.el-dialog__body) {
-  overflow: visible;
-}
-
-// 课程时长单位样式
-.unit-text {
-  font-size: 14px;
-  color: #606266;
-  white-space: nowrap;
-}
-
-// 封面图片上传样式（横向图片）
-.cover-upload {
-  :deep(.el-upload--picture-card) {
-    width: 100%;
-    max-width: 600px;
-    height: 200px;
-    border-radius: 8px;
-  }
-
-  :deep(.el-upload-list__item) {
-    width: 100%;
-    max-width: 600px;
-    height: 200px;
-    border-radius: 8px;
-  }
-
-  :deep(.el-upload-list__item-thumbnail) {
-    object-fit: cover;
-  }
-}
-</style>
-
 <script lang="ts" setup>
 import { CourseApi, CourseVO } from '@/api/fabaosi/course'
 import { CourseTagApi, CourseTagVO } from '@/api/fabaosi/course-tag'
@@ -1107,3 +1072,38 @@ const handleDeleteTag = async (id: number) => {
   }
 }
 </script>
+
+<style scoped lang="scss">
+// 让弹窗内容区域允许溢出，日期选择面板才能正常显示在输入框下方
+:deep(.el-dialog__body) {
+  overflow: visible;
+}
+
+// 课程时长单位样式
+.unit-text {
+  font-size: 14px;
+  color: #606266;
+  white-space: nowrap;
+}
+
+// 封面图片上传样式（横向图片）
+.cover-upload {
+  :deep(.el-upload--picture-card) {
+    width: 100%;
+    max-width: 600px;
+    height: 200px;
+    border-radius: 8px;
+  }
+
+  :deep(.el-upload-list__item) {
+    width: 100%;
+    max-width: 600px;
+    height: 200px;
+    border-radius: 8px;
+  }
+
+  :deep(.el-upload-list__item-thumbnail) {
+    object-fit: cover;
+  }
+}
+</style>

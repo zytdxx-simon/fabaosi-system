@@ -17,7 +17,7 @@
           v-model="searchKeyword"
           type="text"
           class="search-input"
-          placeholder="搜索课程标题、作者..."
+          placeholder="搜索课程标题..."
           @focus="searchFocused = true"
           @blur="searchFocused = false"
         />
@@ -87,13 +87,14 @@
     </div>
 
     <!-- 课程列表 -->
-    <div class="list-container">
+    <div ref="listContainerRef" class="list-container">
       <!-- 合集详情视图：独立的 van-list 支持分页滚动加载 -->
       <van-list
         v-if="activeCollection"
         v-model:loading="collectionLoading"
         :finished="collectionFinished"
-        finished-text="没有更多内容"
+        loading-text="加载中..."
+        finished-text="已达底部"
         @load="onCollectionLoad"
       >
         <div class="course-feed">
@@ -154,6 +155,28 @@
             description="该合集暂无课程"
             class="empty-state"
           />
+
+          <!-- 自定义加载状态提示 -->
+          <div
+            v-if="collectionCourses.length > 0"
+            class="list-status-hint"
+            :class="{
+              'is-loading': collectionLoading,
+              'is-finished': collectionFinished && !collectionLoading,
+              'is-more': !collectionLoading && !collectionFinished
+            }"
+          >
+            <template v-if="collectionLoading">
+              <van-loading type="circular" size="14" color="#a64d08" />
+              <span>加载中...</span>
+            </template>
+            <template v-else-if="collectionFinished">
+              <span>已达底部</span>
+            </template>
+            <template v-else>
+              <span>向上滑动加载更多</span>
+            </template>
+          </div>
         </div>
       </van-list>
 
@@ -162,7 +185,8 @@
         v-else
         v-model:loading="loading"
         :finished="finished"
-        finished-text="没有更多内容"
+        loading-text="加载中..."
+        finished-text="已达底部"
         @load="onLoad"
       >
           <div class="course-feed">
@@ -277,6 +301,28 @@
             :description="searchKeyword ? '未找到匹配的课程' : '暂无课程内容'"
             class="empty-state"
           />
+
+          <!-- 自定义加载状态提示：van-list 默认在"非loading且非finished"时无任何文字提示 -->
+          <div
+            v-if="filteredDisplayList.length > 0"
+            class="list-status-hint"
+            :class="{
+              'is-loading': loading,
+              'is-finished': finished && !loading,
+              'is-more': !loading && !finished
+            }"
+          >
+            <template v-if="loading">
+              <van-loading type="circular" size="14" color="#a64d08" />
+              <span>加载中...</span>
+            </template>
+            <template v-else-if="finished">
+              <span>已达底部</span>
+            </template>
+            <template v-else>
+              <span>向上滑动加载更多</span>
+            </template>
+          </div>
         </van-list>
 
       <!-- 合集内容加载中的弹层 -->
@@ -293,7 +339,7 @@
 </template>
 
 <script setup lang="ts">
-import { computed, ref, onMounted, onActivated } from 'vue'
+import { computed, ref, onMounted, onActivated, onUnmounted, watch, nextTick } from 'vue'
 import { useRouter, useRoute } from 'vue-router'
 import { MobileCourseApi, MobileCourseVO, MobileCollectionVO, MyCourseStatusVO } from '@/api/fabaosi/mobile-course'
 import MobileTabbar from './components/MobileTabbar.vue'
@@ -308,6 +354,7 @@ const loading = ref(false)
 const finished = ref(false)
 let hasLoaded = false
 let pageReady = false // 页面初始化完成标志，防止 van-list 在 onMounted 异步期间提前触发 onLoad
+let isFetching = false // 独立的并发控制标志，不依赖 van-list 的 v-model:loading
 const currentPage = ref(0)
 const noMoreData = ref(false)
 
@@ -327,6 +374,13 @@ const COLLECTION_PAGE_SIZE = 20
 // 搜索相关
 const searchKeyword = ref('')
 const searchFocused = ref(false)
+// 服务端搜索结果（当本地无匹配时，从数据库全量搜索）
+const serverSearchResults = ref<MobileCourseVO[]>([])
+const serverSearchLoading = ref(false)
+let searchDebounceTimer: number | null = null
+
+// 列表容器引用
+const listContainerRef = ref<HTMLElement | null>(null)
 
 // 课程标签筛选
 interface CourseTag {
@@ -386,15 +440,38 @@ const displayList = computed<MergedItem[]>(() => {
 
 // 搜索过滤 + 标签筛选 + 我的课程筛选
 const filteredDisplayList = computed(() => {
-  let result = displayList.value
-  // 标签筛选（合集和课程都按 courseTagId 过滤）
-  if (selectedTagId.value !== null) {
-    result = result.filter(item => item.courseTagId === selectedTagId.value)
+  const keyword = searchKeyword.value.trim().toLowerCase()
+  // 有搜索关键词时，以服务端搜索结果为基础（如果已有结果），否则用本地列表先做即时过滤
+  let baseList: MergedItem[]
+  if (keyword && serverSearchResults.value.length > 0) {
+    // 服务端已返回结果，用服务端数据（已按标题匹配），排除已在合集内的课程
+    const excludeIds = collectionCourseIds.value
+    baseList = serverSearchResults.value
+      .filter(c => !excludeIds.has(c.id))
+      .map(c => ({ ...c, _type: 'course' as const }))
+    // 合集也加到前面（符合搜索条件的合集）
+    const matchedCollections = collectionList.value
+      .filter(c => c.name && c.name.toLowerCase().includes(keyword))
+      .map(c => ({ ...c, _type: 'collection' as const }))
+    baseList = [...matchedCollections, ...baseList]
+  } else if (keyword) {
+    // 服务端还未返回，先用本地列表即时过滤（仅标题）
+    baseList = displayList.value.filter(item => {
+      if (item._type === 'collection') {
+        return item.name && item.name.toLowerCase().includes(keyword)
+      }
+      const course = item as MobileCourseVO & { _type: 'course' }
+      return course.title && course.title.toLowerCase().includes(keyword)
+    })
+  } else {
+    baseList = displayList.value
   }
-  // 我的课程筛选（仅对课程生效）
+
+  let result = baseList
+  // 我的课程筛选（仅对课程生效，纯客户端过滤）
   if (myCourseFilter.value !== null && Object.keys(myCourseStatusMap.value).length > 0) {
     result = result.filter(item => {
-      if (item._type === 'collection') return true // 合集不受我的课程筛选影响
+      if (item._type === 'collection') return true
       const course = item as MobileCourseVO & { _type: 'course' }
       const status = myCourseStatusMap.value[course.id]?.status
       if (myCourseFilter.value === 'NOT_STUDIED') {
@@ -402,7 +479,6 @@ const filteredDisplayList = computed(() => {
       }
       return status === myCourseFilter.value
     })
-    // 学习中按最近浏览时间降序排列（仅课程部分）
     if (myCourseFilter.value === 'IN_PROGRESS') {
       const collections = result.filter(i => i._type === 'collection')
       const courses = result.filter(i => i._type === 'course')
@@ -414,17 +490,7 @@ const filteredDisplayList = computed(() => {
       result = [...collections, ...courses]
     }
   }
-  // 关键词搜索
-  const keyword = searchKeyword.value.trim().toLowerCase()
-  if (!keyword) return result
-  return result.filter(item => {
-    if (item._type === 'collection') {
-      return (item.name && item.name.toLowerCase().includes(keyword))
-    }
-    const course = item as MobileCourseVO & { _type: 'course' }
-    return (course.title && course.title.toLowerCase().includes(keyword)) ||
-           (course.author && course.author.toLowerCase().includes(keyword))
-  })
+  return result
 })
 
 onMounted(async () => {
@@ -438,7 +504,7 @@ onMounted(async () => {
       const tags = await MobileCourseApi.getPublicTagList(trainingId.value)
       tagList.value = tags || []
     } catch (error) {
-      console.error('加载课程标签失败:', error)
+      console.error('[CourseList][onMounted] 加载课程标签失败:', error)
     }
   }
 
@@ -451,7 +517,7 @@ onMounted(async () => {
     }
     myCourseStatusMap.value = map
   } catch (error) {
-    console.error('[CourseList] 课程状态加载异常:', error)
+    console.error('[CourseList][onMounted] 课程状态加载异常:', error)
   }
 
   pageReady = true // 异步初始化完成，允许 onLoad 执行
@@ -460,9 +526,98 @@ onMounted(async () => {
   }
 })
 
-// 选择标签筛选
+// 监听搜索关键词变化，防抖后调用后端搜索
+watch(searchKeyword, (newVal) => {
+  // 清除之前的定时器
+  if (searchDebounceTimer) {
+    clearTimeout(searchDebounceTimer)
+  }
+  const keyword = (newVal || '').trim()
+  // 清空关键词时，清除服务端搜索结果
+  if (!keyword) {
+    serverSearchResults.value = []
+    serverSearchLoading.value = false
+    return
+  }
+  // 先检查本地是否有匹配结果（即时反馈）
+  // 延迟执行服务端搜索，优先响应用户输入
+  searchDebounceTimer = window.setTimeout(async () => {
+    // 再次检查关键词是否已变化（防止快速输入时的竞态）
+    const currentKeyword = searchKeyword.value.trim()
+    if (!currentKeyword || currentKeyword !== keyword) return
+    
+    serverSearchLoading.value = true
+    try {
+      const tagId = selectedTagId.value ?? undefined
+      const results = await MobileCourseApi.getPublicList(trainingId.value, 1, 200, currentKeyword, tagId)
+      serverSearchResults.value = results || []
+    } catch (error) {
+      console.error('服务端搜索失败:', error)
+      serverSearchResults.value = []
+    } finally {
+      serverSearchLoading.value = false
+    }
+  }, 300) // 300ms 防抖
+})
+
+// 请求序列号（防止快速切换标签时的脏数据写入）
+let loadRequestSeq = 0
+
+// 选择标签筛选（直接走后台查询，支持翻页）
 const selectTag = (tagId: number | null) => {
+  // 自增请求序列号，使所有在途请求失效，防止旧标签的脏数据写入
+  loadRequestSeq++
   selectedTagId.value = tagId
+  // 重置课程列表和分页状态，重新加载
+  list.value = []
+  currentPage.value = 0
+  noMoreData.value = false
+  finished.value = false
+  isFetching = false
+  loading.value = false // 解除 van-list 的 loading 锁定，允许 onLoad 重新触发
+  // 重新加载合集列表（合集也按标签过滤）
+  loadCollectionList()
+  // 等下一帧 Vue 完成状态同步后，触发课程列表重新加载，确保 van-list 内部 watcher 已感知到 reset
+  nextTick(() => {
+    onLoad()
+  })
+}
+
+// 加载合集列表（按当前学修班和标签过滤）
+const loadCollectionList = async () => {
+  const mySeq = loadRequestSeq
+  // 8 秒安全超时
+  let timeoutHandle: number | null = null
+  const timeoutPromise = new Promise<never>((_, reject) => {
+    timeoutHandle = window.setTimeout(() => {
+      reject(new Error('LOAD_TIMEOUT'))
+    }, 8000)
+  })
+  try {
+    const data = await Promise.race([
+      MobileCourseApi.getPublicCollectionList(trainingId.value, selectedTagId.value ?? undefined),
+      timeoutPromise
+    ])
+    if (timeoutHandle !== null) {
+      clearTimeout(timeoutHandle)
+      timeoutHandle = null
+    }
+    // 仅当未被新的请求失效时才写入
+    if (mySeq !== loadRequestSeq) {
+      return
+    }
+    collectionList.value = data || []
+  } catch (error) {
+    if (mySeq !== loadRequestSeq) {
+      return
+    }
+    if (error instanceof Error && error.message === 'LOAD_TIMEOUT') {
+      console.warn('[CourseList][loadCollectionList] 合集列表加载超时')
+    } else {
+      console.error('[CourseList][loadCollectionList] 加载合集列表失败:', error)
+    }
+    collectionList.value = []
+  }
 }
 
 const onLoad = async () => {
@@ -471,19 +626,47 @@ const onLoad = async () => {
     loading.value = false
     return
   }
-  // 防止并发调用
-  if (loading.value || finished.value) {
+  // 防止并发调用：用 isFetching 而非 loading.value
+  // 原因：van-list 通过 v-model:loading 在触发 @load 前已将 loading 设为 true
+  // 所以检查 loading.value 会永远为 true，导致翻页永远被跳过
+  if (isFetching || finished.value) {
     return
   }
+  isFetching = true
   loading.value = true
+  const mySeq = loadRequestSeq
+  const tagIdAtStart = selectedTagId.value
+
+  // 8 秒安全超时：避免后端慢/挂起时 loading 状态永远卡住
+  let timeoutHandle: number | null = null
+  const timeoutPromise = new Promise<never>((_, reject) => {
+    timeoutHandle = window.setTimeout(() => {
+      reject(new Error('LOAD_TIMEOUT'))
+    }, 8000)
+  })
 
   try {
     const nextPage = currentPage.value + 1
-    const courseData = await MobileCourseApi.getPublicList(trainingId.value, nextPage, 20)
+    const tagId = tagIdAtStart ?? undefined
+    const courseData = await Promise.race([
+      MobileCourseApi.getPublicList(trainingId.value, nextPage, 20, undefined, tagId),
+      timeoutPromise
+    ])
+    if (timeoutHandle !== null) {
+      clearTimeout(timeoutHandle)
+      timeoutHandle = null
+    }
+    // 已被新请求失效，丢弃数据
+    if (mySeq !== loadRequestSeq) {
+      return
+    }
     if (nextPage === 1) {
-      // 首屏：同时加载合集列表
-      const collectionData = await MobileCourseApi.getPublicCollectionList(trainingId.value)
-      collectionList.value = collectionData || []
+      // 首屏：同时加载合集列表（按当前标签过滤）
+      await loadCollectionList()
+    }
+    // 再次校验（loadCollectionList 内部也有校验，但保持防御性）
+    if (mySeq !== loadRequestSeq) {
+      return
     }
     const newCourses = courseData || []
     if (newCourses.length < 20) {
@@ -505,22 +688,48 @@ const onLoad = async () => {
     }
     hasLoaded = true
   } catch (error) {
-    console.error('加载课程列表失败:', error)
+    if (mySeq !== loadRequestSeq) {
+      return // 已失效，丢弃
+    }
+    if (error instanceof Error && error.message === 'LOAD_TIMEOUT') {
+      console.warn('[CourseList][onLoad] 课程列表加载超时，停止翻页')
+    } else {
+      console.error('[CourseList][onLoad] 加载课程列表失败:', error)
+    }
+    noMoreData.value = true
     finished.value = true
   } finally {
-    loading.value = false
+    // 重置内部并发标志
+    isFetching = false
+    // 通知 van-list 加载完成（van-list 检测到 loading=false 后会自动检查是否需要触发下一页）
+    if (mySeq === loadRequestSeq) {
+      loading.value = false
+    }
   }
 }
 
 onActivated(() => {
   if (hasLoaded && pageReady) {
+    loadRequestSeq++ // 失效之前页面的在途请求
     list.value = []
     collectionList.value = []
     finished.value = false
     hasLoaded = false
     currentPage.value = 0
     noMoreData.value = false
-    onLoad()
+    isFetching = false
+    loading.value = false
+    // 等 van-list 内部状态同步后再触发加载
+    nextTick(() => {
+      onLoad()
+    })
+  }
+})
+
+onUnmounted(() => {
+  if (searchDebounceTimer) {
+    clearTimeout(searchDebounceTimer)
+    searchDebounceTimer = null
   }
 })
 
@@ -531,18 +740,36 @@ const onCollectionLoad = async () => {
     return
   }
   collectionLoading.value = true
+  // 8 秒安全超时
+  let timeoutHandle: number | null = null
+  const timeoutPromise = new Promise<never>((_, reject) => {
+    timeoutHandle = window.setTimeout(() => {
+      reject(new Error('LOAD_TIMEOUT'))
+    }, 8000)
+  })
   try {
     const nextPage = (collectionCourses.value.length / COLLECTION_PAGE_SIZE) + 1
-    const data = await MobileCourseApi.getCollectionCourses(
-      activeCollection.value.id, Math.ceil(nextPage), COLLECTION_PAGE_SIZE
-    )
+    const data = await Promise.race([
+      MobileCourseApi.getCollectionCourses(
+        activeCollection.value.id, Math.ceil(nextPage), COLLECTION_PAGE_SIZE
+      ),
+      timeoutPromise
+    ])
+    if (timeoutHandle !== null) {
+      clearTimeout(timeoutHandle)
+      timeoutHandle = null
+    }
     const newCourses = data || []
     collectionCourses.value.push(...newCourses)
     if (newCourses.length < COLLECTION_PAGE_SIZE) {
       collectionFinished.value = true
     }
   } catch (error) {
-    console.error('加载合集课程失败:', error)
+    if (error instanceof Error && error.message === 'LOAD_TIMEOUT') {
+      console.warn('[CourseList][onCollectionLoad] 合集课程加载超时')
+    } else {
+      console.error('[CourseList][onCollectionLoad] 加载合集课程失败:', error)
+    }
     collectionFinished.value = true
   } finally {
     collectionLoading.value = false
@@ -757,9 +984,64 @@ const backFromCollection = () => {
 // 列表容器
 .list-container {
   flex: 1;
+  min-height: 0; // Flex 子元素必须设置，否则 overflow 不生效
   overflow-y: auto;
-  padding: 12px;
+  overflow-x: hidden;
+  -webkit-overflow-scrolling: touch; // iOS 平滑滚动
+  padding: 12px 12px 110px; // 底部留 110px = Tabbar 59px + 提示文字高度(约 42px) + 缓冲，避免被底部 Tabbar 遮挡
   position: relative;
+}
+
+// 底部哨兵：1px 高度，跟随内容滚动，IntersectionObserver 监听其是否进入视口
+.load-sentinel {
+  width: 100%;
+  height: 1px;
+  pointer-events: none;
+}
+
+// 隐藏 van-list 自带的底部状态文字（已用自定义 .list-status-hint 替代）
+.list-container :deep(.van-list__finished-text),
+.list-container :deep(.van-list__loading) {
+  display: none !important;
+}
+
+// 列表底部加载状态提示（替代 van-list 默认文字提示）
+.list-status-hint {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 16px 0 8px;
+  font-size: 13px;
+  color: #a8987a;
+  text-align: center;
+  user-select: none;
+
+  &.is-loading {
+    color: #a64d08;
+  }
+
+  &.is-finished {
+    color: #c4b89e;
+
+    &::before,
+    &::after {
+      content: '—';
+      margin: 0 8px;
+      color: #ddd0bb;
+    }
+  }
+
+  &.is-more {
+    color: #8b775a;
+
+    &::before,
+    &::after {
+      content: '·';
+      margin: 0 8px;
+      color: #c4b89e;
+    }
+  }
 }
 
 // 课程卡片

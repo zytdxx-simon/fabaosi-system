@@ -260,17 +260,7 @@ onMounted(async () => {
       
       // 初始化表单数据(使用统一映射配置自动填充用户信息)
       const currentUser = getCurrentUser()
-      console.log('🔍=== 活动报名调试信息 ===')
-      console.log('🔍 当前用户信息:', currentUser)
-      console.log(' 用户education字段:', currentUser?.education)
-      console.log(' 用户buddhistExperience字段:', currentUser?.buddhistExperience)
-      console.log('🔍 表单字段列表:', formDetail.fields)
-      console.log('🔍 填充前formData:', JSON.stringify(formData))
       autoFillFormFields(formDetail.fields, currentUser, formData)
-      console.log('✅ 填充后formData:', JSON.stringify(formData))
-      console.log('✅ field_education的值:', formData['field_education'])
-      console.log('✅ field_xuefojingli的值:', formData['field_xuefojingli'])
-      console.log('✅ field_buddhistExperience的值:', formData['field_buddhistExperience'])
             
       // 查找学佛经历字段
       const buddhistField = formDetail.fields.find(f => 
@@ -279,13 +269,8 @@ onMounted(async () => {
         f.label.includes('学佛')
       )
       if (buddhistField) {
-        console.log('🎯 找到学佛经历字段:', buddhistField)
-        console.log('  字段代码:', buddhistField.fieldCode)
-        console.log('  填充后的值:', formData['field_' + buddhistField.fieldCode])
-      } else {
-        console.log('⚠️ 未找到学佛经历字段')
+        // 找到学佛经历字段
       }
-      console.log('🔍========================')
 
       // 预加载所有字典选项（使用移动端API）
       const dictTypes = new Set<string>()
@@ -366,16 +351,6 @@ const parseOptions = (field: FormDetailFieldVO) => {
 const getDisplayLabel = (field: FormDetailFieldVO, value: any): string => {
   if (!value && value !== 0) return ''
   const options = parseOptions(field)
-  // 调试：打印文化程度字段的信息
-  if (field.fieldCode.toLowerCase() === 'education') {
-    console.log('🎓 文化程度字段调试:', {
-      fieldCode: field.fieldCode,
-      value,
-      options,
-      optionSource: field.optionSource,
-      optionDictType: field.optionDictType
-    })
-  }
   const option = options.find((item: any) => item.value === value || item.value === String(value))
   return option ? option.label : value
 }
@@ -478,14 +453,11 @@ const onSubmit = async () => {
   const phoneRegex = /^1[3-9]\d{9}$/
   for (const field of registrationForm.value.fields) {
     const fieldCode = field.fieldCode.toLowerCase()
-    console.log('检查字段:', field.fieldCode, '转换为小写:', fieldCode)
     // 检查字段代码是否包含 phone 或 mobile
     if (fieldCode.includes('phone') || fieldCode.includes('mobile')) {
       const fieldKey = 'field_' + field.fieldCode
       const value = formData[fieldKey]
-      console.log('手机号字段:', field.fieldCode, '值:', value)
       if (value && !phoneRegex.test(value)) {
-        console.log('手机号格式错误:', value)
         showToast('请输入正确的11位手机号')
         return
       }

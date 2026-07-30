@@ -1322,9 +1322,7 @@ const openMessages = async () => {
   const userId = userInfo.value.userId
   if (!userId) return
   try {
-    console.log('[消息] 加载消息列表, userId:', userId)
     messageList.value = await MobileProfileApi.getMyMessages(userId, 1, 50)
-    console.log('[消息] 消息列表:', messageList.value)
     messageVisible.value = true
     await loadUnreadCount()
   } catch (error) {
@@ -1347,9 +1345,7 @@ const viewMessage = async (msg: any) => {
 
 const openZhunianList = async () => {
   try {
-    console.log('[助念申请] 加载助念申请记录列表')
     zhunianList.value = await MobileProfileApi.getMyZhunianList(200)
-    console.log('[助念申请] 记录列表:', zhunianList.value)
     zhunianListVisible.value = true
   } catch (error) {
     console.error('加载助念申请记录列表失败:', error)
@@ -1368,9 +1364,7 @@ const viewZhunianDetail = async (item: any) => {
 
 const openFeedbackList = async () => {
   try {
-    console.log('[寺务上报] 加载寺务上报记录列表')
     feedbackList.value = await MobileProfileApi.getMyFeedbackList(200)
-    console.log('[寺务上报] 记录列表:', feedbackList.value)
     feedbackListVisible.value = true
   } catch (error) {
     console.error('加载寺务上报记录列表失败:', error)

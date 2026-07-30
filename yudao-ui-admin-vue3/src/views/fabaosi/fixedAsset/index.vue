@@ -23,53 +23,41 @@
       </el-form>
     </div>
 
-    <!-- 部门标签 -->
-    <div class="dept-tabs">
-      <el-tabs v-model="activeDeptId" @tab-change="handleDeptChange">
-        <el-tab-pane
-          v-for="dept in deptList"
-          :key="dept.id"
-          :label="dept.name"
-          :name="String(dept.id)"
-        />
-      </el-tabs>
-    </div>
-
-    <!-- 主体内容：左侧地点树 + 右侧列表 -->
+    <!-- 主体内容：左侧分类树 + 右侧列表 -->
     <div class="main-content">
-      <!-- 左侧地点树 -->
+      <!-- 左侧资产分类树 -->
       <div class="left-tree">
         <div class="tree-header">
-          <span>使用/保管地点</span>
-          <el-button type="primary" size="small" @click="openLocationForm('create', 0)"
-            v-hasPermi="['fabaosi:fixed-asset:create']">
+          <span>资产分类</span>
+          <el-button type="primary" size="small" @click="openCategoryForm('create', 0)"
+            v-hasPermi="['fabaosi:fixed-asset-category:create']">
             <Icon icon="ep:plus" />
           </el-button>
         </div>
         <div class="tree-wrap">
           <el-tree
             ref="treeRef"
-            :data="locationTree"
+            :data="categoryTree"
             :props="{ children: 'children', label: 'name' }"
             node-key="id"
             :expand-on-click-node="false"
             highlight-current
-            @node-click="handleLocationNodeClick"
+            @node-click="handleCategoryNodeClick"
           >
             <template #default="{ node, data }">
               <span class="tree-node">
                 <span class="tree-node-label">{{ data.name }}</span>
                 <span class="tree-node-actions" v-if="data.id > 0">
-                  <el-button link type="primary" size="small" @click.stop="openLocationForm('create', data.id)"
-                    v-hasPermi="['fabaosi:fixed-asset:create']">
+                  <el-button link type="primary" size="small" @click.stop="openCategoryForm('create', data.id)"
+                    v-hasPermi="['fabaosi:fixed-asset-category:create']">
                     <Icon icon="ep:plus" />
                   </el-button>
-                  <el-button link type="warning" size="small" @click.stop="openLocationForm('update', data.id)"
-                    v-hasPermi="['fabaosi:fixed-asset:update']">
+                  <el-button link type="warning" size="small" @click.stop="openCategoryForm('update', data.id)"
+                    v-hasPermi="['fabaosi:fixed-asset-category:update']">
                     <Icon icon="ep:edit" />
                   </el-button>
-                  <el-button link type="danger" size="small" @click.stop="handleDeleteLocation(data.id)"
-                    v-hasPermi="['fabaosi:fixed-asset:delete']">
+                  <el-button link type="danger" size="small" @click.stop="handleDeleteCategory(data.id)"
+                    v-hasPermi="['fabaosi:fixed-asset-category:delete']">
                     <Icon icon="ep:delete" />
                   </el-button>
                 </span>
@@ -104,6 +92,8 @@
           :show-overflow-tooltip="true"
         >
           <el-table-column label="序号" align="center" prop="id" width="70" />
+          <el-table-column label="所在部门" align="center" prop="deptName" width="120" />
+          <el-table-column label="所属类别" align="center" prop="categoryName" width="120" />
           <el-table-column label="资产编号" align="center" prop="assetCode" width="110" />
           <el-table-column label="资产名称" align="center" prop="assetName" min-width="120" />
           <el-table-column label="规格/型号" align="center" prop="specification" width="110" />
@@ -152,97 +142,47 @@
   <!-- 变更历史弹窗 -->
   <FixedAssetChangeHistory ref="changeHistoryRef" />
 
-  <!-- 地点表单弹窗 -->
-  <FixedAssetLocationForm ref="locationFormRef" @success="loadLocationTree" />
+  <!-- 分类表单弹窗 -->
+  <FixedAssetCategoryForm ref="categoryFormRef" @success="loadCategoryTree" />
 </template>
 
 <script setup lang="ts" name="FabaosiFixedAsset">
-import { getFixedAssetDeptTree, FixedAssetDeptVO } from '@/api/fabaosi/fixedAssetDept'
-import { getFixedAssetLocationTree, FixedAssetLocationVO, deleteFixedAssetLocation } from '@/api/fabaosi/fixedAssetLocation'
-import { getFixedAssetPage, FixedAssetVO, importFixedAssetMultiSheet } from '@/api/fabaosi/fixedAsset'
+import { FixedAssetCategoryApi, FixedAssetCategoryVO } from '@/api/fabaosi/fixedAssetCategory'
+import { getFixedAssetPage, FixedAssetVO, importFixedAssetSingleSheet } from '@/api/fabaosi/fixedAsset'
 import FixedAssetForm from './FixedAssetForm.vue'
 import FixedAssetChange from './FixedAssetChange.vue'
 import FixedAssetChangeHistory from './FixedAssetChangeHistory.vue'
-import FixedAssetLocationForm from './FixedAssetLocationForm.vue'
+import FixedAssetCategoryForm from './FixedAssetCategoryForm.vue'
 
 defineOptions({ name: 'FabaosiFixedAsset' })
 
 const message = useMessage()
 const { t } = useI18n()
 
-// ========== 部门标签 ==========
-const deptList = ref<FixedAssetDeptVO[]>([])
-const activeDeptId = ref<string>('')
-
-const loadDeptList = async () => {
-  const data = await getFixedAssetDeptTree()
-  deptList.value = flattenTree(data)
-  if (data.length > 0 && !activeDeptId.value) {
-    activeDeptId.value = String(data[0].id)
-  }
-}
-
-const flattenTree = (nodes: FixedAssetDeptVO[]): FixedAssetDeptVO[] => {
-  const result: FixedAssetDeptVO[] = []
-  const traverse = (list: FixedAssetDeptVO[]) => {
-    for (const node of list) {
-      result.push(node)
-      if (node.children && node.children.length > 0) {
-        traverse(node.children)
-      }
-    }
-  }
-  traverse(nodes)
-  return result
-}
-
-const handleDeptChange = () => {
-  // 切换部门时清空已选地点
-  selectedLocationId.value = undefined
-  selectedLocationName.value = ''
-  searchParams.value.locationId = undefined
-  // 清除树组件的高亮选中状态
-  treeRef.value?.setCurrentKey(null)
-  loadLocationTree()
-  getAssetList()
-}
-
-// ========== 地点树 ==========
+// ========== 分类树 ==========
 const treeRef = ref()
-const locationTree = ref<FixedAssetLocationVO[]>([])
-const selectedLocationId = ref<number | undefined>(undefined)
-const selectedLocationName = ref<string>('')
+const categoryTree = ref<FixedAssetCategoryVO[]>([])
+const selectedCategoryId = ref<number | undefined>(undefined)
 
-const loadLocationTree = async () => {
-  const deptId = activeDeptId.value ? Number(activeDeptId.value) : undefined
-  const data = await getFixedAssetLocationTree(deptId)
-  // 查询当前部门是否有 location_id 为空的资产，有才显示“未填写地点”节点
-  let children: FixedAssetLocationVO[] = [...data]
-  if (deptId) {
-    const result = await getFixedAssetPage({ deptId, locationId: -1, pageNo: 1, pageSize: 1 })
-    if (result.total > 0) {
-      children.unshift({ id: -1, name: '未填写地点', deptId: 0, parentId: -2, sort: 0, children: [] } as unknown as FixedAssetLocationVO)
-    }
-  }
-  // 构建虚拟节点：“所有”为顶级
-  const allNode = { id: -2, name: '所有', deptId: 0, parentId: null, sort: 0, children } as unknown as FixedAssetLocationVO
-  locationTree.value = [allNode]
-  // 默认展开“所有”节点
+const loadCategoryTree = async () => {
+  const data = await FixedAssetCategoryApi.getFixedAssetCategoryTree()
+  // 构建虚拟节点："所有"为顶级
+  const allNode = { id: -1, name: '所有', parentId: null, sort: 0, status: 0, createTime: '', children: data } as unknown as FixedAssetCategoryVO
+  categoryTree.value = [allNode]
+  // 默认展开"所有"节点
   nextTick(() => {
-    treeRef.value?.getNode(-2)?.expand()
+    treeRef.value?.getNode(-1)?.expand()
   })
 }
 
-const handleLocationNodeClick = (data: FixedAssetLocationVO) => {
-  // 点击“所有”时，清除地点筛选，显示全部
-  if (data.id === -2) {
-    selectedLocationId.value = undefined
-    selectedLocationName.value = ''
-    searchParams.value.locationId = undefined
+const handleCategoryNodeClick = (data: FixedAssetCategoryVO) => {
+  // 点击"所有"时，清除分类筛选
+  if (data.id === -1) {
+    selectedCategoryId.value = undefined
+    searchParams.value.categoryId = undefined
   } else {
-    selectedLocationId.value = data.id
-    selectedLocationName.value = data.name
-    searchParams.value.locationId = data.id
+    selectedCategoryId.value = data.id
+    searchParams.value.categoryId = data.id
   }
   getAssetList()
 }
@@ -252,8 +192,7 @@ const searchFormRef = ref()
 const searchParams = ref({
   pageNo: 1,
   pageSize: 10,
-  deptId: undefined as number | undefined,
-  locationId: undefined as number | undefined,
+  categoryId: undefined as number | undefined,
   assetName: undefined,
   specification: undefined,
   userName: undefined
@@ -266,8 +205,8 @@ const handleQuery = () => {
 
 const resetQuery = () => {
   searchFormRef.value?.resetFields()
-  selectedLocationId.value = undefined
-  searchParams.value.locationId = undefined
+  selectedCategoryId.value = undefined
+  searchParams.value.categoryId = undefined
   handleQuery()
 }
 
@@ -277,9 +216,7 @@ const assetList = ref<FixedAssetVO[]>([])
 const total = ref(0)
 
 const getAssetList = async () => {
-  if (!activeDeptId.value) return
   loading.value = true
-  searchParams.value.deptId = Number(activeDeptId.value)
   try {
     const data = await getFixedAssetPage(searchParams.value)
     assetList.value = data.list
@@ -292,12 +229,7 @@ const getAssetList = async () => {
 // ========== 资产表单 ==========
 const assetFormRef = ref()
 const openAssetForm = (type: string, id?: number) => {
-  if (!activeDeptId.value) {
-    message.warning('请先选择部门')
-    return
-  }
-  const deptName = deptList.value.find(d => String(d.id) === activeDeptId.value)?.name || ''
-  assetFormRef.value.open(type, id, Number(activeDeptId.value), deptName)
+  assetFormRef.value.open(type, id)
 }
 
 // ========== 变更 ==========
@@ -317,15 +249,13 @@ const importLoading = ref(false)
 const handleImport = async (file: File) => {
   importLoading.value = true
   try {
-    const result = await importFixedAssetMultiSheet(file)
-    // 显示详细导入结果
+    const result = await importFixedAssetSingleSheet(file)
     if (result) {
       message.success(result)
     } else {
       message.success('导入成功')
     }
-    await loadDeptList()
-    await loadLocationTree()
+    await loadCategoryTree()
     await getAssetList()
   } catch (e) {
     message.error('导入失败')
@@ -335,36 +265,34 @@ const handleImport = async (file: File) => {
   return false
 }
 
-// ========== 地点表单 ==========
-const locationFormRef = ref()
-const openLocationForm = (type: string, idOrParentId: number) => {
-  const deptId = activeDeptId.value ? Number(activeDeptId.value) : undefined
+// ========== 分类表单 ==========
+const categoryFormRef = ref()
+const openCategoryForm = (type: string, idOrParentId: number) => {
   if (type === 'create') {
-    locationFormRef.value.open(type, undefined, idOrParentId, deptId)
+    categoryFormRef.value.open(type, undefined, idOrParentId)
   } else {
-    locationFormRef.value.open(type, idOrParentId, undefined, deptId)
+    categoryFormRef.value.open(type, idOrParentId, undefined)
   }
 }
 
-const handleDeleteLocation = async (id: number) => {
+const handleDeleteCategory = async (id: number) => {
   try {
     await message.delConfirm()
   } catch {
-    return // 用户取消删除
+    return
   }
   try {
-    await deleteFixedAssetLocation(id)
+    await FixedAssetCategoryApi.deleteFixedAssetCategory(id)
     message.success(t('common.delSuccess'))
-    loadLocationTree()
+    loadCategoryTree()
   } catch (e: any) {
-    // 后端返回的业务错误会由框架自动提示，这里不需要额外处理
+    // 后端返回的业务错误会由框架自动提示
   }
 }
 
 // ========== 初始化 ==========
 onMounted(async () => {
-  await loadDeptList()
-  await loadLocationTree()
+  await loadCategoryTree()
   await getAssetList()
 })
 </script>
@@ -384,15 +312,6 @@ onMounted(async () => {
 
 .compact-search-form {
   .el-form-item {
-    margin-bottom: 0;
-  }
-}
-
-.dept-tabs {
-  padding: 0 16px;
-  border-bottom: 1px solid var(--el-border-color-lighter);
-
-  :deep(.el-tabs__header) {
     margin-bottom: 0;
   }
 }

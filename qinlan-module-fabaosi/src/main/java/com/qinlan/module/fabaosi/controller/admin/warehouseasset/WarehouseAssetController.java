@@ -10,6 +10,8 @@ import com.qinlan.module.fabaosi.controller.admin.warehouseasset.vo.WarehouseAss
 import com.qinlan.module.fabaosi.controller.admin.warehouseasset.vo.WarehouseAssetSaveReqVO;
 import com.qinlan.module.fabaosi.dal.dataobject.warehouseasset.WarehouseAssetChangeDO;
 import com.qinlan.module.fabaosi.dal.dataobject.warehouseasset.WarehouseAssetDO;
+import com.qinlan.module.fabaosi.dal.dataobject.warehouse.WarehouseDO;
+import com.qinlan.module.fabaosi.dal.mysql.warehouse.WarehouseMapper;
 import com.qinlan.module.fabaosi.service.warehouseasset.WarehouseAssetService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
@@ -21,7 +23,8 @@ import org.springframework.web.multipart.MultipartFile;
 
 import javax.annotation.Resource;
 import javax.validation.Valid;
-import java.util.List;
+import java.util.*;
+import java.util.stream.Collectors;
 
 import static cn.iocoder.yudao.framework.common.pojo.CommonResult.success;
 import static cn.iocoder.yudao.framework.common.util.object.BeanUtils.toBean;
@@ -34,6 +37,9 @@ public class WarehouseAssetController {
 
     @Resource
     private WarehouseAssetService warehouseAssetService;
+
+    @Resource
+    private WarehouseMapper warehouseMapper;
 
     @PostMapping("/create")
     @Operation(summary = "创建库房资产")
@@ -73,7 +79,25 @@ public class WarehouseAssetController {
     @PreAuthorize("@ss.hasPermission('fabaosi:warehouse-asset:query')")
     public CommonResult<PageResult<WarehouseAssetRespVO>> getWarehouseAssetPage(@Valid WarehouseAssetPageReqVO pageReqVO) {
         PageResult<WarehouseAssetDO> pageResult = warehouseAssetService.getWarehouseAssetPage(pageReqVO);
-        return success(toBean(pageResult, WarehouseAssetRespVO.class));
+        PageResult<WarehouseAssetRespVO> voPage = toBean(pageResult, WarehouseAssetRespVO.class);
+        // 批量填充库房名称
+        if (!voPage.getList().isEmpty()) {
+            Set<Long> warehouseIds = voPage.getList().stream()
+                    .map(WarehouseAssetRespVO::getWarehouseId)
+                    .filter(Objects::nonNull)
+                    .collect(Collectors.toSet());
+            if (!warehouseIds.isEmpty()) {
+                List<WarehouseDO> warehouses = warehouseMapper.selectBatchIds(warehouseIds);
+                Map<Long, String> nameMap = warehouses.stream()
+                        .collect(Collectors.toMap(WarehouseDO::getId, WarehouseDO::getWarehouseName, (a, b) -> a));
+                for (WarehouseAssetRespVO vo : voPage.getList()) {
+                    if (vo.getWarehouseId() != null) {
+                        vo.setWarehouseName(nameMap.getOrDefault(vo.getWarehouseId(), ""));
+                    }
+                }
+            }
+        }
+        return success(voPage);
     }
 
     @PutMapping("/change")

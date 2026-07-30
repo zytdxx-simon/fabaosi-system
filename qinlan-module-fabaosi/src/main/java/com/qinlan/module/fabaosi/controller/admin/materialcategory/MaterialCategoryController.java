@@ -105,6 +105,14 @@ public class MaterialCategoryController {
         return success(buildTree(BeanUtils.toBean(list, MaterialCategoryRespVO.class)));
     }
 
+    @GetMapping("/all-warehouse-tree")
+    @Operation(summary = "获得所有库房的分类树形列表（跨库房合并）")
+    @PreAuthorize("@ss.hasPermission('fabaosi:material-category:query')")
+    public CommonResult<List<MaterialCategoryRespVO>> getAllWarehouseCategoryTree() {
+        List<MaterialCategoryDO> list = materialCategoryService.getAllWarehouseCategoryTree();
+        return success(buildTree(BeanUtils.toBean(list, MaterialCategoryRespVO.class)));
+    }
+
     @GetMapping("/warehouse-list-by-parent")
     @Operation(summary = "获得指定库房的子分类列表")
     @PreAuthorize("@ss.hasPermission('fabaosi:material-category:query')")

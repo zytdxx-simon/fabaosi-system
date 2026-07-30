@@ -18,6 +18,7 @@ import com.qinlan.module.fabaosi.service.course.CourseService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.tags.Tag;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.validation.annotation.Validated;
 import org.springframework.web.bind.annotation.*;
 
@@ -40,6 +41,7 @@ import static cn.iocoder.yudao.framework.common.pojo.CommonResult.success;
 @RequestMapping("/fabaosi/course")
 @Validated
 @PermitAll
+@Slf4j
 public class AppCourseController {
 
     @Resource
@@ -58,14 +60,21 @@ public class AppCourseController {
     private CourseViewRecordMapper courseViewRecordMapper;
 
     @GetMapping("/public/list")
-    @Operation(summary = "获取公开课程列表（无需登录，仅返回已启用的，支持按学修班过滤和分页）")
+    @Operation(summary = "获取公开课程列表（无需登录，仅返回已启用的，支持按学修班过滤、标题搜索、标签筛选和分页）")
     @Parameter(name = "trainingId", description = "学修班ID")
+    @Parameter(name = "title", description = "课程标题（模糊搜索）")
+    @Parameter(name = "courseTagId", description = "课程标签ID")
     @Parameter(name = "pageNo", description = "页码（从1开始）")
     @Parameter(name = "pageSize", description = "每页条数（默认20，最大200）")
     public CommonResult<List<AppCourseRespVO>> getPublicCourseList(
             @RequestParam(value = "trainingId", required = false) Long trainingId,
+            @RequestParam(value = "title", required = false) String title,
+            @RequestParam(value = "courseTagId", required = false) Long courseTagId,
             @RequestParam(value = "pageNo", required = false, defaultValue = "1") Integer pageNo,
             @RequestParam(value = "pageSize", required = false, defaultValue = "20") Integer pageSize) {
+        long startTime = System.currentTimeMillis();
+        log.info("[AppCourseController][getPublicCourseList] 入口 trainingId={}, title={}, courseTagId={}, pageNo={}, pageSize={}",
+                trainingId, title, courseTagId, pageNo, pageSize);
         // 分页查询：仅返回已启用的课程，pageSize 限制在 1-200 之间
         int safePageNo = pageNo == null || pageNo < 1 ? 1 : pageNo;
         int safePageSize = pageSize == null || pageSize < 1 ? 20 : Math.min(pageSize, 200);
@@ -75,9 +84,13 @@ public class AppCourseController {
         pageReqVO.setPageNo(safePageNo);
         pageReqVO.setPageSize(safePageSize);
         pageReqVO.setTrainingId(trainingId);
+        pageReqVO.setTitle(title);
+        pageReqVO.setCourseTagId(courseTagId);
         pageReqVO.setStatus("ENABLE");
 
+        log.info("[AppCourseController][getPublicCourseList] 调用 courseService.getCoursePage");
         List<CourseDO> list = courseService.getCoursePage(pageReqVO).getList();
+        log.info("[AppCourseController][getPublicCourseList] 返回 list.size={}, cost={}ms", list.size(), System.currentTimeMillis() - startTime);
         return success(convertToRespVOList(list));
     }
 

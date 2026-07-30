@@ -20,6 +20,11 @@ public interface FixedAssetMapper extends BaseMapperX<FixedAssetDO> {
                 .eq(FixedAssetDO::getLocationId, locationId));
     }
 
+    default Long selectCountByCategoryId(Long categoryId) {
+        return selectCount(new LambdaQueryWrapperX<FixedAssetDO>()
+                .eq(FixedAssetDO::getCategoryId, categoryId));
+    }
+
     default PageResult<FixedAssetDO> selectPage(FixedAssetPageReqVO reqVO) {
         LambdaQueryWrapperX<FixedAssetDO> wrapper = new LambdaQueryWrapperX<FixedAssetDO>()
                 .eqIfPresent(FixedAssetDO::getDeptId, reqVO.getDeptId())
@@ -28,6 +33,7 @@ public interface FixedAssetMapper extends BaseMapperX<FixedAssetDO> {
                 .likeIfPresent(FixedAssetDO::getLocation, reqVO.getLocation())
                 .likeIfPresent(FixedAssetDO::getUserName, reqVO.getUserName())
                 .likeIfPresent(FixedAssetDO::getSupervisor, reqVO.getSupervisor())
+                .eqIfPresent(FixedAssetDO::getCategoryId, reqVO.getCategoryId())
                 .orderByDesc(FixedAssetDO::getId);
         // locationId = -1 表示筛选“未填写地点”的资产（location_id IS NULL）
         if (reqVO.getLocationId() != null && reqVO.getLocationId() == -1L) {

@@ -22,6 +22,20 @@
 
       <el-row :gutter="20">
         <el-col :span="12">
+          <el-form-item label="资产分类" prop="categoryId">
+            <el-tree-select
+              v-model="formData.categoryId"
+              :data="categoryTree"
+              :props="{ children: 'children', label: 'name', value: 'id' }"
+              placeholder="请选择资产分类"
+              check-strictly
+              filterable
+              clearable
+              style="width: 100%"
+            />
+          </el-form-item>
+        </el-col>
+        <el-col :span="12">
           <el-form-item label="变更前库存">
             <span>{{ assetInfo.quantity }}</span>
           </el-form-item>
@@ -137,6 +151,7 @@
 <script setup lang="ts" name="FixedAssetChange">
 import { changeFixedAsset, FixedAssetVO } from '@/api/fabaosi/fixedAsset'
 import { getFixedAssetLocationTree, FixedAssetLocationVO } from '@/api/fabaosi/fixedAssetLocation'
+import { FixedAssetCategoryApi, FixedAssetCategoryVO } from '@/api/fabaosi/fixedAssetCategory'
 import FixedAssetLocationForm from './FixedAssetLocationForm.vue'
 
 const message = useMessage()
@@ -148,6 +163,13 @@ const assetInfo = ref<FixedAssetVO>({} as FixedAssetVO)
 // ========== 地点树 ==========
 const locationTree = ref<FixedAssetLocationVO[]>([])
 const locationFormRef = ref()
+
+// ========== 分类树 ==========
+const categoryTree = ref<FixedAssetCategoryVO[]>([])
+
+const loadCategoryTree = async () => {
+  categoryTree.value = await FixedAssetCategoryApi.getFixedAssetCategoryTree()
+}
 
 const loadLocationTree = async (deptId?: number) => {
   const data = await getFixedAssetLocationTree(deptId)
@@ -183,6 +205,7 @@ const formData = ref({
   assetCode: undefined as string | undefined,
   location: undefined as string | undefined,
   locationId: undefined as number | undefined,
+  categoryId: undefined as number | undefined,
   userName: undefined as string | undefined,
   supervisor: undefined as string | undefined,
   quantity: undefined as number | undefined,
@@ -225,18 +248,19 @@ const formRules = {
 const open = async (row: FixedAssetVO) => {
   dialogVisible.value = true
   assetInfo.value = row
-  // 加载当前部门的地点树
-  await loadLocationTree(row.deptId)
+  // 加载分类树和当前部门的地点树
+  await Promise.all([loadCategoryTree(), loadLocationTree(row.deptId)])
   formData.value = {
     id: row.id,
-    changeType: undefined,
+    changeType: 'OTHER',
     assetCode: row.assetCode,
     location: row.location,
     locationId: row.locationId,
+    categoryId: row.categoryId,
     userName: row.userName,
     supervisor: row.supervisor,
     quantity: row.quantity,
-    changeQuantity: undefined,
+    changeQuantity: row.quantity,
     remark: undefined
   }
 }

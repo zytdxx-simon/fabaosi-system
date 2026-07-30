@@ -3,8 +3,17 @@
     <el-form ref="formRef" :model="formData" :rules="formRules" label-width="120px">
       <el-row :gutter="20">
         <el-col :span="12">
-          <el-form-item label="所属部门">
-            <el-input v-model="formData.deptName" disabled />
+          <el-form-item label="所属部门" prop="deptId">
+            <el-tree-select
+              v-model="formData.deptId"
+              :data="deptTree"
+              :props="{ children: 'children', label: 'name', value: 'id' }"
+              placeholder="请选择所属部门"
+              check-strictly
+              filterable
+              clearable
+              style="width: 100%"
+            />
           </el-form-item>
         </el-col>
         <el-col :span="12">
@@ -36,6 +45,20 @@
           <el-form-item label="购入日期" prop="purchaseDate">
             <el-date-picker v-model="formData.purchaseDate" type="date" value-format="YYYY-MM-DD"
               placeholder="请选择购入日期" style="width: 100%" />
+          </el-form-item>
+        </el-col>
+        <el-col :span="12">
+          <el-form-item label="资产分类" prop="categoryId">
+            <el-tree-select
+              v-model="formData.categoryId"
+              :data="categoryTree"
+              :props="{ children: 'children', label: 'name', value: 'id' }"
+              placeholder="请选择资产分类"
+              check-strictly
+              filterable
+              clearable
+              style="width: 100%"
+            />
           </el-form-item>
         </el-col>
         <el-col :span="12">
@@ -85,7 +108,9 @@
 
 <script setup lang="ts">
 import { createFixedAsset, updateFixedAsset, getFixedAsset } from '@/api/fabaosi/fixedAsset'
+import { getFixedAssetDeptTree, FixedAssetDeptVO } from '@/api/fabaosi/fixedAssetDept'
 import { getFixedAssetLocationTree, FixedAssetLocationVO } from '@/api/fabaosi/fixedAssetLocation'
+import { FixedAssetCategoryApi, FixedAssetCategoryVO } from '@/api/fabaosi/fixedAssetCategory'
 
 const emit = defineEmits(['success'])
 const message = useMessage()
@@ -95,9 +120,14 @@ const dialogTitle = ref('')
 const formType = ref('create')
 const submitLoading = ref(false)
 
+// ========== 部门树 ==========
+const deptTree = ref<FixedAssetDeptVO[]>([])
+const loadDeptTree = async () => {
+  deptTree.value = await getFixedAssetDeptTree()
+}
+
 // ========== 地点树 ==========
 const locationTree = ref<FixedAssetLocationVO[]>([])
-
 const loadLocationTree = async () => {
   const data = await getFixedAssetLocationTree()
   locationTree.value = data
@@ -115,14 +145,18 @@ const findLocationName = (nodes: FixedAssetLocationVO[], id: number): string => 
 }
 
 const handleLocationChange = (id: number) => {
-  // 选择地点后，自动填充地点名称到location字段
   formData.value.location = id ? findLocationName(locationTree.value, id) : ''
+}
+
+// ========== 分类树 ==========
+const categoryTree = ref<FixedAssetCategoryVO[]>([])
+const loadCategoryTree = async () => {
+  categoryTree.value = await FixedAssetCategoryApi.getFixedAssetCategoryTree()
 }
 
 const formData = ref({
   id: undefined as number | undefined,
   deptId: undefined as number | undefined,
-  deptName: '' as string | undefined,
   assetCode: '' as string | undefined,
   assetName: '',
   specification: '' as string | undefined,
@@ -131,6 +165,7 @@ const formData = ref({
   purchaseDate: '' as string | undefined,
   location: '' as string | undefined,
   locationId: undefined as number | undefined,
+  categoryId: undefined as number | undefined,
   userName: '' as string | undefined,
   handoverDate: '' as string | undefined,
   supervisor: '' as string | undefined,
@@ -138,32 +173,28 @@ const formData = ref({
 })
 
 const formRules = {
-  assetName: [{ required: true, message: '请输入资产名称', trigger: 'blur' }]
+  assetName: [{ required: true, message: '请输入资产名称', trigger: 'blur' }],
+  deptId: [{ required: true, message: '请选择所属部门', trigger: 'change' }]
 }
 
 const formRef = ref()
 
-const open = async (type: string, id?: number, deptId?: number, deptName?: string) => {
+const open = async (type: string, id?: number) => {
   formType.value = type
   dialogVisible.value = true
-  formData.value.deptId = deptId
-  formData.value.deptName = deptName
 
-  // 加载地点树
-  await loadLocationTree()
+  // 加载部门树、地点树、分类树
+  await Promise.all([loadDeptTree(), loadLocationTree(), loadCategoryTree()])
 
   if (type === 'create') {
     dialogTitle.value = '新增固定资产'
     formRef.value?.resetFields()
-    // 重置后恢复部门名称（只读字段）
-    formData.value.deptName = deptName
   } else if (type === 'update' && id) {
     dialogTitle.value = '修改固定资产'
     const data = await getFixedAsset(id)
     formData.value = {
       id: data.id,
       deptId: data.deptId,
-      deptName: deptName,
       assetCode: data.assetCode,
       assetName: data.assetName,
       specification: data.specification,
@@ -172,6 +203,7 @@ const open = async (type: string, id?: number, deptId?: number, deptName?: strin
       purchaseDate: data.purchaseDate,
       location: data.location,
       locationId: data.locationId,
+      categoryId: data.categoryId,
       userName: data.userName,
       handoverDate: data.handoverDate,
       supervisor: data.supervisor,

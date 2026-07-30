@@ -4,6 +4,7 @@ import request from '@/config/axios'
 export interface WarehouseAssetVO {
   id: number // 资产编号（自增序号）
   warehouseId: number // 所属库房ID
+  warehouseName: string // 所在库房名称
   categoryId: number // 资产类别ID
   categoryName: string // 资产类别名称
   materialCode: string // 资产编号

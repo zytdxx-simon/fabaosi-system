@@ -41,4 +41,7 @@ public class FixedAssetChangeReqVO {
     @Schema(description = "备注", example = "变更原因说明")
     private String remark;
 
+    @Schema(description = "资产分类ID", example = "1")
+    private Long categoryId;
+
 }

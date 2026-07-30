@@ -9,6 +9,7 @@ import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.Parameters;
 import io.swagger.v3.oas.annotations.tags.Tag;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.validation.annotation.Validated;
 import org.springframework.web.bind.annotation.*;
 
@@ -28,6 +29,7 @@ import static cn.iocoder.yudao.framework.common.pojo.CommonResult.success;
 @RequestMapping("/fabaosi/course-collection")
 @Validated
 @PermitAll
+@Slf4j
 public class AppCourseCollectionController {
 
     @Resource
@@ -42,12 +44,16 @@ public class AppCourseCollectionController {
     public CommonResult<List<CourseCollectionRespVO>> getPublicCollectionList(
             @RequestParam(value = "trainingId", required = false) Long trainingId,
             @RequestParam(value = "courseTagId", required = false) Long courseTagId) {
+        long startTime = System.currentTimeMillis();
+        log.info("[AppCourseCollectionController][getPublicCollectionList] 入口 trainingId={}, courseTagId={}", trainingId, courseTagId);
         CourseCollectionPageReqVO pageReqVO = new CourseCollectionPageReqVO();
         pageReqVO.setPageNo(1);
         pageReqVO.setPageSize(200);
         pageReqVO.setTrainingId(trainingId);
         pageReqVO.setCourseTagId(courseTagId);
+        log.info("[AppCourseCollectionController][getPublicCollectionList] 调用 courseCollectionService.getCourseCollectionPage");
         List<CourseCollectionRespVO> list = courseCollectionService.getCourseCollectionPage(pageReqVO).getList();
+        log.info("[AppCourseCollectionController][getPublicCollectionList] 返回 list.size={}, cost={}ms", list.size(), System.currentTimeMillis() - startTime);
         return success(list);
     }
 
@@ -62,9 +68,13 @@ public class AppCourseCollectionController {
             @RequestParam("collectionId") Long collectionId,
             @RequestParam(value = "pageNo", required = false, defaultValue = "1") Integer pageNo,
             @RequestParam(value = "pageSize", required = false, defaultValue = "20") Integer pageSize) {
+        long startTime = System.currentTimeMillis();
+        log.info("[AppCourseCollectionController][getCollectionCourses] 入口 collectionId={}, pageNo={}, pageSize={}", collectionId, pageNo, pageSize);
         int safePageNo = pageNo == null || pageNo < 1 ? 1 : pageNo;
         int safePageSize = pageSize == null || pageSize < 1 ? 20 : Math.min(pageSize, 200);
+        log.info("[AppCourseCollectionController][getCollectionCourses] 调用 courseCollectionService.getCollectionCoursesPage");
         List<AppCourseRespVO> list = courseCollectionService.getCollectionCoursesPage(collectionId, safePageNo, safePageSize);
+        log.info("[AppCourseCollectionController][getCollectionCourses] 返回 list.size={}, cost={}ms", list.size(), System.currentTimeMillis() - startTime);
         return success(list);
     }
 }

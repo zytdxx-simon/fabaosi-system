@@ -353,10 +353,7 @@ const openApplyForm = async (formId: number) => {
     // 使用统一映射配置自动填充用户信息 + 默认值
     const currentUser = getCurrentUser()
     if (applyForm.value?.fields) {
-      console.log(' 应聘表单 - 用户信息:', currentUser)
-      console.log('🔍 应聘表单 - 所有字段code:', applyForm.value.fields.map((f: any) => f.fieldCode + ' (' + f.label + ')'))
       autoFillFormFields(applyForm.value.fields, currentUser, applyFormData)
-      console.log('🔍 应聘表单 - 填充后的数据:', { ...applyFormData })
 
       // 预加载所有字典选项（使用移动端API）
       const dictTypes = new Set<string>()

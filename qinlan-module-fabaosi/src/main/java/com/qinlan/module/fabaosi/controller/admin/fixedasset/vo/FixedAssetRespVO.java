@@ -53,6 +53,15 @@ public class FixedAssetRespVO {
     @Schema(description = "备注", example = "备注说明")
     private String remark;
 
+    @Schema(description = "资产分类ID", example = "1")
+    private Long categoryId;
+
+    @Schema(description = "资产分类名称", example = "办公设备")
+    private String categoryName;
+
+    @Schema(description = "所属部门名称", example = "财务部")
+    private String deptName;
+
     @Schema(description = "创建时间")
     private LocalDateTime createTime;
 

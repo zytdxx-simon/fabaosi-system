@@ -65,4 +65,7 @@ public class FixedAssetDO extends BaseDO {
     /** 备注 */
     private String remark;
 
+    /** 资产分类ID */
+    private Long categoryId;
+
 }

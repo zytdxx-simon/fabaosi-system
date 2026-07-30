@@ -10,10 +10,12 @@ import com.qinlan.module.fabaosi.controller.admin.fixedasset.vo.FixedAssetPageRe
 import com.qinlan.module.fabaosi.controller.admin.fixedasset.vo.FixedAssetSaveReqVO;
 import com.qinlan.module.fabaosi.dal.dataobject.fixedasset.FixedAssetChangeDO;
 import com.qinlan.module.fabaosi.dal.dataobject.fixedasset.FixedAssetDO;
+import com.qinlan.module.fabaosi.dal.dataobject.fixedassetcategory.FixedAssetCategoryDO;
 import com.qinlan.module.fabaosi.dal.dataobject.fixedassetdept.FixedAssetDeptDO;
 import com.qinlan.module.fabaosi.dal.dataobject.fixedassetlocation.FixedAssetLocationDO;
 import com.qinlan.module.fabaosi.dal.mysql.fixedasset.FixedAssetChangeMapper;
 import com.qinlan.module.fabaosi.dal.mysql.fixedasset.FixedAssetMapper;
+import com.qinlan.module.fabaosi.dal.mysql.fixedassetcategory.FixedAssetCategoryMapper;
 import com.qinlan.module.fabaosi.dal.mysql.fixedassetdept.FixedAssetDeptMapper;
 import com.qinlan.module.fabaosi.dal.mysql.fixedassetlocation.FixedAssetLocationMapper;
 import com.qinlan.module.fabaosi.enums.AssetChangeTypeEnum;
@@ -59,6 +61,9 @@ public class FixedAssetServiceImpl implements FixedAssetService {
     private FixedAssetLocationMapper fixedAssetLocationMapper;
 
     @Resource
+    private FixedAssetCategoryMapper fixedAssetCategoryMapper;
+
+    @Resource
     private ObjectMapper objectMapper;
 
     @Override
@@ -76,6 +81,8 @@ public class FixedAssetServiceImpl implements FixedAssetService {
         asset.setHandoverDate(createReqVO.getHandoverDate());
         asset.setSupervisor(createReqVO.getSupervisor());
         asset.setRemark(createReqVO.getRemark());
+        asset.setLocationId(createReqVO.getLocationId());
+        asset.setCategoryId(createReqVO.getCategoryId());
         fixedAssetMapper.insert(asset);
 
         // 保存入库变更记录
@@ -102,6 +109,8 @@ public class FixedAssetServiceImpl implements FixedAssetService {
         updateObj.setHandoverDate(updateReqVO.getHandoverDate());
         updateObj.setSupervisor(updateReqVO.getSupervisor());
         updateObj.setRemark(updateReqVO.getRemark());
+        updateObj.setLocationId(updateReqVO.getLocationId());
+        updateObj.setCategoryId(updateReqVO.getCategoryId());
         fixedAssetMapper.updateById(updateObj);
     }
 
@@ -163,6 +172,11 @@ public class FixedAssetServiceImpl implements FixedAssetService {
             beforeMap.put("supervisor", asset.getSupervisor());
             afterMap.put("supervisor", newSupervisor);
         }
+        Long newCategoryId = changeReqVO.getCategoryId();
+        if (!java.util.Objects.equals(asset.getCategoryId(), newCategoryId)) {
+            beforeMap.put("categoryId", asset.getCategoryId());
+            afterMap.put("categoryId", newCategoryId);
+        }
 
         // 执行变更
         FixedAssetDO updateObj = new FixedAssetDO();
@@ -181,6 +195,9 @@ public class FixedAssetServiceImpl implements FixedAssetService {
         }
         if (StrUtil.isNotBlank(newSupervisor)) {
             updateObj.setSupervisor(newSupervisor);
+        }
+        if (newCategoryId != null) {
+            updateObj.setCategoryId(newCategoryId);
         }
         fixedAssetMapper.updateById(updateObj);
 
@@ -530,6 +547,168 @@ public class FixedAssetServiceImpl implements FixedAssetService {
         String dateStr = LocalDate.now().toString();
         String modifierName = SecurityFrameworkUtils.getLoginUserNickname();
         return dateStr + " " + (StrUtil.isNotBlank(modifierName) ? modifierName : "系统") + " 导入";
+    }
+
+    // ========== 单Sheet导入（新格式：含分类列） ==========
+
+    @Override
+    public String importFixedAssetSingleSheet(MultipartFile file) throws Exception {
+        int totalCount = 0;
+        int skippedRowCount = 0;
+        StringBuilder result = new StringBuilder();
+
+        // 缓存已查找/创建的分类，避免重复查询
+        Map<String, Long> categoryNameToIdMap = new HashMap<>();
+        // 缓存已查找/创建的地点，避免重复查询
+        Map<String, Long> locationNameToIdMap = new HashMap<>();
+
+        try (Workbook workbook = WorkbookFactory.create(file.getInputStream())) {
+            Sheet sheet = workbook.getSheetAt(0);
+            String sheetName = sheet.getSheetName();
+            log.info("[importFixedAssetSingleSheet] Sheet名称: '{}'", sheetName);
+
+            // 动态查找表头行（包含"序号"和"资产名称"的行）
+            int headerRowIndex = -1;
+            for (int r = 0; r <= Math.min(9, sheet.getLastRowNum()); r++) {
+                Row row = sheet.getRow(r);
+                if (row == null) continue;
+                String colA = getCellStringValue(row.getCell(0));
+                String colD = getCellStringValue(row.getCell(3));
+                if ((StrUtil.isNotBlank(colA) && colA.contains("序号"))
+                        && (StrUtil.isNotBlank(colD) && colD.contains("资产名称"))) {
+                    headerRowIndex = r;
+                    break;
+                }
+            }
+
+            if (headerRowIndex < 0) {
+                log.warn("[importFixedAssetSingleSheet] 未找到表头行（前10行未找到同时含'序号'和'资产名称'的行）");
+                return "导入失败：未找到表头行（请确保表头包含'序号'和'资产名称'列）";
+            }
+
+            int dataStartRow = headerRowIndex + 1;
+            log.info("[importFixedAssetSingleSheet] 表头行={}, 数据起始行={}", headerRowIndex + 1, dataStartRow + 1);
+
+            // ====== 第一遍：收集所有不重复的分类名称和地点名称 ======
+            Set<String> uniqueCategories = new LinkedHashSet<>();
+            Set<String> uniqueLocations = new LinkedHashSet<>();
+            for (int r = dataStartRow; r <= sheet.getLastRowNum(); r++) {
+                Row row = sheet.getRow(r);
+                if (row == null) continue;
+                String assetName = getCellStringValue(row.getCell(3)); // D列：资产名称
+                if (StrUtil.isBlank(assetName)) continue;
+
+                String categoryName = getCellStringValue(row.getCell(1)); // B列：分类
+                if (StrUtil.isNotBlank(categoryName)) {
+                    uniqueCategories.add(categoryName.trim());
+                }
+
+                String location = getCellStringValue(row.getCell(9)); // J列：使用/保管地点
+                if (StrUtil.isNotBlank(location)) {
+                    uniqueLocations.add(location.trim());
+                }
+            }
+
+            // ====== 分类去重写入 ======
+            for (String catName : uniqueCategories) {
+                FixedAssetCategoryDO existCat = fixedAssetCategoryMapper.selectByName(catName);
+                if (existCat != null) {
+                    categoryNameToIdMap.put(catName, existCat.getId());
+                } else {
+                    FixedAssetCategoryDO newCat = new FixedAssetCategoryDO();
+                    newCat.setName(catName);
+                    newCat.setParentId(null);
+                    newCat.setSort(0);
+                    newCat.setStatus(0);
+                    fixedAssetCategoryMapper.insert(newCat);
+                    categoryNameToIdMap.put(catName, newCat.getId());
+                }
+            }
+
+            // ====== 地点去重写入 ======
+            for (String locName : uniqueLocations) {
+                FixedAssetLocationDO existLoc = fixedAssetLocationMapper.selectByName(locName);
+                if (existLoc != null) {
+                    locationNameToIdMap.put(locName, existLoc.getId());
+                } else {
+                    FixedAssetLocationDO newLoc = new FixedAssetLocationDO();
+                    newLoc.setName(locName);
+                    newLoc.setParentId(null);
+                    newLoc.setSort(0);
+                    fixedAssetLocationMapper.insert(newLoc);
+                    locationNameToIdMap.put(locName, newLoc.getId());
+                }
+            }
+
+            // ====== 第二遍：读取数据行并导入 ======
+            for (int r = dataStartRow; r <= sheet.getLastRowNum(); r++) {
+                Row row = sheet.getRow(r);
+                if (row == null) {
+                    skippedRowCount++;
+                    continue;
+                }
+
+                // 读取资产名称（D列，index=3）
+                String assetName = getCellStringValue(row.getCell(3));
+                if (StrUtil.isBlank(assetName)) {
+                    // 检查该行是否整行为空
+                    boolean hasAnyData = false;
+                    for (int c = 0; c <= 13; c++) {
+                        if (StrUtil.isNotBlank(getCellStringValue(row.getCell(c)))) {
+                            hasAnyData = true;
+                            break;
+                        }
+                    }
+                    if (hasAnyData) {
+                        log.debug("[importFixedAssetSingleSheet] 第{}行: 资产名称为空，跳过该行", r + 1);
+                    }
+                    skippedRowCount++;
+                    continue;
+                }
+
+                // 构建资产对象
+                FixedAssetDO asset = new FixedAssetDO();
+                // A列(0): 序号 - 不存储
+                String categoryName = getCellStringValue(row.getCell(1)); // B列：分类
+                if (StrUtil.isNotBlank(categoryName)) {
+                    asset.setCategoryId(categoryNameToIdMap.get(categoryName.trim()));
+                }
+                asset.setAssetCode(getCellStringValue(row.getCell(2)));       // C列：资产编号
+                asset.setAssetName(assetName);                                  // D列：资产名称
+                asset.setSpecification(getCellStringValue(row.getCell(4)));     // E列：规格/型号
+                asset.setUnitPrice(parsePrice(getCellStringValue(row.getCell(5)))); // F列：单价
+                asset.setQuantity(parseQuantity(getCellStringValue(row.getCell(6)))); // G列：数量
+                asset.setPurchaseDate(parseDate(getCellStringValue(row.getCell(7)))); // H列：购入日期
+                // I列(8): 存放地点 - 暂不存储
+                String location = getCellStringValue(row.getCell(9));           // J列：使用/保管地点
+                if (StrUtil.isNotBlank(location)) {
+                    location = location.trim();
+                    asset.setLocation(location);
+                    asset.setLocationId(locationNameToIdMap.get(location));
+                } else {
+                    asset.setLocation("未填写地点");
+                }
+                asset.setUserName(getCellStringValue(row.getCell(10)));         // K列：使用人/保管人
+                asset.setHandoverDate(parseDate(getCellStringValue(row.getCell(11)))); // L列：交接日期
+                asset.setSupervisor(getCellStringValue(row.getCell(12)));       // M列：监管人
+                asset.setRemark(getCellStringValue(row.getCell(13)));           // N列：备注
+
+                fixedAssetMapper.insert(asset);
+
+                // 保存入库变更记录
+                Map<String, Object> afterMap = buildAfterMap(asset);
+                String importRemark = buildImportRemark();
+                saveChangeRecord(asset.getId(), AssetChangeTypeEnum.INBOUND, new HashMap<>(), afterMap, importRemark);
+                totalCount++;
+            }
+        }
+
+        result.append("导入完成：共导入").append(totalCount).append("条");
+        if (skippedRowCount > 0) {
+            result.append("，跳过").append(skippedRowCount).append("行");
+        }
+        log.info("[importFixedAssetSingleSheet] 固定资产单Sheet导入完成：{}", result);
+        return result.toString();
     }
 
 }

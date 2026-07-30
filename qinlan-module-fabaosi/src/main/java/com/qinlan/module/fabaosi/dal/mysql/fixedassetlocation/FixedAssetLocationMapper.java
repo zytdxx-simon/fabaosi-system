@@ -27,6 +27,11 @@ public interface FixedAssetLocationMapper extends BaseMapperX<FixedAssetLocation
                 .eq(FixedAssetLocationDO::getDeptId, deptId));
     }
 
+    default FixedAssetLocationDO selectByName(String name) {
+        return selectOne(new LambdaQueryWrapperX<FixedAssetLocationDO>()
+                .eq(FixedAssetLocationDO::getName, name));
+    }
+
     default List<FixedAssetLocationDO> selectListByParentId(Long parentId) {
         return selectList(new LambdaQueryWrapperX<FixedAssetLocationDO>()
                 .eq(FixedAssetLocationDO::getParentId, parentId)

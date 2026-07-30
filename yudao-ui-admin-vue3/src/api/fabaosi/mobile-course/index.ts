@@ -103,9 +103,9 @@ export interface StudyRecordVO {
 }
 
 export const MobileCourseApi = {
-  // 获取课程列表（按学修班过滤，支持分页）
-  getPublicList: async (trainingId?: number, pageNo = 1, pageSize = 20): Promise<MobileCourseVO[]> => {
-    return await appRequest.get('/fabaosi/course/public/list', { params: { trainingId, pageNo, pageSize } })
+  // 获取课程列表（按学修班过滤，支持标题搜索、标签筛选和分页）
+  getPublicList: async (trainingId?: number, pageNo = 1, pageSize = 20, title?: string, courseTagId?: number): Promise<MobileCourseVO[]> => {
+    return await appRequest.get('/fabaosi/course/public/list', { params: { trainingId, title, courseTagId, pageNo, pageSize } })
   },
 
   // 获取课程详情

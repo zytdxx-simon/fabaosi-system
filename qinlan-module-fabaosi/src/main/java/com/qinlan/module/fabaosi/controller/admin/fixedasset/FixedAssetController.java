@@ -11,6 +11,10 @@ import com.qinlan.module.fabaosi.controller.admin.fixedasset.vo.FixedAssetRespVO
 import com.qinlan.module.fabaosi.controller.admin.fixedasset.vo.FixedAssetSaveReqVO;
 import com.qinlan.module.fabaosi.dal.dataobject.fixedasset.FixedAssetChangeDO;
 import com.qinlan.module.fabaosi.dal.dataobject.fixedasset.FixedAssetDO;
+import com.qinlan.module.fabaosi.dal.dataobject.fixedassetcategory.FixedAssetCategoryDO;
+import com.qinlan.module.fabaosi.dal.dataobject.fixedassetdept.FixedAssetDeptDO;
+import com.qinlan.module.fabaosi.dal.mysql.fixedassetcategory.FixedAssetCategoryMapper;
+import com.qinlan.module.fabaosi.dal.mysql.fixedassetdept.FixedAssetDeptMapper;
 import com.qinlan.module.fabaosi.service.fixedasset.FixedAssetService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
@@ -26,7 +30,8 @@ import javax.annotation.Resource;
 import javax.servlet.http.HttpServletResponse;
 import javax.validation.Valid;
 import java.io.IOException;
-import java.util.List;
+import java.util.*;
+import java.util.stream.Collectors;
 
 @Tag(name = "管理后台 - 固定资产")
 @RestController
@@ -36,6 +41,12 @@ public class FixedAssetController {
 
     @Resource
     private FixedAssetService fixedAssetService;
+
+    @Resource
+    private FixedAssetDeptMapper fixedAssetDeptMapper;
+
+    @Resource
+    private FixedAssetCategoryMapper fixedAssetCategoryMapper;
 
     @PostMapping("/create")
     @Operation(summary = "新增固定资产")
@@ -75,7 +86,33 @@ public class FixedAssetController {
     @PreAuthorize("@ss.hasPermission('fabaosi:fixed-asset:query')")
     public CommonResult<PageResult<FixedAssetRespVO>> getFixedAssetPage(@Valid FixedAssetPageReqVO pageReqVO) {
         PageResult<FixedAssetDO> pageResult = fixedAssetService.getFixedAssetPage(pageReqVO);
-        return CommonResult.success(BeanUtils.toBean(pageResult, FixedAssetRespVO.class));
+        PageResult<FixedAssetRespVO> voPageResult = BeanUtils.toBean(pageResult, FixedAssetRespVO.class);
+        // 批量填充部门名称
+        List<FixedAssetRespVO> list = voPageResult.getList();
+        if (!list.isEmpty()) {
+            Set<Long> deptIds = list.stream()
+                    .map(FixedAssetRespVO::getDeptId)
+                    .filter(Objects::nonNull)
+                    .collect(Collectors.toSet());
+            if (!deptIds.isEmpty()) {
+                List<FixedAssetDeptDO> depts = fixedAssetDeptMapper.selectBatchIds(deptIds);
+                Map<Long, String> deptNameMap = depts.stream()
+                        .collect(Collectors.toMap(FixedAssetDeptDO::getId, FixedAssetDeptDO::getName, (a, b) -> a));
+                list.forEach(vo -> vo.setDeptName(deptNameMap.get(vo.getDeptId())));
+            }
+            // 批量填充分类名称
+            Set<Long> categoryIds = list.stream()
+                    .map(FixedAssetRespVO::getCategoryId)
+                    .filter(Objects::nonNull)
+                    .collect(Collectors.toSet());
+            if (!categoryIds.isEmpty()) {
+                List<FixedAssetCategoryDO> categories = fixedAssetCategoryMapper.selectBatchIds(categoryIds);
+                Map<Long, String> categoryNameMap = categories.stream()
+                        .collect(Collectors.toMap(FixedAssetCategoryDO::getId, FixedAssetCategoryDO::getName, (a, b) -> a));
+                list.forEach(vo -> vo.setCategoryName(categoryNameMap.get(vo.getCategoryId())));
+            }
+        }
+        return CommonResult.success(voPageResult);
     }
 
     @PutMapping("/change")
@@ -108,11 +145,23 @@ public class FixedAssetController {
     }
 
     @PostMapping("/import-multi")
-    @Operation(summary = "多Sheet导入固定资产（每个Sheet对应一个部门）")
+    @Operation(summary = "多Sheet导入固定资产（每个Sheet对应一个部门）- 旧方法，暂不调用")
     @Parameter(name = "file", description = "Excel文件", required = true)
     @PreAuthorize("@ss.hasPermission('fabaosi:fixed-asset:import')")
     public CommonResult<String> importFixedAssetMultiSheet(@RequestParam("file") MultipartFile file) throws Exception {
         return CommonResult.success(fixedAssetService.importFixedAssetMultiSheet(file));
+    }
+
+    /**
+     * 单Sheet导入固定资产（新格式：含分类列）
+     * 现在调用的是单sheet页面的导入方法
+     */
+    @PostMapping("/import-single")
+    @Operation(summary = "单Sheet导入固定资产（新格式：含分类列）")
+    @Parameter(name = "file", description = "Excel文件", required = true)
+    @PreAuthorize("@ss.hasPermission('fabaosi:fixed-asset:import')")
+    public CommonResult<String> importFixedAssetSingleSheet(@RequestParam("file") MultipartFile file) throws Exception {
+        return CommonResult.success(fixedAssetService.importFixedAssetSingleSheet(file));
     }
 
     @GetMapping("/export-template")

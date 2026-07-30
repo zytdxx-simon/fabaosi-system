@@ -89,7 +89,7 @@
               style="width: 44px; height: 44px; border-radius: 4px; flex-shrink: 0;"
               fit="cover"
             />
-            <span v-else style="width: 44px; height: 44px; flex-shrink: 0;" />
+            <span v-else style="width: 44px; height: 44px; flex-shrink: 0;" ></span>
             <span style="flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;">
               {{ scope.row._type === 'collection' ? scope.row.name : scope.row.title }}
             </span>
@@ -146,7 +146,7 @@
       <!-- 创建时间 -->
       <el-table-column align="center" label="创建时间" width="160" :formatter="dateFormatter" prop="createTime" />
       <!-- 操作列 -->
-      <el-table-column align="center" fixed="right" label="操作" width="240">
+      <el-table-column align="center" fixed="right" label="操作" width="280">
         <template #default="scope">
           <template v-if="scope.row._type === 'collection'">
             <el-button v-hasPermi="['fabaosi:course-collection:update']" link type="primary" @click="openCollectionForm('update', scope.row.id)">编辑</el-button>

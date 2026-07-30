@@ -72,6 +72,11 @@ export const MaterialCategoryApi = {
     return await request.get({ url: `/fabaosi/material-category/warehouse-tree`, params: { warehouseId } })
   },
 
+  // 查询所有库房的分类树形列表（跨库房合并）
+  getAllWarehouseCategoryTree: async () => {
+    return await request.get({ url: `/fabaosi/material-category/all-warehouse-tree` })
+  },
+
   // 查询指定库房的子分类列表
   getWarehouseCategoryListByParent: async (warehouseId: number, parentId?: number) => {
     return await request.get({ url: `/fabaosi/material-category/warehouse-list-by-parent`, params: { warehouseId, parentId } })

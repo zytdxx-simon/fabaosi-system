@@ -77,6 +77,13 @@ public interface MaterialCategoryService {
     List<MaterialCategoryDO> getWarehouseCategoryTree(Long warehouseId);
 
     /**
+     * 获得所有库房的分类树形列表（跨库房合并）
+     *
+     * @return 树形分类列表
+     */
+    List<MaterialCategoryDO> getAllWarehouseCategoryTree();
+
+    /**
      * 获得指定库房的子分类列表
      *
      * @param warehouseId 库房ID

@@ -103,6 +103,11 @@ public class MaterialCategoryServiceImpl implements MaterialCategoryService {
     }
 
     @Override
+    public List<MaterialCategoryDO> getAllWarehouseCategoryTree() {
+        return materialCategoryMapper.selectAll();
+    }
+
+    @Override
     public List<MaterialCategoryDO> getWarehouseCategoryListByParentId(Long warehouseId, Long parentId) {
         return materialCategoryMapper.selectListByWarehouseIdAndParentId(warehouseId, parentId);
     }
