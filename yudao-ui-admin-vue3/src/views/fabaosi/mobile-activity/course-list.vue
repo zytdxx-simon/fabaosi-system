@@ -1,16 +1,16 @@
 <template>
   <div class="mobile-course-list">
     <!-- 顶部头部区域 -->
-    <header class="course-header" @click="goBack">
+    <header class="course-header" @click="activeCollection ? backFromCollection() : goBack()">
       <button class="nav-btn" type="button" aria-label="返回">
         <van-icon name="arrow-left" />
       </button>
-      <h1 class="header-title">课程列表</h1>
+      <h1 class="header-title">{{ activeCollection ? activeCollection.name : '课程列表' }}</h1>
       <span class="nav-placeholder"></span>
     </header>
 
-    <!-- 搜索栏 -->
-    <div class="search-bar">
+    <!-- 搜索栏（合集详情时隐藏） -->
+    <div v-if="!activeCollection" class="search-bar">
       <div class="search-input-wrapper">
         <van-icon name="search" class="search-icon" />
         <input
@@ -30,8 +30,8 @@
       </div>
     </div>
 
-    <!-- 标签筛选栏 -->
-    <div v-if="tagList.length > 0" class="tag-filter-bar">
+    <!-- 标签筛选栏（合集详情时隐藏） -->
+    <div v-if="!activeCollection && tagList.length > 0" class="tag-filter-bar">
       <div class="tag-filter-scroll">
         <div
           class="tag-filter-item"
@@ -52,8 +52,8 @@
       </div>
     </div>
 
-    <!-- 我的课程筛选栏 -->
-    <div v-if="Object.keys(myCourseStatusMap).length > 0" class="my-course-filter-bar">
+    <!-- 我的课程筛选栏（合集详情时隐藏） -->
+    <div v-if="!activeCollection && Object.keys(myCourseStatusMap).length > 0" class="my-course-filter-bar">
       <div class="tag-filter-scroll">
         <div
           class="tag-filter-item"
@@ -88,61 +88,188 @@
 
     <!-- 课程列表 -->
     <div class="list-container">
-      <van-pull-refresh v-model="refreshing" @refresh="onRefresh">
-        <van-list
-          v-model:loading="loading"
-          :finished="finished"
-          finished-text="没有更多内容"
-          @load="onLoad"
-        >
+      <!-- 合集详情视图：独立的 van-list 支持分页滚动加载 -->
+      <van-list
+        v-if="activeCollection"
+        v-model:loading="collectionLoading"
+        :finished="collectionFinished"
+        finished-text="没有更多内容"
+        @load="onCollectionLoad"
+      >
+        <div class="course-feed">
+          <article
+            v-for="course in collectionCourses"
+            :key="'cc-' + course.id"
+            class="course-card"
+            @click="goToDetail(course.id)"
+          >
+            <div class="card-cover">
+              <van-image
+                v-if="course.coverImage"
+                :src="course.coverImage"
+                fit="cover"
+                class="cover-image"
+              >
+                <template #loading>
+                  <div class="image-loading">
+                    <van-icon name="photo-o" size="28" color="#c4b89e" />
+                    <span>图片加载中...</span>
+                  </div>
+                </template>
+                <template #error>
+                  <div class="image-loading">
+                    <van-icon name="photo-fail" size="28" color="#c4b89e" />
+                    <span>图片加载失败</span>
+                  </div>
+                </template>
+              </van-image>
+              <div v-else class="cover-placeholder">
+                <van-icon name="bookmark-o" size="40" />
+              </div>
+              <span v-if="course.courseType" class="type-badge">
+                {{ getCourseTypeLabel(course.courseType) }}
+              </span>
+            </div>
+            <div class="card-content">
+              <h3 class="card-title">{{ course.title }}</h3>
+              <div v-if="course.author" class="card-author">
+                <van-icon name="user-o" />
+                <span>{{ course.author }}</span>
+              </div>
+              <div class="card-footer">
+                <div class="card-tags">
+                  <van-tag v-if="course.courseType" type="primary" size="medium" plain>
+                    {{ getCourseTypeLabel(course.courseType) }}
+                  </van-tag>
+                </div>
+                <div class="card-clicks">
+                  <van-icon name="eye-o" size="14" />
+                  <span>{{ course.clickCount || 0 }}</span>
+                </div>
+              </div>
+            </div>
+          </article>
+          <van-empty
+            v-if="collectionFinished && collectionCourses.length === 0"
+            description="该合集暂无课程"
+            class="empty-state"
+          />
+        </div>
+      </van-list>
+
+      <!-- 主列表视图：合集 + 课程 -->
+      <van-list
+        v-else
+        v-model:loading="loading"
+        :finished="finished"
+        finished-text="没有更多内容"
+        @load="onLoad"
+      >
           <div class="course-feed">
-            <article
-              v-for="course in filteredDisplayList"
-              :key="course.id"
-              class="course-card"
-              @click="goToDetail(course.id)"
-            >
-              <!-- 封面图 -->
-              <div class="card-cover">
-                <van-image
-                  v-if="course.coverImage"
-                  :src="course.coverImage"
-                  fit="cover"
-                  class="cover-image"
-                />
-                <div v-else class="cover-placeholder">
-                  <van-icon name="bookmark-o" size="40" />
-                </div>
-                <!-- 类型标签 -->
-                <span v-if="course.courseType" class="type-badge">
-                  {{ getCourseTypeLabel(course.courseType) }}
-                </span>
-              </div>
-
-              <!-- 内容区 -->
-              <div class="card-content">
-                <h3 class="card-title">{{ course.title }}</h3>
-
-                <!-- 作者 -->
-                <div v-if="course.author" class="card-author">
-                  <van-icon name="user-o" />
-                  <span>{{ course.author }}</span>
-                </div>
-
-                <!-- 底部信息 -->
-                <div class="card-footer">
-                  <div class="card-tags">
-                    <van-tag v-if="course.courseType" type="primary" size="medium" plain>
-                      {{ getCourseTypeLabel(course.courseType) }}
-                    </van-tag>
+            <template v-for="item in filteredDisplayList" :key="item._type + '-' + item.id">
+              <!-- 合集卡片 -->
+              <article
+                v-if="item._type === 'collection'"
+                class="course-card collection-card"
+                @click="goToCollectionDetail(item.id)"
+              >
+                <div class="card-cover">
+                  <van-image
+                    v-if="item.coverImage"
+                    :src="item.coverImage"
+                    fit="cover"
+                    class="cover-image"
+                  >
+                    <template #loading>
+                      <div class="image-loading">
+                        <van-icon name="photo-o" size="28" color="#c4b89e" />
+                        <span>图片加载中...</span>
+                      </div>
+                    </template>
+                    <template #error>
+                      <div class="image-loading">
+                        <van-icon name="photo-fail" size="28" color="#c4b89e" />
+                        <span>图片加载失败</span>
+                      </div>
+                    </template>
+                  </van-image>
+                  <div v-else class="cover-placeholder">
+                    <van-icon name="apps-o" size="40" />
                   </div>
-                  <div class="card-clicks">
-                    <van-icon name="eye-o" size="14" />
-                    <span>{{ course.clickCount || 0 }}</span>
+                  <span class="type-badge collection-badge">合集</span>
+                </div>
+                <div class="card-content">
+                  <h3 class="card-title">{{ item.name }}</h3>
+                  <div v-if="item.description" class="card-author">
+                    <van-icon name="description" />
+                    <span>{{ item.description }}</span>
+                  </div>
+                  <div class="card-footer">
+                    <div class="card-tags">
+                      <van-tag type="warning" size="medium" plain>
+                        {{ item.courseCount || 0 }} 门课
+                      </van-tag>
+                      <van-tag v-if="item.courseTagName" type="success" size="medium" plain>
+                        {{ item.courseTagName }}
+                      </van-tag>
+                    </div>
                   </div>
                 </div>
-              </div>
-            </article>
+              </article>
+
+              <!-- 课程卡片 -->
+              <article
+                v-else
+                class="course-card"
+                @click="goToDetail((item as MobileCourseVO & { _type: 'course' }).id)"
+              >
+                <div class="card-cover">
+                  <van-image
+                    v-if="(item as any).coverImage"
+                    :src="(item as any).coverImage"
+                    fit="cover"
+                    class="cover-image"
+                  >
+                    <template #loading>
+                      <div class="image-loading">
+                        <van-icon name="photo-o" size="28" color="#c4b89e" />
+                        <span>图片加载中...</span>
+                      </div>
+                    </template>
+                    <template #error>
+                      <div class="image-loading">
+                        <van-icon name="photo-fail" size="28" color="#c4b89e" />
+                        <span>图片加载失败</span>
+                      </div>
+                    </template>
+                  </van-image>
+                  <div v-else class="cover-placeholder">
+                    <van-icon name="bookmark-o" size="40" />
+                  </div>
+                  <span v-if="(item as any).courseType" class="type-badge">
+                    {{ getCourseTypeLabel((item as any).courseType) }}
+                  </span>
+                </div>
+                <div class="card-content">
+                  <h3 class="card-title">{{ (item as any).title }}</h3>
+                  <div v-if="(item as any).author" class="card-author">
+                    <van-icon name="user-o" />
+                    <span>{{ (item as any).author }}</span>
+                  </div>
+                  <div class="card-footer">
+                    <div class="card-tags">
+                      <van-tag v-if="(item as any).courseType" type="primary" size="medium" plain>
+                        {{ getCourseTypeLabel((item as any).courseType) }}
+                      </van-tag>
+                    </div>
+                    <div class="card-clicks">
+                      <van-icon name="eye-o" size="14" />
+                      <span>{{ (item as any).clickCount || 0 }}</span>
+                    </div>
+                  </div>
+                </div>
+              </article>
+            </template>
           </div>
 
           <van-empty
@@ -151,7 +278,14 @@
             class="empty-state"
           />
         </van-list>
-      </van-pull-refresh>
+
+      <!-- 合集内容加载中的弹层 -->
+      <div v-if="collectionFirstLoading" class="collection-loading-overlay">
+        <div class="collection-loading-content">
+          <van-loading type="spinner" color="#c4a97d" size="48" />
+          <span class="collection-loading-text">内容加载中...</span>
+        </div>
+      </div>
     </div>
 
     <MobileTabbar active="/mobile/activity/training" />
@@ -161,7 +295,7 @@
 <script setup lang="ts">
 import { computed, ref, onMounted, onActivated } from 'vue'
 import { useRouter, useRoute } from 'vue-router'
-import { MobileCourseApi, MobileCourseVO, MyCourseStatusVO } from '@/api/fabaosi/mobile-course'
+import { MobileCourseApi, MobileCourseVO, MobileCollectionVO, MyCourseStatusVO } from '@/api/fabaosi/mobile-course'
 import MobileTabbar from './components/MobileTabbar.vue'
 import { checkAndRedirectToLogin } from '@/utils/mobile-auth'
 
@@ -172,8 +306,23 @@ const route = useRoute()
 const list = ref<MobileCourseVO[]>([])
 const loading = ref(false)
 const finished = ref(false)
-const refreshing = ref(false)
 let hasLoaded = false
+let pageReady = false // 页面初始化完成标志，防止 van-list 在 onMounted 异步期间提前触发 onLoad
+const currentPage = ref(0)
+const noMoreData = ref(false)
+
+// 合集列表
+const collectionList = ref<MobileCollectionVO[]>([])
+
+// 当前查看的合集（null 表示主列表）
+const activeCollection = ref<MobileCollectionVO | null>(null)
+
+// 合集内课程分页加载状态
+const collectionCourses = ref<MobileCourseVO[]>([])
+const collectionLoading = ref(false)
+const collectionFinished = ref(false)
+const collectionFirstLoading = ref(false) // 首次加载弹层
+const COLLECTION_PAGE_SIZE = 20
 
 // 搜索相关
 const searchKeyword = ref('')
@@ -206,42 +355,76 @@ const courseTypeMap: Record<string, string> = {
   'ARTICLE': '文章'
 }
 
-const displayList = computed(() => {
-  return [...list.value]
+// 收集所有合集中包含的课程ID（用于去重）
+const collectionCourseIds = computed<Set<number>>(() => {
+  const ids = new Set<number>()
+  for (const c of collectionList.value) {
+    if (c.courseIds) {
+      for (const id of c.courseIds) {
+        ids.add(id)
+      }
+    }
+  }
+  return ids
 })
+
+// 合并列表：合集在前，课程在后（已排除合集内的课程）
+type MergedItem = (MobileCourseVO & { _type: 'course' }) | (MobileCollectionVO & { _type: 'collection' })
+
+const displayList = computed<MergedItem[]>(() => {
+  const collections = collectionList.value.map(c => ({ ...c, _type: 'collection' as const }))
+  // 排除已在合集中的课程
+  const excludeIds = collectionCourseIds.value
+  const courses = list.value
+    .filter(c => !excludeIds.has(c.id))
+    .map(c => ({ ...c, _type: 'course' as const }))
+  return [...collections, ...courses]
+})
+
+// 合集内的课程列表（点击合集后通过API分页加载）
+// collectionCourses 已改为 ref，由 onCollectionLoad 填充
 
 // 搜索过滤 + 标签筛选 + 我的课程筛选
 const filteredDisplayList = computed(() => {
   let result = displayList.value
-  // 标签筛选
+  // 标签筛选（合集和课程都按 courseTagId 过滤）
   if (selectedTagId.value !== null) {
-    result = result.filter(course => course.courseTagId === selectedTagId.value)
+    result = result.filter(item => item.courseTagId === selectedTagId.value)
   }
-  // 我的课程筛选
+  // 我的课程筛选（仅对课程生效）
   if (myCourseFilter.value !== null && Object.keys(myCourseStatusMap.value).length > 0) {
-    result = result.filter(course => {
+    result = result.filter(item => {
+      if (item._type === 'collection') return true // 合集不受我的课程筛选影响
+      const course = item as MobileCourseVO & { _type: 'course' }
       const status = myCourseStatusMap.value[course.id]?.status
       if (myCourseFilter.value === 'NOT_STUDIED') {
         return !status || status === 'NOT_STUDIED'
       }
       return status === myCourseFilter.value
     })
-    // 学习中按最近浏览时间降序排列
+    // 学习中按最近浏览时间降序排列（仅课程部分）
     if (myCourseFilter.value === 'IN_PROGRESS') {
-      result.sort((a, b) => {
-        const timeA = String(myCourseStatusMap.value[a.id]?.lastViewTime || '')
-        const timeB = String(myCourseStatusMap.value[b.id]?.lastViewTime || '')
+      const collections = result.filter(i => i._type === 'collection')
+      const courses = result.filter(i => i._type === 'course')
+      courses.sort((a, b) => {
+        const timeA = String(myCourseStatusMap.value[(a as MobileCourseVO & { _type: 'course' }).id]?.lastViewTime || '')
+        const timeB = String(myCourseStatusMap.value[(b as MobileCourseVO & { _type: 'course' }).id]?.lastViewTime || '')
         return timeB.localeCompare(timeA)
       })
+      result = [...collections, ...courses]
     }
   }
   // 关键词搜索
   const keyword = searchKeyword.value.trim().toLowerCase()
   if (!keyword) return result
-  return result.filter(course =>
-    (course.title && course.title.toLowerCase().includes(keyword)) ||
-    (course.author && course.author.toLowerCase().includes(keyword))
-  )
+  return result.filter(item => {
+    if (item._type === 'collection') {
+      return (item.name && item.name.toLowerCase().includes(keyword))
+    }
+    const course = item as MobileCourseVO & { _type: 'course' }
+    return (course.title && course.title.toLowerCase().includes(keyword)) ||
+           (course.author && course.author.toLowerCase().includes(keyword))
+  })
 })
 
 onMounted(async () => {
@@ -268,9 +451,10 @@ onMounted(async () => {
     }
     myCourseStatusMap.value = map
   } catch (error) {
-    // 未登录或接口异常时静默处理
+    console.error('[CourseList] 课程状态加载异常:', error)
   }
 
+  pageReady = true // 异步初始化完成，允许 onLoad 执行
   if (!hasLoaded) {
     onLoad()
   }
@@ -282,41 +466,89 @@ const selectTag = (tagId: number | null) => {
 }
 
 const onLoad = async () => {
-  if (finished.value) {
+  // 页面未初始化完成时不加载（防止 van-list 在 onMounted 异步期间提前触发）
+  if (!pageReady) {
     loading.value = false
     return
   }
+  // 防止并发调用
+  if (loading.value || finished.value) {
+    return
+  }
+  loading.value = true
 
   try {
-    const data = await MobileCourseApi.getPublicList(trainingId.value)
-    list.value = data || []
-    loading.value = false
-    finished.value = true
+    const nextPage = currentPage.value + 1
+    const courseData = await MobileCourseApi.getPublicList(trainingId.value, nextPage, 20)
+    if (nextPage === 1) {
+      // 首屏：同时加载合集列表
+      const collectionData = await MobileCourseApi.getPublicCollectionList(trainingId.value)
+      collectionList.value = collectionData || []
+    }
+    const newCourses = courseData || []
+    if (newCourses.length < 20) {
+      noMoreData.value = true
+    }
+    if (newCourses.length === 0 && nextPage > 1) {
+      noMoreData.value = true
+    }
+    // 追加课程到列表（去重防 id 重复）
+    const existingIds = new Set(list.value.map(c => c.id))
+    for (const c of newCourses) {
+      if (!existingIds.has(c.id)) {
+        list.value.push(c)
+      }
+    }
+    currentPage.value = nextPage
+    if (noMoreData.value) {
+      finished.value = true
+    }
     hasLoaded = true
-    refreshing.value = false
   } catch (error) {
     console.error('加载课程列表失败:', error)
-    loading.value = false
     finished.value = true
-    refreshing.value = false
+  } finally {
+    loading.value = false
   }
-}
-
-const onRefresh = async () => {
-  list.value = []
-  finished.value = false
-  hasLoaded = false
-  await onLoad()
 }
 
 onActivated(() => {
-  if (hasLoaded) {
+  if (hasLoaded && pageReady) {
     list.value = []
+    collectionList.value = []
     finished.value = false
     hasLoaded = false
+    currentPage.value = 0
+    noMoreData.value = false
     onLoad()
   }
 })
+
+// 合集课程分页加载（van-list 的 @load 回调）
+const onCollectionLoad = async () => {
+  if (!activeCollection.value || collectionLoading.value || collectionFinished.value) {
+    collectionLoading.value = false
+    return
+  }
+  collectionLoading.value = true
+  try {
+    const nextPage = (collectionCourses.value.length / COLLECTION_PAGE_SIZE) + 1
+    const data = await MobileCourseApi.getCollectionCourses(
+      activeCollection.value.id, Math.ceil(nextPage), COLLECTION_PAGE_SIZE
+    )
+    const newCourses = data || []
+    collectionCourses.value.push(...newCourses)
+    if (newCourses.length < COLLECTION_PAGE_SIZE) {
+      collectionFinished.value = true
+    }
+  } catch (error) {
+    console.error('加载合集课程失败:', error)
+    collectionFinished.value = true
+  } finally {
+    collectionLoading.value = false
+    collectionFirstLoading.value = false // 关闭首次加载弹层
+  }
+}
 
 const getCourseTypeLabel = (value?: string): string => {
   if (!value) return ''
@@ -324,11 +556,44 @@ const getCourseTypeLabel = (value?: string): string => {
 }
 
 const goBack = () => {
-  router.back()
+  router.push('/mobile/training')
 }
 
 const goToDetail = (id: number) => {
   router.push(`/mobile/course/detail/${id}`)
+}
+
+const goToCollectionDetail = async (id: number) => {
+  const collection = collectionList.value.find(c => c.id === id)
+  if (collection) {
+    // 重置合集课程状态
+    collectionCourses.value = []
+    collectionFinished.value = false
+    collectionLoading.value = false
+    collectionFirstLoading.value = true // 显示加载弹层
+    activeCollection.value = collection
+    // 直接加载第一页（不依赖 van-list 的自动触发）
+    try {
+      const data = await MobileCourseApi.getCollectionCourses(collection.id, 1, COLLECTION_PAGE_SIZE)
+      const newCourses = data || []
+      collectionCourses.value = newCourses
+      if (newCourses.length < COLLECTION_PAGE_SIZE) {
+        collectionFinished.value = true
+      }
+    } catch (error) {
+      console.error('加载合集课程失败:', error)
+      collectionFinished.value = true
+    } finally {
+      collectionFirstLoading.value = false // 关闭加载弹层
+    }
+  }
+}
+
+const backFromCollection = () => {
+  activeCollection.value = null
+  collectionCourses.value = []
+  collectionFinished.value = false
+  collectionFirstLoading.value = false
 }
 </script>
 
@@ -494,6 +759,7 @@ const goToDetail = (id: number) => {
   flex: 1;
   overflow-y: auto;
   padding: 12px;
+  position: relative;
 }
 
 // 课程卡片
@@ -528,6 +794,20 @@ const goToDetail = (id: number) => {
   width: 100%;
   height: 100%;
   object-fit: cover;
+}
+
+// 图片加载中占位
+.image-loading {
+  width: 100%;
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  color: #b0a08a;
+  background: linear-gradient(135deg, #ebe4d5, #e8ddcf);
+  font-size: 12px;
 }
 
 .cover-placeholder {
@@ -607,5 +887,45 @@ const goToDetail = (id: number) => {
 
 .empty-state {
   padding: 60px 0;
+}
+
+// 合集卡片样式
+.collection-card {
+  border-left: 3px solid #c4a97d;
+}
+
+.collection-badge {
+  background: rgba(196, 169, 125, 0.85) !important;
+}
+
+// 合集加载弹层
+.collection-loading-overlay {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  background: rgba(0, 0, 0, 0.35);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 20;
+}
+
+.collection-loading-content {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 16px;
+  background: #fff;
+  border-radius: 16px;
+  padding: 32px 40px;
+  box-shadow: 0 8px 32px rgba(0, 0, 0, 0.15);
+}
+
+.collection-loading-text {
+  font-size: 16px;
+  color: #3d3226;
+  font-weight: 500;
 }
 </style>

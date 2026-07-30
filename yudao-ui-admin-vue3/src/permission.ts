@@ -86,11 +86,21 @@ router.beforeEach(async (to, from, next) => {
       // 异步加载字典
       // 另外，间接 issue：https://gitee.com/yudaocode/yudao-ui-admin-vue3/issues/ID9FLI
       if (!dictStore.getIsSetDict) {
-        dictStore.setDictMap().then()
+        dictStore.setDictMap().catch(() => {
+          // 字典加载失败（如Token过期），忽略错误，不阻塞路由
+        })
       }
       if (!userStore.getIsSetUser) {
         isRelogin.show = true
-        await userStore.setUserInfoAction()
+        try {
+          await userStore.setUserInfoAction()
+        } catch (e) {
+          // Token过期等认证失败：handleAuthorized已清除Token并触发页面跳转
+          // 此处用next('/login')让路由正常导航，避免uncaught error
+          isRelogin.show = false
+          next('/login')
+          return
+        }
         isRelogin.show = false
         // 后端过滤菜单
         await permissionStore.generateRoutes()

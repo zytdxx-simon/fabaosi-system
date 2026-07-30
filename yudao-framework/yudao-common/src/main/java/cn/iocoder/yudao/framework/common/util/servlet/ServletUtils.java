@@ -4,6 +4,7 @@ import cn.hutool.core.io.IoUtil;
 import cn.hutool.core.util.StrUtil;
 import cn.hutool.extra.servlet.ServletUtil;
 import cn.iocoder.yudao.framework.common.util.json.JsonUtils;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.http.MediaType;
 import org.springframework.web.context.request.RequestAttributes;
 import org.springframework.web.context.request.RequestContextHolder;
@@ -14,6 +15,7 @@ import javax.servlet.http.HttpServletRequest;
 import javax.servlet.http.HttpServletResponse;
 import java.io.IOException;
 import java.net.URLEncoder;
+import java.util.Collections;
 import java.util.Map;
 
 /**
@@ -21,6 +23,7 @@ import java.util.Map;
  *
  * @author 芋道源码
  */
+@Slf4j
 public class ServletUtils {
 
     /**
@@ -113,7 +116,22 @@ public class ServletUtils {
     }
 
     public static Map<String, String> getParamMap(HttpServletRequest request) {
-        return ServletUtil.getParamMap(request);
+        // 健壮性处理：避免 Spring Boot LaunchedURLClassLoader 在请求路径上
+        // 加载某些 Tomcat 内部类（如 Parameters$FailReason）失败时拖垮整个请求。
+        // 该错误多发生在长时间运行+大量并发后，类加载器状态异常，
+        // 容错返回空 Map，不影响业务主流程（接口访问日志缺失该次参数）。
+        try {
+            return ServletUtil.getParamMap(request);
+        } catch (LinkageError e) {
+            // LinkageError 已涵盖 NoClassDefFoundError / ExceptionInInitializerError 等子类
+            log.warn("[getParamMap] 请求参数解析失败, 返回空Map, uri={}, contentType={}, error={}",
+                    request.getRequestURI(), request.getContentType(), e.getMessage());
+            return Collections.emptyMap();
+        } catch (Throwable t) {
+            log.error("[getParamMap] 请求参数解析异常, uri={}, contentType={}",
+                    request.getRequestURI(), request.getContentType(), t);
+            return Collections.emptyMap();
+        }
     }
 
     public static Map<String, String> getHeaderMap(HttpServletRequest request) {

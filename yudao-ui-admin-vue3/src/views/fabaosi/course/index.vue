@@ -45,6 +45,9 @@
       <el-button v-hasPermi="['fabaosi:course:create']" type="primary" plain @click="openForm('create')" style="margin-left: 120px;">
         新增课程
       </el-button>
+      <el-button v-hasPermi="['fabaosi:course-collection:create']" type="success" plain @click="openCollectionForm('create')">
+        新增合集
+      </el-button>
     </div>
 
     <!-- 课程标签筛选 -->
@@ -67,64 +70,94 @@
       </span>
     </div>
 
-    <el-table v-loading="loading" :data="list" :show-overflow-tooltip="true" :stripe="true" border>
-      <el-table-column align="center" label="标题" prop="title" min-width="280" />
-      <el-table-column align="center" label="封面" width="100">
+    <el-table v-loading="loading" :data="mergedList" :show-overflow-tooltip="true" :stripe="true" border>
+      <!-- 类型列 -->
+      <el-table-column align="center" label="类型" width="80">
         <template #default="scope">
-          <el-image
-            v-if="scope.row.coverImage"
-            :src="scope.row.coverImage"
-            style="width: 50px; height: 50px"
-            :preview-src-list="[scope.row.coverImage]"
-            fit="cover"
-          />
+          <el-tag v-if="scope.row._type === 'collection'" type="warning" size="small">合集</el-tag>
+          <el-tag v-else type="primary" size="small">课程</el-tag>
+        </template>
+      </el-table-column>
+      <!-- 名称/标题 -->
+      <el-table-column align="center" min-width="260">
+        <template #header><span>名称 / 标题</span></template>
+        <template #default="scope">
+          <div style="display: flex; align-items: center; gap: 8px;">
+            <el-image
+              v-if="scope.row.coverImage"
+              :src="scope.row.coverImage"
+              style="width: 44px; height: 44px; border-radius: 4px; flex-shrink: 0;"
+              fit="cover"
+            />
+            <span v-else style="width: 44px; height: 44px; flex-shrink: 0;" />
+            <span style="flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;">
+              {{ scope.row._type === 'collection' ? scope.row.name : scope.row.title }}
+            </span>
+          </div>
+        </template>
+      </el-table-column>
+      <!-- 所属学修 -->
+      <el-table-column align="center" label="所属学修" min-width="110">
+        <template #default="scope">
+          <span>{{ scope.row.trainingName || '-' }}</span>
+        </template>
+      </el-table-column>
+      <!-- 标签 -->
+      <el-table-column align="center" label="标签" width="110">
+        <template #default="scope">
+          <el-tag v-if="scope.row.courseTagName" size="small" type="success">{{ scope.row.courseTagName }}</el-tag>
           <span v-else class="text-gray-400">-</span>
         </template>
       </el-table-column>
-      <!-- <el-table-column align="center" label="作者" prop="author" width="120" /> -->
-      <el-table-column align="center" label="所属学修" prop="trainingName" min-width="120">
+      <!-- 课程专属：课程类型 -->
+      <el-table-column align="center" label="课程类型" width="90">
         <template #default="scope">
-          <span v-if="scope.row.trainingName">{{ scope.row.trainingName }}</span>
+          <DictTag v-if="scope.row._type === 'course'" :type="DICT_TYPE.FABAOSI_COURSE_TYPE" :value="scope.row.courseType" />
           <span v-else class="text-gray-400">-</span>
         </template>
       </el-table-column>
-      <el-table-column align="center" label="课程标签" prop="courseTagName" width="100">
+      <!-- 课程专属：时长 -->
+      <el-table-column align="center" label="课程时长" width="140">
         <template #default="scope">
-          <el-tag v-if="scope.row.courseTagName" size="small" type="warning">{{ scope.row.courseTagName }}</el-tag>
+          <span v-if="scope.row._type === 'course' && scope.row.courseDuration">{{ formatDuration(scope.row.courseDuration) }}</span>
+          <span v-else-if="scope.row._type === 'collection'">
+            <el-tag type="info" size="small">{{ scope.row.courseCount || 0 }} 门课</el-tag>
+          </span>
           <span v-else class="text-gray-400">-</span>
         </template>
       </el-table-column>
-      <el-table-column align="center" label="课程类型" prop="courseType" width="100">
+      <!-- 课程专属：排序 -->
+      <el-table-column align="center" label="排序" width="70">
         <template #default="scope">
-          <DictTag :type="DICT_TYPE.FABAOSI_COURSE_TYPE" :value="scope.row.courseType" />
-        </template>
-      </el-table-column>
-      <el-table-column align="center" label="课程时长" prop="courseDuration" width="160">
-        <template #default="scope">
-          <span v-if="scope.row.courseDuration">{{ formatDuration(scope.row.courseDuration) }}</span>
+          <span v-if="scope.row._type === 'course'">{{ scope.row.sortOrder }}</span>
           <span v-else class="text-gray-400">-</span>
         </template>
       </el-table-column>
-      <el-table-column align="center" label="排序" prop="sortOrder" width="80" />
-      <el-table-column align="center" label="发布时间" prop="publishTime" width="160" :formatter="dateFormatter" />
-      <el-table-column align="center" label="点击数" prop="clickCount" width="90" />
-      <el-table-column align="center" label="状态" width="90">
+      <!-- 课程专属：状态 -->
+      <el-table-column align="center" label="状态" width="80">
         <template #default="scope">
-          <el-tag v-if="scope.row.status === 'ENABLE'" type="success">启用</el-tag>
-          <el-tag v-else-if="scope.row.status === 'DISABLE'" type="danger">停用</el-tag>
+          <template v-if="scope.row._type === 'course'">
+            <el-tag v-if="scope.row.status === 'ENABLE'" type="success" size="small">启用</el-tag>
+            <el-tag v-else-if="scope.row.status === 'DISABLE'" type="danger" size="small">停用</el-tag>
+          </template>
+          <span v-else class="text-gray-400">-</span>
         </template>
       </el-table-column>
-      <el-table-column align="center" label="创建时间" prop="createTime" width="160" :formatter="dateFormatter" />
-      <el-table-column align="center" fixed="right" label="操作" width="270">
+      <!-- 创建时间 -->
+      <el-table-column align="center" label="创建时间" width="160" :formatter="dateFormatter" prop="createTime" />
+      <!-- 操作列 -->
+      <el-table-column align="center" fixed="right" label="操作" width="240">
         <template #default="scope">
-          <el-button v-hasPermi="['fabaosi:course:query']" link type="success" @click="openViewRecords(scope.row.id, scope.row.title)">
-            浏览记录
-          </el-button>
-          <el-button v-hasPermi="['fabaosi:course:query']" link type="success" @click="openStudyRecords(scope.row.id, scope.row.title)">
-            学习心得
-          </el-button>
-          <el-button v-hasPermi="['fabaosi:course:update']" link type="primary" @click="openForm('update', scope.row.id)">编辑</el-button>
-          <el-button v-hasPermi="['fabaosi:course:delete']" link type="danger" @click="handleDelete(scope.row.id)">删除</el-button>
+          <template v-if="scope.row._type === 'collection'">
+            <el-button v-hasPermi="['fabaosi:course-collection:update']" link type="primary" @click="openCollectionForm('update', scope.row.id)">编辑</el-button>
+            <el-button v-hasPermi="['fabaosi:course-collection:delete']" link type="danger" @click="handleDeleteCollection(scope.row.id)">删除</el-button>
+          </template>
+          <template v-else>
+            <el-button v-hasPermi="['fabaosi:course:query']" link type="success" @click="openViewRecords(scope.row.id, scope.row.title)">浏览记录</el-button>
+            <el-button v-hasPermi="['fabaosi:course:query']" link type="success" @click="openStudyRecords(scope.row.id, scope.row.title)">学习心得</el-button>
+            <el-button v-hasPermi="['fabaosi:course:update']" link type="primary" @click="openForm('update', scope.row.id)">编辑</el-button>
+            <el-button v-hasPermi="['fabaosi:course:delete']" link type="danger" @click="handleDelete(scope.row.id)">删除</el-button>
+          </template>
         </template>
       </el-table-column>
     </el-table>
@@ -132,6 +165,7 @@
   </ContentWrap>
 
   <CourseForm ref="formRef" @success="getList" />
+  <CourseCollectionForm ref="collectionFormRef" @success="handleCollectionSuccess" />
   <StudyRecordsDialog ref="studyRecordsDialogRef" />
   <ViewRecordsDialog ref="viewRecordsDialogRef" />
 </template>
@@ -139,9 +173,11 @@
 <script lang="ts" setup>
 import { dateFormatter } from '@/utils/formatTime'
 import { CourseApi, CourseVO } from '@/api/fabaosi/course'
+import { CourseCollectionApi, CourseCollectionVO } from '@/api/fabaosi/course-collection'
 import { CourseTagApi, CourseTagVO } from '@/api/fabaosi/course-tag'
 import { TrainingApi, TrainingVO } from '@/api/fabaosi/training'
 import CourseForm from './CourseForm.vue'
+import CourseCollectionForm from '../course-collection/CourseCollectionForm.vue'
 import StudyRecordsDialog from './StudyRecordsDialog.vue'
 import ViewRecordsDialog from './ViewRecordsDialog.vue'
 import { DICT_TYPE, getStrDictOptions } from '@/utils/dict'
@@ -159,6 +195,17 @@ const trainingList = ref<TrainingVO[]>([])
 const selectedTrainingId = ref<number | undefined>(undefined)
 const courseTagList = ref<CourseTagVO[]>([])
 const selectedTagId = ref<number | undefined>(undefined)
+
+// 合集列表
+const collectionList = ref<(CourseCollectionVO & { _type: 'collection' })[]>([])
+
+// 合并列表：合集在前，课程在后
+type MergedItem = (CourseVO & { _type: 'course' }) | (CourseCollectionVO & { _type: 'collection' })
+const mergedList = computed<MergedItem[]>(() => {
+  const collections = collectionList.value
+  const courses = list.value.map(c => ({ ...c, _type: 'course' as const }))
+  return [...collections, ...courses]
+})
 
 const courseTypeDicts = getStrDictOptions(DICT_TYPE.FABAOSI_COURSE_TYPE)
 
@@ -210,7 +257,7 @@ const selectTraining = async (id: number) => {
   queryParams.courseTagId = undefined
   await loadCourseTags(id)
   queryParams.pageNo = 1
-  getList()
+  await Promise.all([getList(), getCollections()])
 }
 
 // 选择课程标签筛选
@@ -218,7 +265,7 @@ const selectTag = (tagId: number | undefined) => {
   selectedTagId.value = tagId
   queryParams.courseTagId = tagId
   queryParams.pageNo = 1
-  getList()
+  Promise.all([getList(), getCollections()])
 }
 
 const getList = async () => {
@@ -244,6 +291,45 @@ const resetQuery = () => {
 
 const formRef = ref()
 const openForm = (type: string, id?: number) => formRef.value.open(type, id, selectedTrainingId.value)
+
+// 课程合集弹窗
+const collectionFormRef = ref()
+const openCollectionForm = (type: string, id?: number) => collectionFormRef.value?.open(type, id, selectedTrainingId.value)
+
+// 加载合集列表
+const getCollections = async () => {
+  if (!selectedTrainingId.value) {
+    collectionList.value = []
+    return
+  }
+  try {
+    const data = await CourseCollectionApi.getCourseCollectionPage({
+      pageNo: 1,
+      pageSize: 200,
+      trainingId: selectedTrainingId.value,
+      courseTagId: selectedTagId.value
+    })
+    collectionList.value = (data.list || []).map(c => ({ ...c, _type: 'collection' as const }))
+  } catch (e) {
+    console.error('[getCollections] 加载合集失败:', e)
+    collectionList.value = []
+  }
+}
+
+// 删除合集
+const handleDeleteCollection = async (id: number) => {
+  try {
+    await message.delConfirm()
+    await CourseCollectionApi.deleteCourseCollection(id)
+    message.success(t('common.delSuccess'))
+    await getCollections()
+  } catch {}
+}
+
+// 合集操作成功回调
+const handleCollectionSuccess = () => {
+  getCollections()
+}
 
 const handleUpdateStatus = async (id: number, status: string) => {
   const statusText = status === 'ENABLE' ? '启用' : '停用'
@@ -298,7 +384,7 @@ const formatDuration = (seconds: number): string => {
 
 onMounted(async () => {
   await loadTrainingList()
-  await getList()
+  await Promise.all([getList(), getCollections()])
 })
 </script>
 

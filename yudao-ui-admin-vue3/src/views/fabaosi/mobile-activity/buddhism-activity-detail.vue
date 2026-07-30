@@ -148,7 +148,7 @@ const loadDetail = async (id: number) => {
   }
 }
 
-const goBack = () => router.back()
+const goBack = () => router.push('/mobile/buddhism')
 
 onMounted(() => loadDetail(Number(route.params.id)))
 watch(

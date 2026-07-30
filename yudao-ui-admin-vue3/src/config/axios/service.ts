@@ -1,6 +1,6 @@
 import axios, { AxiosError, AxiosInstance, AxiosResponse, InternalAxiosRequestConfig } from 'axios'
 
-import { ElMessage, ElMessageBox, ElNotification } from 'element-plus'
+import { ElMessage, ElNotification } from 'element-plus'
 import qs from 'qs'
 import { config } from '@/config/axios/config'
 import {
@@ -269,21 +269,13 @@ const handleAuthorized = () => {
       return
     }
     isRelogin.show = true
-    ElMessageBox.confirm(t('sys.api.timeoutMessage'), t('common.confirmTitle'), {
-      showCancelButton: false,
-      closeOnClickModal: false,
-      showClose: false,
-      closeOnPressEscape: false,
-      confirmButtonText: t('login.relogin'),
-      type: 'warning'
-    }).then(() => {
-      resetRouter() // 重置静态路由表
-      deleteUserCache() // 删除用户缓存
-      removeToken()
-      isRelogin.show = false
-      // 干掉token后再走一次路由让它过router.beforeEach的校验
-      window.location.href = window.location.href
-    })
+    // 直接清除Token并跳转登录页，避免路由导航死循环
+    // （页面卡在加载状态时对话框不可见，会导致死锁）
+    resetRouter()
+    deleteUserCache()
+    removeToken()
+    isRelogin.show = false
+    window.location.href = '/login'
   }
   return Promise.reject(t('sys.api.timeoutMessage'))
 }

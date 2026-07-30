@@ -402,9 +402,9 @@ const onSubmit = async () => {
       duration: 1000
     })
 
-    // 返回上一页
+    // 返回我的页面
     setTimeout(() => {
-      router.back()
+      router.push('/mobile/profile')
     }, 1000)
   } catch (error: any) {
     const msg = error?.message || '保存失败'
@@ -418,7 +418,7 @@ const onSubmit = async () => {
 }
 
 const goBack = () => {
-  router.back()
+  router.push('/mobile/profile')
 }
 </script>
 

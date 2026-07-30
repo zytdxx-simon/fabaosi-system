@@ -94,15 +94,19 @@ const loadCourses = async () => {
 
 // 检查已报名状态
 const checkSubmittedStatus = async () => {
-  for (const course of courses.value) {
-    if (course.formId) {
-      try {
-        const submitted = await MobileRecruitmentApi.checkSubmitted(course.formId, 'training', course.id)
-        submittedMap[course.id] = submitted
-      } catch {
-        // 忽略检查失败
-      }
-    }
+  // 收集所有需要检查的课程
+  const coursesToCheck = courses.value.filter(c => c.formId)
+  if (coursesToCheck.length === 0) return
+
+  // 并行查询所有课程的报名状态，避免串行等待
+  const checkPromises = coursesToCheck.map(course =>
+    MobileRecruitmentApi.checkSubmitted(course.formId!, 'training', course.id)
+      .then(submitted => ({ courseId: course.id, submitted }))
+      .catch(() => ({ courseId: course.id, submitted: false }))
+  )
+  const results = await Promise.all(checkPromises)
+  for (const { courseId, submitted } of results) {
+    submittedMap[courseId] = submitted
   }
 }
 

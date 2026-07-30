@@ -1,8 +1,6 @@
 package com.qinlan.module.fabaosi.controller.app.training;
 
 import cn.iocoder.yudao.framework.common.pojo.CommonResult;
-import com.baomidou.mybatisplus.core.toolkit.Wrappers;
-import com.qinlan.module.fabaosi.dal.dataobject.formsubmission.FormSubmissionDO;
 import com.qinlan.module.fabaosi.dal.dataobject.training.TrainingDO;
 import com.qinlan.module.fabaosi.dal.mysql.formsubmission.FormSubmissionMapper;
 import com.qinlan.module.fabaosi.service.training.TrainingService;
@@ -16,7 +14,10 @@ import org.springframework.web.bind.annotation.RestController;
 
 import javax.annotation.Resource;
 import javax.annotation.security.PermitAll;
+import java.util.Collections;
 import java.util.List;
+import java.util.Map;
+import java.util.stream.Collectors;
 
 import static cn.iocoder.yudao.framework.common.pojo.CommonResult.success;
 
@@ -42,15 +43,15 @@ public class MobileTrainingController {
     @Operation(summary = "获取公开学修列表(无需登录,仅返回已启用的)")
     public CommonResult<List<TrainingDO>> getPublicTrainingList() {
         List<TrainingDO> list = trainingService.getPublicTrainingList();
-        // 为每个学修班统计当前报名人数
+        if (list == null || list.isEmpty()) {
+            return success(list);
+        }
+        // 批量一次性统计所有学修班的当前报名人数（排除已拒绝），避免 N+1
+        List<Long> trainingIds = list.stream().map(TrainingDO::getId).collect(Collectors.toList());
+        Map<Long, Integer> countMap = formSubmissionMapper.toBizCountMap(
+                formSubmissionMapper.countGroupByBizIdExcludeRejected("training", trainingIds));
         for (TrainingDO training : list) {
-            Long currentCount = formSubmissionMapper.selectCount(
-                    Wrappers.<FormSubmissionDO>lambdaQuery()
-                            .eq(FormSubmissionDO::getBizType, "training")
-                            .eq(FormSubmissionDO::getBizId, training.getId())
-                            .ne(FormSubmissionDO::getStatus, 2) // 排除已拒绝
-            );
-            training.setCurrentParticipants(currentCount != null ? currentCount.intValue() : 0);
+            training.setCurrentParticipants(countMap.getOrDefault(training.getId(), 0));
         }
         return success(list);
     }
@@ -61,13 +62,9 @@ public class MobileTrainingController {
         TrainingDO training = trainingService.getTraining(id);
         if (training != null) {
             // 查询当前报名人数
-            Long currentCount = formSubmissionMapper.selectCount(
-                    Wrappers.<FormSubmissionDO>lambdaQuery()
-                            .eq(FormSubmissionDO::getBizType, "training")
-                            .eq(FormSubmissionDO::getBizId, id)
-                            .ne(FormSubmissionDO::getStatus, 2) // 排除已拒绝
-            );
-            training.setCurrentParticipants(currentCount != null ? currentCount.intValue() : 0);
+            Map<Long, Integer> countMap = formSubmissionMapper.toBizCountMap(
+                    formSubmissionMapper.countGroupByBizIdExcludeRejected("training", Collections.singletonList(id)));
+            training.setCurrentParticipants(countMap.getOrDefault(id, 0));
         }
         return success(training);
     }

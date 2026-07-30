@@ -73,6 +73,9 @@ export interface RegisterReqVO {
 export interface CheckStatusRespVO {
   isLogin: boolean
   userId?: number
+  token?: string
+  name?: string
+  mobile?: string
 }
 
 // 移动端认证 API
@@ -92,8 +95,14 @@ export const MobileAuthApi = {
     await authRequest.post('/fabaosi/app-user/logout')
   },
 
-  // 检查登录状态（通过Token自动登录后的状态检查）
+  // 检查登录状态
+  // 必须用fetch+credentials:'include'发送Cookie，不能用authRequest（withCredentials=false不发Cookie）
+  // 当localStorage被微信清除时，Cookie可能还在，通过此接口验证并恢复登录态
   checkStatus: async (): Promise<CheckStatusRespVO> => {
-    return await authRequest.get('/fabaosi/wx-auth/check-status')
+    const resp = await fetch(import.meta.env.VITE_BASE_URL + '/app-api/fabaosi/wx-auth/check-status', {
+      credentials: 'include'
+    })
+    const json = await resp.json()
+    return json?.data || { isLogin: false }
   }
 }

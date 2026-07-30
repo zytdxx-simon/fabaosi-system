@@ -19,3 +19,39 @@ source /etc/profile
 echo "export JAVA_HOME=/usr/lib/jvm/java-8-openjdk-amd64" >> /etc/profile
 echo "export PATH=\$JAVA_HOME/bin:\$PATH" >> /etc/profile
 ALTER USER 'root'@'localhost' IDENTIFIED WITH mysql_native_password BY 'Zyt8051639';
+
+source /opt/allproject/venv311/bin/activate
+pip install addict datasets simplejson sortedcontainers torch torchvision torchaudio modelscope funasr==1.3.14 numpy librosa soundfile sentencepiece protobuf
+---------------
+
+
+$env:ANTHROPIC_BASE_URL="https://api-inference.modelscope.cn"
+$env:ANTHROPIC_AUTH_TOKEN="a3822ff5-3878-4eb1-9c20-7f3b73ce1455"
+$env:ANTHROPIC_MODEL="Qwen/Qwen3-Coder-480B-A35B-Instruct"
+
+作者：小溪彼岸
+链接：https://juejin.cn/post/7555783634559238159
+来源：稀土掘金
+著作权归作者所有。商业转载请联系作者获得授权，非商业转载请注明出处。
+
+
+方案 2：Gitee 导入永久镜像（最稳，长期使用推荐）
+打开 shturl.cc/d3DpxiFc 登录
+右上角「+」→ 从 GitHub 导入仓库
+填入地址：https://github.com/jianshuo/claude-skills
+一键导入，等待 1 分钟完成
+本地克隆 Gitee 地址（国内满速不会断）
+powershell
+git clone shturl.cc/d3DpxiFc你的用户名/claude-skills.git media-auto
+方案 3：切换备用国内镜像（gitclone.com 备选）
+
+
+git clone https://github.com/jianshuo/claude-skills.git media-auto
+
+git clone https://github.com/browser-use/video-use.git video-use
+
+# 4. 视频翻译字幕技能（外语视频自动转中文字幕）
+git clone https://ghproxy.com/https://github.com/xiaohuailabs/xiaohu-video-translate.git video-translate
+
+
+我是一个有20多年软件开发经验的资深程序员，专长是java后端，兼vue前端。我自己做过二十多年的软件开发，从程序员，到高级程序员，到架构师，到公司技术负责人，带领团队做过很多大型软件项目，在100万-500万的项目规模，行业领域在电商平台，MES，教育集团财务系统等，上线了一些app，小程序，网站等。现在作为独立开发者创业，刚入住upwork，不知道该怎么在这个平台上接单，通过接单来生存下去。结合upwork上成功的经验，指导新人在upwork上接单。另外也推荐一些靠谱的接单平台，真实经验，一定要是众多人真实实践经验下来的靠谱的平台，现在很多平台动不动收费，我不怕缴费，但是怕缴费后被割韭菜，找不到单子，大家实践检验过的不踩坑的平台推荐。请搜索互联网上真实经验分享等，综合评定靠谱的途径，平台

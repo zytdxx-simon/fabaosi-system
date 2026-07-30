@@ -16,14 +16,20 @@ import org.apache.ibatis.annotations.Mapper;
 public interface CourseMapper extends BaseMapperX<CourseDO> {
 
     default PageResult<CourseDO> selectPage(CoursePageReqVO reqVO) {
-        return selectPage(reqVO, new LambdaQueryWrapperX<CourseDO>()
+        LambdaQueryWrapperX<CourseDO> query = new LambdaQueryWrapperX<CourseDO>()
                 .likeIfPresent(CourseDO::getTitle, reqVO.getTitle())
                 .eqIfPresent(CourseDO::getTrainingId, reqVO.getTrainingId())
                 .eqIfPresent(CourseDO::getCourseType, reqVO.getCourseType())
                 .eqIfPresent(CourseDO::getStatus, reqVO.getStatus())
-                .eqIfPresent(CourseDO::getCourseTagId, reqVO.getCourseTagId())
-                .orderByAsc(CourseDO::getSortOrder)
-                .orderByDesc(CourseDO::getId));
+                .eqIfPresent(CourseDO::getCourseTagId, reqVO.getCourseTagId());
+        // 管理后台按发布时间倒序，移动端按排序字段正序
+        if (reqVO.isOrderByPublishTime()) {
+            query.orderByDesc(CourseDO::getPublishTime);
+        } else {
+            query.orderByAsc(CourseDO::getSortOrder);
+        }
+        query.orderByDesc(CourseDO::getId);
+        return selectPage(reqVO, query);
     }
 
     default Long selectCountByCourseTagId(Long courseTagId) {

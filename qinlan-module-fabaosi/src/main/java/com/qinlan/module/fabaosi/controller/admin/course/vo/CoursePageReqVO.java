@@ -27,4 +27,7 @@ public class CoursePageReqVO extends PageParam {
     @Schema(description = "课程标签ID", example = "1")
     private Long courseTagId;
 
+    @Schema(description = "是否按发布时间倒序（内部标记，非API参数）", hidden = true)
+    private boolean orderByPublishTime;
+
 }

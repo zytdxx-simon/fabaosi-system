@@ -51,9 +51,19 @@ public class ApiAccessLogFilter extends ApiRequestFilter {
 
     private static final String[] SANITIZE_KEYS = new String[]{"password", "token", "accessToken", "refreshToken"};
 
+    private static final String MULTIPART_PREFIX = "multipart/";
+
     private final String applicationName;
 
     private final ApiAccessLogCommonApi apiAccessLogApi;
+
+    /**
+     * 判断是否为 multipart 请求（文件上传）
+     */
+    private static boolean isMultipartRequest(HttpServletRequest request) {
+        String contentType = request.getContentType();
+        return contentType != null && contentType.toLowerCase().startsWith(MULTIPART_PREFIX);
+    }
 
     public ApiAccessLogFilter(WebProperties webProperties, String applicationName, ApiAccessLogCommonApi apiAccessLogApi) {
         super(webProperties);
@@ -68,7 +78,20 @@ public class ApiAccessLogFilter extends ApiRequestFilter {
         // 获得开始时间
         LocalDateTime beginTime = LocalDateTime.now();
         // 提前获得参数，避免 XssFilter 过滤处理
-        Map<String, String> queryString = ServletUtils.getParamMap(request);
+        // 文件上传等 multipart 请求跳过参数解析（getParamMap 内部会调用
+        // Tomcat Request.parseParameters()，在 Spring Boot 嵌套 jar
+        // 类加载异常场景下可能触发 NoClassDefFoundError）
+        Map<String, String> queryString;
+        try {
+            queryString = isMultipartRequest(request)
+                    ? java.util.Collections.emptyMap()
+                    : ServletUtils.getParamMap(request);
+        } catch (LinkageError e) {
+            // NoClassDefFoundError 是 LinkageError 的子类，Tomcat 内部类加载失败时会被抛出
+            log.warn("[ApiAccessLogFilter] 参数解析失败, 不影响业务, uri={}, err={}",
+                    request.getRequestURI(), e.getMessage());
+            queryString = java.util.Collections.emptyMap();
+        }
         String requestBody = ServletUtils.isJsonRequest(request) ? ServletUtils.getBody(request) : null;
 
         try {

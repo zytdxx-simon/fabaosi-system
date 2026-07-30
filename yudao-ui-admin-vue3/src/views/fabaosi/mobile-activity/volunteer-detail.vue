@@ -270,9 +270,9 @@ const applyDatePickerVisible = ref(false)
 const applyCurrentDateField = ref('')
 const applySelectedDate = ref<string[]>([])
 
-// 返回上一页
+// 返回志工招募列表
 const goBack = () => {
-  router.back()
+  router.push('/mobile/recruit')
 }
 
 // 格式化日期

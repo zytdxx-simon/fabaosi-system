@@ -23,6 +23,7 @@ import com.qinlan.module.fabaosi.dal.mysql.course.CourseTagMapper;
 import com.qinlan.module.fabaosi.dal.mysql.training.TrainingMapper;
 import com.qinlan.module.fabaosi.service.course.CourseService;
 import com.qinlan.module.fabaosi.util.AudioDurationUtils;
+import com.qinlan.module.fabaosi.util.DocumentConverterUtil;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.tags.Tag;
@@ -31,6 +32,7 @@ import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.validation.annotation.Validated;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.context.request.async.DeferredResult;
+import org.springframework.web.multipart.MultipartFile;
 
 import javax.annotation.Resource;
 import javax.servlet.http.HttpServletResponse;
@@ -121,6 +123,8 @@ public class CourseController {
     @Operation(summary = "获得课程分页")
     @PreAuthorize("@ss.hasPermission('fabaosi:course:query')")
     public CommonResult<PageResult<CourseRespVO>> getCoursePage(@Valid CoursePageReqVO pageReqVO) {
+        // 管理后台按发布时间倒序
+        pageReqVO.setOrderByPublishTime(true);
         PageResult<CourseDO> pageResult = courseService.getCoursePage(pageReqVO);
         PageResult<CourseRespVO> respPageResult = new PageResult<>();
         respPageResult.setTotal(pageResult.getTotal());
@@ -218,6 +222,47 @@ public class CourseController {
         }
         // 外部URL无法删除
         return success(false);
+    }
+
+    @PostMapping("/upload-lecture-attachment")
+    @Operation(summary = "上传讲义附件（支持word/pptx/pdf，自动转为PDF格式存储）")
+    @PreAuthorize("@ss.hasPermission('fabaosi:course:create')")
+    public CommonResult<Map<String, String>> uploadLectureAttachment(
+            @RequestParam("file") MultipartFile file) {
+        if (file.isEmpty()) {
+            return CommonResult.error(400, "文件不能为空");
+        }
+        String originalFilename = file.getOriginalFilename();
+        if (originalFilename == null) {
+            return CommonResult.error(400, "文件名不能为空");
+        }
+        String lowerName = originalFilename.toLowerCase();
+        if (!lowerName.endsWith(".doc") && !lowerName.endsWith(".docx")
+                && !lowerName.endsWith(".ppt") && !lowerName.endsWith(".pptx")
+                && !lowerName.endsWith(".pdf")) {
+            return CommonResult.error(400, "仅支持 word(.doc/.docx)、ppt(.ppt/.pptx)、pdf 格式");
+        }
+        try {
+            byte[] content = file.getBytes();
+            byte[] pdfContent;
+            if (lowerName.endsWith(".pdf")) {
+                // PDF 直接存储
+                pdfContent = content;
+            } else {
+                // 转换为 PDF
+                pdfContent = DocumentConverterUtil.convertToPdf(content, lowerName);
+            }
+            // 上传 PDF 文件到文件服务
+            String pdfFileName = originalFilename.replaceAll("\\.[^.]+$", "") + ".pdf";
+            String pdfUrl = fileService.createFile(pdfContent, pdfFileName, "fabaosi-course", "application/pdf");
+            Map<String, String> result = new HashMap<>();
+            result.put("url", pdfUrl);
+            result.put("name", originalFilename);
+            return success(result);
+        } catch (Exception e) {
+            log.error("[uploadLectureAttachment] 上传讲义附件失败", e);
+            return CommonResult.error(500, "文件转换失败：" + e.getMessage());
+        }
     }
 
     @GetMapping("/study-records")
@@ -396,6 +441,9 @@ public class CourseController {
         respVO.setStatus(course.getStatus());
         respVO.setSortOrder(course.getSortOrder());
         respVO.setCourseTagId(course.getCourseTagId());
+        respVO.setLectureContentType(course.getLectureContentType());
+        respVO.setAttachmentFile(course.getAttachmentFile());
+        respVO.setAttachmentName(course.getAttachmentName());
         respVO.setCreateTime(course.getCreateTime());
 
         // 查询学修班名称

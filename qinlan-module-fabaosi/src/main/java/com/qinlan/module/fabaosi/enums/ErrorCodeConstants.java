@@ -107,6 +107,9 @@ public interface ErrorCodeConstants {
     ErrorCode COURSE_TAG_NOT_EXISTS = new ErrorCode(1_200_015_100, "课程标签不存在");
     ErrorCode COURSE_TAG_IN_USE = new ErrorCode(1_200_015_101, "此标签已经被使用，不能删除");
 
+    // ========== Course Collection 1-200-015-200 ==========
+    ErrorCode COURSE_COLLECTION_NOT_EXISTS = new ErrorCode(1_200_015_200, "课程合集不存在");
+
     // ========== Message 1-200-016-000 ==========
     ErrorCode MESSAGE_NOT_EXISTS = new ErrorCode(1_200_016_000, "消息不存在");
     ErrorCode MESSAGE_CREATE_FAILED = new ErrorCode(1_200_016_001, "消息发送失败");

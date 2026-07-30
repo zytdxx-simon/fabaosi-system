@@ -18,6 +18,9 @@ export interface CourseVO {
   sortOrder?: number
   courseTagId?: number
   courseTagName?: string
+  lectureContentType?: string
+  attachmentFile?: string
+  attachmentName?: string
   createTime?: string
 }
 
@@ -131,5 +134,12 @@ export const CourseApi = {
   // 删除课程音频文件
   deleteAudioFile: async (url: string): Promise<boolean> => {
     return await request.delete({ url: '/fabaosi/course/delete-audio-file', params: { url } })
+  },
+
+  // 上传讲义附件（支持 word/pptx/pdf，自动转 PDF）
+  uploadLectureAttachment: async (file: File): Promise<{ url: string; name: string }> => {
+    const formData = new FormData()
+    formData.append('file', file)
+    return await request.upload({ url: '/fabaosi/course/upload-lecture-attachment', data: formData })
   }
 }

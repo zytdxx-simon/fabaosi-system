@@ -15,6 +15,8 @@ import javax.servlet.http.Cookie;
 import javax.servlet.http.HttpServletRequest;
 import javax.servlet.http.HttpServletResponse;
 import java.io.IOException;
+import java.util.HashMap;
+import java.util.Map;
 
 /**
  * 移动端用户Token认证过滤器
@@ -22,9 +24,9 @@ import java.io.IOException;
  * 在 TokenAuthenticationFilter 之前执行，处理移动端用户的自动登录。
  * 
  * 流程：
- * 1. 从请求 Cookie 或 Header 中读取 fabao_token
+ * 1. 从请求 Header 或 Cookie 中读取 fabao_token
  * 2. 校验Token有效性，获取用户信息
- * 3. 自动续期Token（延长30天）
+ * 3. 自动续期Token（延长365天）
  * 4. 将用户信息设置到Security上下文（模拟LoginUser）
  * 
  * @author 法宝寺
@@ -88,6 +90,15 @@ public class FabaosiAppUserTokenFilter extends OncePerRequestFilter {
         loginUser.setId(user.getId());
         loginUser.setUserType(UserTypeEnum.MEMBER.getValue());
         loginUser.setTenantId(WebFrameworkUtils.getTenantId(request));
+
+        // 将token和用户信息存入LoginUser.info，供check-status接口返回给前端
+        // 前端在localStorage被清时，通过check-status获取token重建localStorage
+        Map<String, String> userInfo = new HashMap<>();
+        userInfo.put("token", token);
+        userInfo.put("name", user.getName());
+        userInfo.put("mobile", user.getMobile());
+        loginUser.setInfo(userInfo);
+
         SecurityFrameworkUtils.setLoginUser(loginUser, request);
 
         log.info("[AppUserToken] 自动登录成功, userId={}, mobile={}, URI={}", user.getId(), user.getMobile(), uri);
@@ -106,10 +117,18 @@ public class FabaosiAppUserTokenFilter extends OncePerRequestFilter {
     }
 
     /**
-     * 从请求中提取Token（优先Cookie，其次Header）
+     * 从请求中提取Token（优先Header，其次Cookie）
+     *
+     * Header优先原因：Header由前端JS显式设置，不受微信Cookie清理策略影响
      */
     private String extractToken(HttpServletRequest request) {
-        // 1. 从Cookie获取
+        // 1. 从自定义Header获取（前端拦截器设置，最可靠）
+        String token = request.getHeader(TOKEN_HEADER_NAME);
+        if (token != null && !token.isEmpty()) {
+            return token;
+        }
+
+        // 2. 从Cookie获取（后端Filter自动读取，微信关闭后可能被清）
         Cookie[] cookies = request.getCookies();
         if (cookies != null) {
             for (Cookie cookie : cookies) {
@@ -117,12 +136,6 @@ public class FabaosiAppUserTokenFilter extends OncePerRequestFilter {
                     return cookie.getValue();
                 }
             }
-        }
-
-        // 2. 从自定义Header获取
-        String token = request.getHeader(TOKEN_HEADER_NAME);
-        if (token != null && !token.isEmpty()) {
-            return token;
         }
 
         // 3. 从标准Authorization Header获取（Bearer Token）

@@ -50,4 +50,13 @@ public class CourseSaveReqVO {
     @Schema(description = "课程标签ID", example = "1")
     private Long courseTagId;
 
+    @Schema(description = "讲义内容类型（RICH_TEXT/图文内容, ATTACHMENT/附件）", example = "RICH_TEXT")
+    private String lectureContentType;
+
+    @Schema(description = "讲义附件文件URL（PDF格式存储）")
+    private String attachmentFile;
+
+    @Schema(description = "讲义附件原始文件名")
+    private String attachmentName;
+
 }

@@ -193,9 +193,57 @@
           <span class="text-gray-400 text-xs">数字越大，在移动端显示越靠后</span>
         </div>
       </el-form-item>
+
+      <!-- 5.3 讲义内容类型（仅讲义类型显示） -->
+      <el-form-item v-if="formData.courseType === 'LECTURE'" label="讲义内容">
+        <el-radio-group v-model="formData.lectureContentType" @change="onLectureContentTypeChange">
+          <el-radio value="RICH_TEXT">图文内容</el-radio>
+          <el-radio value="ATTACHMENT">上传附件</el-radio>
+        </el-radio-group>
+      </el-form-item>
+
+      <!-- 5.4 讲义附件上传（仅讲义类型且选择附件模式时显示） -->
+      <el-form-item v-if="formData.courseType === 'LECTURE' && formData.lectureContentType === 'ATTACHMENT'" label="讲义附件">
+        <div style="width: 100%;">
+          <el-upload
+            ref="lectureUploadRef"
+            :auto-upload="false"
+            :limit="1"
+            accept=".doc,.docx,.ppt,.pptx,.pdf"
+            :on-change="handleLectureFileChange"
+            :on-remove="handleLectureFileRemove"
+            :on-preview="handleLectureFilePreview"
+            :file-list="lectureFileList"
+          >
+            <el-button type="primary" :loading="lectureUploading">
+              <el-icon style="margin-right: 4px;"><UploadFilled /></el-icon>选择文件
+            </el-button>
+            <template #tip>
+              <div style="margin-top: 4px; font-size: 12px; color: #909399;">
+                支持 Word(.doc/.docx)、PPT(.ppt/.pptx)、PDF 格式，上传后自动转为 PDF 存储
+              </div>
+            </template>
+          </el-upload>
+          <div v-if="lectureUploadStatus" style="margin-top: 4px; font-size: 12px;">
+            <span v-if="lectureUploadStatus === 'success'" style="color: #67c23a;">
+              ✓ 已转换并上传成功（{{ formData.attachmentName }}）
+            </span>
+            <span v-else-if="lectureUploadStatus === 'error'" style="color: #f56c6c;">
+              ✗ {{ lectureUploadError }}
+            </span>
+            <span v-else-if="lectureUploadStatus === 'uploading'" style="color: #409eff;">
+              ⏳ 正在转换并上传中，请稍候...
+            </span>
+          </div>
+        </div>
+      </el-form-item>
       
-      <!-- 6. 图文内容/音频描述 -->
-      <el-form-item :label="formData.courseType === 'AUDIO' ? '音频描述' : '图文内容'" prop="content">
+      <!-- 6. 图文内容/音频描述/讲义图文 -->
+      <el-form-item
+        v-if="formData.courseType !== 'LECTURE' || formData.lectureContentType === 'RICH_TEXT'"
+        :label="formData.courseType === 'AUDIO' ? '音频描述' : '图文内容'"
+        prop="content"
+      >
         <Editor
           :key="currentEditorId"
           v-model="formData.content"
@@ -301,7 +349,7 @@ import { TrainingApi } from '@/api/fabaosi/training'
 import { Editor } from '@/components/Editor'
 import { UploadImgCrop } from '@/components/UploadFile'
 import { DICT_TYPE, getStrDictOptions } from '@/utils/dict'
-import { Loading, Edit } from '@element-plus/icons-vue'
+import { Loading, Edit, UploadFilled } from '@element-plus/icons-vue'
 import { ElMessageBox } from 'element-plus'
 
 defineOptions({ name: 'FabaosiCourseForm' })
@@ -332,6 +380,10 @@ const isInitializing = ref(false)
 
 // 编辑时保存原始音频文件路径，防止提交时意外清空
 const originalAudioFile = ref('')
+// 编辑时保存原始讲义附件信息，防止提交时意外清空
+const originalAttachmentFile = ref('')
+const originalAttachmentName = ref('')
+const originalLectureContentType = ref('')
 
 // 音频上传中状态（用于显示上传中弹层）
 const isAudioUploading = ref(false)
@@ -347,6 +399,15 @@ const detectDialogVisible = ref(false)
 const detectAbortController = ref<AbortController | null>(null)
 
 const courseTypeDicts = getStrDictOptions(DICT_TYPE.FABAOSI_COURSE_TYPE)
+
+// 讲义附件上传相关
+const lectureUploadRef = ref()
+const lectureFileList = ref<any[]>([])
+const lectureUploading = ref(false)
+const lectureUploadStatus = ref<'success' | 'error' | 'uploading' | ''>('')
+const lectureUploadError = ref('')
+// 标记用户是否手动切换了讲义内容类型（区分API未返回字段导致的默认值 vs 用户主动切换）
+const lectureContentTypeManuallyChanged = ref(false)
 
 /** 将秒数格式化为 x小时x分x秒 */
 const formatDuration = (seconds: number): string => {
@@ -394,7 +455,10 @@ const formData = ref<CourseVO>({
   audioFile: '',
   courseDuration: undefined,
   content: '',
-  sortOrder: 0
+  sortOrder: 0,
+  lectureContentType: 'RICH_TEXT',
+  attachmentFile: '',
+  attachmentName: ''
 })
 
 const formRules = reactive({
@@ -463,6 +527,26 @@ const open = async (type: string, id?: number, defaultTrainingId?: number) => {
       trainingLocked.value = true
       // 保存原始音频文件路径，用于提交时恢复（防止 UploadFile 组件意外清空）
       originalAudioFile.value = data.audioFile || ''
+      // 保存原始讲义附件信息，用于提交时恢复
+      originalAttachmentFile.value = data.attachmentFile || ''
+      originalAttachmentName.value = data.attachmentName || ''
+      originalLectureContentType.value = data.lectureContentType || 'RICH_TEXT'
+      // 重置讲义内容类型手动切换标记（编辑模式下，以API返回的数据为准）
+      lectureContentTypeManuallyChanged.value = false
+      // 恢复讲义附件相关状态
+      if (!formData.value.lectureContentType) {
+        formData.value.lectureContentType = 'RICH_TEXT'
+      }
+      if (formData.value.attachmentFile) {
+        const attachUrl = formData.value.attachmentFile.startsWith('http')
+          ? formData.value.attachmentFile
+          : (import.meta.env.VITE_BASE_URL || '') + (import.meta.env.VITE_API_URL || '/admin-api') + formData.value.attachmentFile
+        lectureFileList.value = [{ name: formData.value.attachmentName || '附件', url: attachUrl }]
+        lectureUploadStatus.value = 'success'
+      } else {
+        lectureFileList.value = []
+        lectureUploadStatus.value = ''
+      }
       // 编辑时，先重置音频来源模式为默认值（本地上传）
       audioSourceMode.value = 'upload'
       audioUrlInput.value = ''
@@ -529,9 +613,21 @@ const submitForm = async () => {
     if (formType.value === 'update' && !formData.value.audioFile && originalAudioFile.value && audioSourceMode.value === 'upload') {
       formData.value.audioFile = originalAudioFile.value
     }
+    // 修复bug：编辑时如果讲义附件被意外清空，恢复原始值
+    // 仅在用户没有手动切换讲义内容类型时生效（防止API未返回字段导致默认值覆盖原始数据）
+    if (formType.value === 'update' && !lectureContentTypeManuallyChanged.value
+        && originalAttachmentFile.value && !formData.value.attachmentFile) {
+      formData.value.attachmentFile = originalAttachmentFile.value
+      formData.value.attachmentName = originalAttachmentName.value
+      formData.value.lectureContentType = originalLectureContentType.value
+    }
     // 规范化音频URL：去除localhost前缀、修复双斜杠
     if (formData.value.audioFile) {
       formData.value.audioFile = normalizeAudioUrl(formData.value.audioFile)
+    }
+    // 规范化讲义附件URL：与音频URL相同的处理逻辑
+    if (formData.value.attachmentFile) {
+      formData.value.attachmentFile = normalizeAudioUrl(formData.value.attachmentFile)
     }
     if (formType.value === 'create') {
       await CourseApi.createCourse(formData.value)
@@ -559,7 +655,10 @@ const resetForm = () => {
     courseDuration: undefined,
     content: '',
     sortOrder: 0,
-    courseTagId: undefined
+    courseTagId: undefined,
+    lectureContentType: 'RICH_TEXT',
+    attachmentFile: '',
+    attachmentName: ''
   }
   formRef.value?.resetFields()
   
@@ -572,6 +671,16 @@ const resetForm = () => {
   detectDialogVisible.value = false
   detectAbortController.value = null
   originalAudioFile.value = ''
+  originalAttachmentFile.value = ''
+  originalAttachmentName.value = ''
+  originalLectureContentType.value = ''
+  lectureContentTypeManuallyChanged.value = false
+
+  // 重置讲义附件相关状态
+  lectureFileList.value = []
+  lectureUploadStatus.value = ''
+  lectureUploadError.value = ''
+  lectureUploading.value = false
 
   // 重置课程标签（不清空 allCourseTags，避免重新加载）
   formData.value.courseTagId = undefined
@@ -777,6 +886,71 @@ watch(
     }, 500)
   }
 )
+
+// 处理讲义内容类型切换
+const onLectureContentTypeChange = () => {
+  // 标记用户手动切换了讲义内容类型
+  lectureContentTypeManuallyChanged.value = true
+  if (formData.value.lectureContentType === 'RICH_TEXT') {
+    // 切换到图文模式，清空附件
+    formData.value.attachmentFile = ''
+    formData.value.attachmentName = ''
+    lectureFileList.value = []
+    lectureUploadStatus.value = ''
+  }
+}
+
+// 处理讲义附件文件选择
+const handleLectureFileChange = async (uploadFile: any) => {
+  const file = uploadFile.raw
+  if (!file) return
+  // 校验文件格式
+  const name = file.name?.toLowerCase() || ''
+  if (!name.endsWith('.doc') && !name.endsWith('.docx')
+      && !name.endsWith('.ppt') && !name.endsWith('.pptx')
+      && !name.endsWith('.pdf')) {
+    message.error('仅支持 Word(.doc/.docx)、PPT(.ppt/.pptx)、PDF 格式')
+    lectureFileList.value = []
+    return
+  }
+  lectureUploading.value = true
+  lectureUploadStatus.value = 'uploading'
+  lectureUploadError.value = ''
+  try {
+    const result: any = await CourseApi.uploadLectureAttachment(file)
+    // upload 返回的是完整 CommonResult，需通过 .data 访问
+    const resultData = result.data || result
+    const rawUrl = resultData.url || ''
+    const pdfUrl = rawUrl.startsWith('http') ? rawUrl : (import.meta.env.VITE_BASE_URL || '') + (import.meta.env.VITE_API_URL || '/admin-api') + rawUrl
+    formData.value.attachmentFile = pdfUrl
+    formData.value.attachmentName = resultData.name || file.name
+    lectureUploadStatus.value = 'success'
+    lectureFileList.value = [{ name: file.name, url: pdfUrl }]
+  } catch (e: any) {
+    lectureUploadStatus.value = 'error'
+    lectureUploadError.value = e?.message || '上传失败'
+    lectureFileList.value = []
+  } finally {
+    lectureUploading.value = false
+  }
+}
+
+// 预览讲义附件（在新标签页打开）
+const handleLectureFilePreview = (file: any) => {
+  const url = file.url || formData.value.attachmentFile
+  if (url) {
+    window.open(url, '_blank')
+  }
+}
+
+// 处理讲义附件文件移除
+const handleLectureFileRemove = () => {
+  formData.value.attachmentFile = ''
+  formData.value.attachmentName = ''
+  lectureFileList.value = []
+  lectureUploadStatus.value = ''
+  lectureUploadError.value = ''
+}
 
 // 监听课程类型变化，设置默认时长
 watch(

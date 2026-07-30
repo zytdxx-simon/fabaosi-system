@@ -1,4 +1,5 @@
 import axios from 'axios'
+import { getMobileToken } from '@/utils/mobile-auth'
 
 // 移动端 API 使用 app-api 前缀
 const appBaseUrl = import.meta.env.VITE_BASE_URL + '/app-api'
@@ -14,6 +15,11 @@ appRequest.interceptors.request.use(
   (config) => {
     // 接口标记不需要管理后台token（课程公开接口由@PreAuthorize控制）
     config.headers.isToken = false
+    // 通过Header显式携带Token（比Cookie更可靠，不受微信Cookie清理策略影响）
+    const token = getMobileToken()
+    if (token) {
+      config.headers['X-Fabao-Token'] = token
+    }
     return config
   }
 )
@@ -52,6 +58,24 @@ export interface MobileCourseVO {
   sortOrder?: number
   courseTagId?: number
   courseTagName?: string
+  lectureContentType?: string
+  attachmentFile?: string
+  attachmentName?: string
+  createTime?: string
+}
+
+// 移动端合集 VO
+export interface MobileCollectionVO {
+  id: number
+  name: string
+  coverImage?: string
+  description?: string
+  trainingId?: number
+  trainingName?: string
+  courseTagId?: number
+  courseTagName?: string
+  courseCount?: number
+  courseIds?: number[]
   createTime?: string
 }
 
@@ -79,9 +103,9 @@ export interface StudyRecordVO {
 }
 
 export const MobileCourseApi = {
-  // 获取课程列表（按学修班过滤）
-  getPublicList: async (trainingId?: number): Promise<MobileCourseVO[]> => {
-    return await appRequest.get('/fabaosi/course/public/list', { params: { trainingId } })
+  // 获取课程列表（按学修班过滤，支持分页）
+  getPublicList: async (trainingId?: number, pageNo = 1, pageSize = 20): Promise<MobileCourseVO[]> => {
+    return await appRequest.get('/fabaosi/course/public/list', { params: { trainingId, pageNo, pageSize } })
   },
 
   // 获取课程详情
@@ -114,6 +138,16 @@ export const MobileCourseApi = {
   // 获取课程标签列表（按学修班）
   getPublicTagList: async (trainingId: number): Promise<{ id: number; name: string; sort?: number }[]> => {
     return await appRequest.get('/fabaosi/course-tag/public/list', { params: { trainingId } })
+  },
+
+  // 获取合集列表（按学修班和标签过滤）
+  getPublicCollectionList: async (trainingId?: number, courseTagId?: number): Promise<MobileCollectionVO[]> => {
+    return await appRequest.get('/fabaosi/course-collection/public/list', { params: { trainingId, courseTagId } })
+  },
+
+  // 分页获取合集内的课程列表
+  getCollectionCourses: async (collectionId: number, pageNo = 1, pageSize = 20): Promise<MobileCourseVO[]> => {
+    return await appRequest.get('/fabaosi/course-collection/public/courses', { params: { collectionId, pageNo, pageSize } })
   },
 
   // 获取我的课程学习状态（需要登录）

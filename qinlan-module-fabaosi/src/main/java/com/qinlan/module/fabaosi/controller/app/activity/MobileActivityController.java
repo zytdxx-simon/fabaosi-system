@@ -3,11 +3,9 @@ package com.qinlan.module.fabaosi.controller.app.activity;
 import cn.iocoder.yudao.framework.common.pojo.CommonResult;
 import cn.iocoder.yudao.framework.common.pojo.PageResult;
 import cn.iocoder.yudao.framework.common.util.object.BeanUtils;
-import com.baomidou.mybatisplus.core.toolkit.Wrappers;
 import com.qinlan.module.fabaosi.controller.admin.activity.vo.ActivityPageReqVO;
 import com.qinlan.module.fabaosi.controller.admin.activity.vo.ActivityRespVO;
 import com.qinlan.module.fabaosi.dal.dataobject.activity.ActivityDO;
-import com.qinlan.module.fabaosi.dal.dataobject.formsubmission.FormSubmissionDO;
 import com.qinlan.module.fabaosi.dal.mysql.formsubmission.FormSubmissionMapper;
 import com.qinlan.module.fabaosi.service.activity.ActivityService;
 import io.swagger.v3.oas.annotations.Operation;
@@ -22,6 +20,10 @@ import org.springframework.web.bind.annotation.RestController;
 import javax.annotation.Resource;
 import javax.annotation.security.PermitAll;
 import javax.validation.Valid;
+import java.util.Collections;
+import java.util.List;
+import java.util.Map;
+import java.util.stream.Collectors;
 
 import static cn.iocoder.yudao.framework.common.pojo.CommonResult.success;
 
@@ -50,17 +52,18 @@ public class MobileActivityController {
         // 获取公开活动列表（只返回已发布、未删除的活动）
         PageResult<ActivityDO> pageResult = activityService.getPublicActivityPage(pageReqVO);
         PageResult<ActivityRespVO> respVOPageResult = BeanUtils.toBean(pageResult, ActivityRespVO.class);
-        
-        // 为每个活动统计已报名人数
-        for (ActivityRespVO activity : respVOPageResult.getList()) {
-            Long registeredCount = formSubmissionMapper.selectCount(
-                    Wrappers.<FormSubmissionDO>lambdaQuery()
-                            .eq(FormSubmissionDO::getBizType, "activity")
-                            .eq(FormSubmissionDO::getBizId, activity.getId())
-            );
-            activity.setRegisteredCount(registeredCount != null ? registeredCount.intValue() : 0);
+
+        List<ActivityRespVO> activityList = respVOPageResult.getList();
+        if (activityList != null && !activityList.isEmpty()) {
+            // 批量一次性统计所有活动的已报名人数，避免 N+1
+            List<Long> activityIds = activityList.stream().map(ActivityRespVO::getId).collect(Collectors.toList());
+            Map<Long, Integer> countMap = formSubmissionMapper.toBizCountMap(
+                    formSubmissionMapper.countGroupByBizId("activity", activityIds));
+            for (ActivityRespVO activity : activityList) {
+                activity.setRegisteredCount(countMap.getOrDefault(activity.getId(), 0));
+            }
         }
-        
+
         return success(respVOPageResult);
     }
 
@@ -71,15 +74,12 @@ public class MobileActivityController {
         // 获取公开活动详情
         ActivityDO activity = activityService.getPublicActivity(id);
         ActivityRespVO respVO = BeanUtils.toBean(activity, ActivityRespVO.class);
-        
+
         // 查询已报名人数
-        Long registeredCount = formSubmissionMapper.selectCount(
-                Wrappers.<FormSubmissionDO>lambdaQuery()
-                        .eq(FormSubmissionDO::getBizType, "activity")
-                        .eq(FormSubmissionDO::getBizId, id)
-        );
-        respVO.setRegisteredCount(registeredCount != null ? registeredCount.intValue() : 0);
-        
+        Map<Long, Integer> countMap = formSubmissionMapper.toBizCountMap(
+                formSubmissionMapper.countGroupByBizId("activity", Collections.singletonList(id)));
+        respVO.setRegisteredCount(countMap.getOrDefault(id, 0));
+
         return success(respVO);
     }
 

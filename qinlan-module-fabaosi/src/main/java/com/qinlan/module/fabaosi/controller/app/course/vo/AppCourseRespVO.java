@@ -60,6 +60,15 @@ public class AppCourseRespVO {
     @Schema(description = "课程标签名称")
     private String courseTagName;
 
+    @Schema(description = "讲义内容类型")
+    private String lectureContentType;
+
+    @Schema(description = "讲义附件文件URL（PDF格式）")
+    private String attachmentFile;
+
+    @Schema(description = "讲义附件原始文件名")
+    private String attachmentName;
+
     @Schema(description = "创建时间")
     private LocalDateTime createTime;
 

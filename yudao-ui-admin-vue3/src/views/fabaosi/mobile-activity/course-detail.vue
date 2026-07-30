@@ -158,12 +158,28 @@
       </section>
 
       <!-- 内容区域 -->
-      <section class="content-section">
+      <section class="content-section" :class="{ 'pdf-mode': course.courseType === 'LECTURE' && course.lectureContentType === 'ATTACHMENT' && resolvedAttachmentUrl }">
         <div class="content-label">
           {{ course.courseType === 'AUDIO' ? '音频描述' : '课程内容' }}
         </div>
-        <div v-if="displayContent" class="rich-content" v-html="displayContent"></div>
-        <div v-else class="empty-content">暂无课程内容</div>
+        <!-- 讲义附件模式：展示 PDF 预览 -->
+        <div v-if="course.courseType === 'LECTURE' && course.lectureContentType === 'ATTACHMENT' && resolvedAttachmentUrl" class="pdf-viewer-section">
+          <div class="pdf-attachment-info">
+            <van-icon name="description" class="pdf-icon" />
+            <span class="pdf-file-name">{{ course.attachmentName || '讲义附件' }}</span>
+          </div>
+          <iframe
+            :src="resolvedAttachmentUrl"
+            class="pdf-iframe"
+            frameborder="0"
+            allowfullscreen
+          ></iframe>
+        </div>
+        <!-- 其他模式：富文本内容 -->
+        <template v-else>
+          <div v-if="displayContent" class="rich-content" v-html="displayContent"></div>
+          <div v-else class="empty-content">暂无课程内容</div>
+        </template>
       </section>
 
       <div class="bottom-spacer"></div>
@@ -332,6 +348,29 @@ const resolvedAudioUrl = computed(() => {
   return baseUrl + audioFile
 })
 
+// 解析讲义附件URL：与音频URL解析逻辑相同
+const resolvedAttachmentUrl = computed(() => {
+  let attachmentFile = course.value.attachmentFile
+  if (!attachmentFile) return ''
+  
+  const localPrefixRegex = /^https?:\/\/(localhost|127\.0\.0\.1|adm\.fabaosi\.cn)(:\d+)?/i
+  if (localPrefixRegex.test(attachmentFile)) {
+    const match = attachmentFile.match(/(\/(?:admin-api|dev-api)\/.*)$/)
+    if (match) {
+      attachmentFile = match[1].replace(/\/+/g, '/')
+    } else {
+      attachmentFile = attachmentFile.replace(localPrefixRegex, '').replace(/\/+/g, '/')
+    }
+  }
+  if (attachmentFile.startsWith('http://') || attachmentFile.startsWith('https://')) {
+    return attachmentFile.replace(/(:\/\/)/, '___').replace(/\/+/g, '/').replace(/___/, '://')
+  }
+  attachmentFile = attachmentFile.replace(/\/+/g, '/')
+  attachmentFile = attachmentFile.replace(/(\/admin-api\/infra\/file)+\/admin-api\/infra\/file/g, '/admin-api/infra/file')
+  const baseUrl = import.meta.env.VITE_BASE_URL || ''
+  return baseUrl + attachmentFile
+})
+
 // 浏览时长文本格式化
 const studyTimeText = computed(() => {
   const seconds = studySeconds.value
@@ -483,7 +522,7 @@ const goBack = () => {
   if (course.value.trainingId) {
     router.push(`/mobile/course/list/${course.value.trainingId}`)
   } else {
-    router.back()
+    router.push('/mobile/course/list/1')
   }
 }
 
@@ -1464,6 +1503,11 @@ if (typeof window !== 'undefined') {
   padding: 16px;
   background: #fff;
   border-radius: 12px;
+
+  // PDF模式下减少内边距，让PDF内容尽量占满
+  &.pdf-mode {
+    padding: 8px;
+  }
 }
 
 .content-label {
@@ -1473,6 +1517,11 @@ if (typeof window !== 'undefined') {
   margin-bottom: 12px;
   padding-bottom: 10px;
   border-bottom: 2px solid #d4c5a9;
+
+  .pdf-mode & {
+    margin-bottom: 6px;
+    padding-bottom: 6px;
+  }
 }
 
 .rich-content {
@@ -1508,6 +1557,47 @@ if (typeof window !== 'undefined') {
   padding: 20px 0;
   color: #b0a08a;
   font-size: 14px;
+}
+
+// PDF 讲义附件查看器
+.pdf-viewer-section {
+  width: 100%;
+
+  .pdf-attachment-info {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 8px 10px;
+    background: #f9f5ee;
+    border-radius: 6px;
+    margin-bottom: 6px;
+    border: 1px solid #e8ddcf;
+  }
+
+  .pdf-icon {
+    color: #d4a24e;
+    font-size: 18px;
+    flex-shrink: 0;
+  }
+
+  .pdf-file-name {
+    font-size: 13px;
+    color: #5c4a3a;
+    font-weight: 500;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .pdf-iframe {
+    width: 100%;
+    height: 75vh;
+    min-height: 500px;
+    border: none;
+    border-radius: 4px;
+    background: #fff;
+    display: block;
+  }
 }
 
 .bottom-spacer {

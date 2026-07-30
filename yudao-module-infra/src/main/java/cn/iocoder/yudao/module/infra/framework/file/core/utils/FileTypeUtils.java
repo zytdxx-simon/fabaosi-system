@@ -83,7 +83,8 @@ public class FileTypeUtils {
         String mineType = getMineType(content, filename);
         response.setContentType(mineType);
         // 设置内容显示、下载文件名：https://www.cnblogs.com/wq-9/articles/12165056.html
-        if (isImage(mineType)) {
+        // 图片和PDF使用inline（允许浏览器内嵌显示），其余使用attachment（强制下载）
+        if (isImage(mineType) || StrUtil.equals(mineType, "application/pdf")) {
             // 参见 https://github.com/YunaiV/ruoyi-vue-pro/issues/692 讨论
             response.setHeader("Content-Disposition", "inline;filename=" + HttpUtils.encodeUtf8(filename));
         } else {

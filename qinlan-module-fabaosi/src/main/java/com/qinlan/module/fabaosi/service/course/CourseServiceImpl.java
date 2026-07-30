@@ -42,9 +42,10 @@ public class CourseServiceImpl implements CourseService {
 
     @Override
     public Long createCourse(CourseSaveReqVO createReqVO) {
-        log.info("[createCourse] 创建课程: courseType={}, audioFile={}, audioFile为空={}", 
-            createReqVO.getCourseType(), createReqVO.getAudioFile(), 
-            createReqVO.getAudioFile() == null || createReqVO.getAudioFile().isEmpty());
+        log.info("[createCourse] 创建课程: title={}, trainingId={}, courseType={}, publishTime={}, sortOrder={}, lectureContentType={}, attachmentFile={}, attachmentName={}", 
+            createReqVO.getTitle(), createReqVO.getTrainingId(), createReqVO.getCourseType(), 
+            createReqVO.getPublishTime(), createReqVO.getSortOrder(),
+            createReqVO.getLectureContentType(), createReqVO.getAttachmentFile(), createReqVO.getAttachmentName());
         CourseDO course = new CourseDO();
         course.setTitle(createReqVO.getTitle());
         course.setAuthor(createReqVO.getAuthor());
@@ -60,16 +61,21 @@ public class CourseServiceImpl implements CourseService {
         course.setStatus("ENABLE");
         course.setSortOrder(createReqVO.getSortOrder() != null ? createReqVO.getSortOrder() : 0);
         course.setCourseTagId(createReqVO.getCourseTagId());
+        course.setLectureContentType(createReqVO.getLectureContentType());
+        course.setAttachmentFile(createReqVO.getAttachmentFile());
+        course.setAttachmentName(createReqVO.getAttachmentName());
 
         courseMapper.insert(course);
+        log.info("[createCourse] 课程创建成功: id={}, title={}, trainingId={}, status={}", 
+            course.getId(), course.getTitle(), course.getTrainingId(), course.getStatus());
         return course.getId();
     }
 
     @Override
     public void updateCourse(CourseSaveReqVO updateReqVO) {
-        log.info("[updateCourse] 更新课程: courseType={}, audioFile={}, audioFile为空={}", 
-            updateReqVO.getCourseType(), updateReqVO.getAudioFile(), 
-            updateReqVO.getAudioFile() == null || updateReqVO.getAudioFile().isEmpty());
+        log.info("[updateCourse] 更新课程: id={}, courseType={}, lectureContentType={}, attachmentFile={}, attachmentName={}", 
+            updateReqVO.getId(), updateReqVO.getCourseType(), 
+            updateReqVO.getLectureContentType(), updateReqVO.getAttachmentFile(), updateReqVO.getAttachmentName());
         validateCourseExists(updateReqVO.getId());
 
         CourseDO updateObj = new CourseDO();
@@ -85,6 +91,9 @@ public class CourseServiceImpl implements CourseService {
         updateObj.setContent(updateReqVO.getContent());
         updateObj.setSortOrder(updateReqVO.getSortOrder());
         updateObj.setCourseTagId(updateReqVO.getCourseTagId());
+        updateObj.setLectureContentType(updateReqVO.getLectureContentType());
+        updateObj.setAttachmentFile(updateReqVO.getAttachmentFile());
+        updateObj.setAttachmentName(updateReqVO.getAttachmentName());
 
         courseMapper.updateById(updateObj);
     }

@@ -58,15 +58,22 @@ public class AppCourseController {
     private CourseViewRecordMapper courseViewRecordMapper;
 
     @GetMapping("/public/list")
-    @Operation(summary = "获取公开课程列表（无需登录，仅返回已启用的，支持按学修班过滤）")
+    @Operation(summary = "获取公开课程列表（无需登录，仅返回已启用的，支持按学修班过滤和分页）")
     @Parameter(name = "trainingId", description = "学修班ID")
+    @Parameter(name = "pageNo", description = "页码（从1开始）")
+    @Parameter(name = "pageSize", description = "每页条数（默认20，最大200）")
     public CommonResult<List<AppCourseRespVO>> getPublicCourseList(
-            @RequestParam(value = "trainingId", required = false) Long trainingId) {
-        // 使用分页查询（最大200条），仅返回已启用的课程
+            @RequestParam(value = "trainingId", required = false) Long trainingId,
+            @RequestParam(value = "pageNo", required = false, defaultValue = "1") Integer pageNo,
+            @RequestParam(value = "pageSize", required = false, defaultValue = "20") Integer pageSize) {
+        // 分页查询：仅返回已启用的课程，pageSize 限制在 1-200 之间
+        int safePageNo = pageNo == null || pageNo < 1 ? 1 : pageNo;
+        int safePageSize = pageSize == null || pageSize < 1 ? 20 : Math.min(pageSize, 200);
+
         com.qinlan.module.fabaosi.controller.admin.course.vo.CoursePageReqVO pageReqVO =
                 new com.qinlan.module.fabaosi.controller.admin.course.vo.CoursePageReqVO();
-        pageReqVO.setPageNo(1);
-        pageReqVO.setPageSize(200);
+        pageReqVO.setPageNo(safePageNo);
+        pageReqVO.setPageSize(safePageSize);
         pageReqVO.setTrainingId(trainingId);
         pageReqVO.setStatus("ENABLE");
 
@@ -134,6 +141,9 @@ public class AppCourseController {
         respVO.setSortOrder(course.getSortOrder());
         respVO.setCreateTime(course.getCreateTime());
         respVO.setCourseTagId(course.getCourseTagId());
+        respVO.setLectureContentType(course.getLectureContentType());
+        respVO.setAttachmentFile(course.getAttachmentFile());
+        respVO.setAttachmentName(course.getAttachmentName());
 
         // 查询学修班名称
         if (course.getTrainingId() != null) {
@@ -158,13 +168,26 @@ public class AppCourseController {
         if (list == null || list.isEmpty()) {
             return Collections.emptyList();
         }
-        // 批量查询标签名称
+        // 批量查询学修班名称和课程标签名称，避免 N+1
+        java.util.Set<Long> trainingIds = new java.util.HashSet<>();
         java.util.Set<Long> tagIds = new java.util.HashSet<>();
         for (CourseDO course : list) {
+            if (course.getTrainingId() != null) {
+                trainingIds.add(course.getTrainingId());
+            }
             if (course.getCourseTagId() != null) {
                 tagIds.add(course.getCourseTagId());
             }
         }
+        // 1) 批量查学修班名称
+        java.util.Map<Long, String> trainingNameMap = new java.util.HashMap<>();
+        if (!trainingIds.isEmpty()) {
+            List<TrainingDO> trainings = trainingMapper.selectBatchIds(trainingIds);
+            for (TrainingDO training : trainings) {
+                trainingNameMap.put(training.getId(), training.getTitle());
+            }
+        }
+        // 2) 批量查课程标签名称
         java.util.Map<Long, String> tagNameMap = new java.util.HashMap<>();
         if (!tagIds.isEmpty()) {
             List<CourseTagDO> tags = courseTagMapper.selectBatchIds(tagIds);
@@ -174,8 +197,33 @@ public class AppCourseController {
         }
 
         return list.stream().map(course -> {
-            AppCourseRespVO vo = convertToRespVO(course);
-            if (course.getCourseTagId() != null && tagNameMap.containsKey(course.getCourseTagId())) {
+            AppCourseRespVO vo = new AppCourseRespVO();
+            vo.setId(course.getId());
+            vo.setTitle(course.getTitle());
+            vo.setAuthor(course.getAuthor());
+            vo.setTrainingId(course.getTrainingId());
+            vo.setCourseType(course.getCourseType());
+            vo.setPublishTime(course.getPublishTime());
+            vo.setCoverImage(course.getCoverImage());
+            vo.setAudioFile(course.getAudioFile());
+            vo.setCourseDuration(course.getCourseDuration());
+            vo.setContent(course.getContent());
+            vo.setClickCount(course.getClickCount());
+            vo.setViewCount(course.getViewCount());
+            vo.setStatus(course.getStatus());
+            vo.setSortOrder(course.getSortOrder());
+            vo.setCreateTime(course.getCreateTime());
+            vo.setCourseTagId(course.getCourseTagId());
+            vo.setLectureContentType(course.getLectureContentType());
+            vo.setAttachmentFile(course.getAttachmentFile());
+            vo.setAttachmentName(course.getAttachmentName());
+
+            // 从预加载的 Map 中获取学修班名称
+            if (course.getTrainingId() != null) {
+                vo.setTrainingName(trainingNameMap.get(course.getTrainingId()));
+            }
+            // 从预加载的 Map 中获取标签名称
+            if (course.getCourseTagId() != null) {
                 vo.setCourseTagName(tagNameMap.get(course.getCourseTagId()));
             }
             return vo;

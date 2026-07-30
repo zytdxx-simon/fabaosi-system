@@ -99,4 +99,19 @@ public class CourseDO extends BaseDO {
      */
     private Long courseTagId;
 
+    /**
+     * 讲义内容类型（RICH_TEXT/图文内容, ATTACHMENT/附件）
+     */
+    private String lectureContentType;
+
+    /**
+     * 讲义附件文件URL（PDF格式存储）
+     */
+    private String attachmentFile;
+
+    /**
+     * 讲义附件原始文件名
+     */
+    private String attachmentName;
+
 }

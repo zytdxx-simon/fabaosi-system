@@ -11,8 +11,7 @@ CREATE TABLE IF NOT EXISTS `fabaosi_fixed_asset_location` (
   `deleted` bit(1) NOT NULL DEFAULT b'0' COMMENT '是否删除',
   `tenant_id` bigint NOT NULL DEFAULT 0 COMMENT '租户编号',
   PRIMARY KEY (`id`),
-  KEY `idx_parent_id` (`parent_id`),
-  KEY `idx_dept_id` (`dept_id`)
+  KEY `idx_parent_id` (`parent_id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='固定资产地点分类表';
 
 -- 地点表增加dept_id字段

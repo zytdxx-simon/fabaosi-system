@@ -280,9 +280,9 @@ const applyDatePickerVisible = ref(false)
 const applyCurrentDateField = ref('')
 const applySelectedDate = ref<string[]>([])
 
-// 返回上一页
+// 返回招聘列表
 const goBack = () => {
-  router.back()
+  router.push('/mobile/recruit')
 }
 
 // 加载招聘详情

@@ -297,7 +297,11 @@ onMounted(async () => {
       await Promise.all(Array.from(dictTypes).map(dictType => loadDictOptions(dictType)))
     } else {
       showToast('该活动无需报名')
-      router.back()
+      if (activity.value.id) {
+        router.push(`/mobile/activity/detail/${activity.value.id}`)
+      } else {
+        router.push('/mobile/activity/list')
+      }
     }
   } catch (error) {
     console.error('加载失败:', error)
@@ -527,7 +531,11 @@ const onSubmit = async () => {
 }
 
 const goBack = () => {
-  router.back()
+  if (activity.value.id) {
+    router.push(`/mobile/activity/detail/${activity.value.id}`)
+  } else {
+    router.push('/mobile/activity/list')
+  }
 }
 
 const goToDetail = () => {
