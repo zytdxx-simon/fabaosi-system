@@ -541,11 +541,7 @@ const extractFirstVideoUrl = (content: string): string => {
 }
 
 const goBack = () => {
-  if (course.value.trainingId) {
-    router.push(`/mobile/course/list/${course.value.trainingId}`)
-  } else {
-    router.push('/mobile/course/list/1')
-  }
+  router.back()
 }
 
 const loadCourse = async () => {

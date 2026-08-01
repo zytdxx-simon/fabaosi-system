@@ -1,275 +1,540 @@
-# 法宝寺综合管理平台
+# Fabaosi Temple Management Platform
 
 <p align="center">
- <img src="https://img.shields.io/badge/Spring%20Boot-2.7.18-blue.svg" alt="Downloads">
- <img src="https://img.shields.io/badge/Vue-3.2-blue.svg" alt="Downloads">
- <img src="https://img.shields.io/badge/Java-8-orange.svg" alt="Java Version">
+  <img src="https://img.shields.io/badge/Spring_Boot-2.7.18-6DB33F?style=flat-square&logo=spring-boot" alt="Spring Boot">
+  <img src="https://img.shields.io/badge/Vue-3.x-4FC08D?style=flat-square&logo=vue.js" alt="Vue">
+  <img src="https://img.shields.io/badge/Java-8-ED8B00?style=flat-square&logo=openjdk" alt="Java">
+  <img src="https://img.shields.io/badge/MySQL-5.7+-4479A1?style=flat-square&logo=mysql" alt="MySQL">
+  <img src="https://img.shields.io/badge/Redis-5.0+-DC382D?style=flat-square&logo=redis" alt="Redis">
+  <img src="https://img.shields.io/badge/License-Proprietary-red?style=flat-square" alt="License">
 </p>
 
-**法宝寺综合管理平台** 是一套专为佛教寺院设计的数字化管理系统，基于芋道快速开发平台（ruoyi-vue-pro）深度定制开发，提供活动管理、住宿管理、课程培训、佛事服务、志工招募等全方位的业务支撑。
+<p align="center">
+  <strong>A comprehensive digital management platform engineered for Buddhist temple operations</strong><br/>
+  <em>Activity management · Accommodation · Online courses · Buddhism services · Asset tracking · Dynamic forms</em>
+</p>
 
-## 📋 系统概述
+---
 
-本平台采用前后端分离架构，后端基于 Spring Boot 2.7 + MyBatis Plus，前端基于 Vue 3 + Element Plus，支持多租户、多角色权限管理，为寺院日常管理提供高效、便捷的信息化解决方案。
+## Overview
 
-## 🎯 核心功能
+**Fabaosi Temple Management Platform** is a full-stack, production-grade enterprise application deeply customized from the [ruoyi-vue-pro](https://github.com/YunaiV/ruoyi-vue-pro) framework. It digitizes the end-to-end operational workflow of a Buddhist temple — from publishing Dharma activities and managing guest accommodations, to delivering online course content, tracking fixed assets, and coordinating volunteer recruitment.
 
-### 1️⃣ 活动管理模块
+The platform serves **10+ business domains**, supports **both desktop admin and mobile H5/WeChat clients**, and implements a **custom dual-authentication security pipeline** to bridge the gap between traditional RBAC admin access and lightweight mobile user sessions.
 
-| 功能 | 描述 |
-|------|------|
-| 活动发布 | 支持法会、禅修、文化活动、公益活动等多种类型活动的创建与管理 |
-| 在线报名 | 提供报名表单设计器，支持自定义报名字段，移动端一键报名 |
-| 报名审核 | 管理员可查看报名列表，进行审核、统计报名人数 |
-| 活动详情 | 图文内容展示，活动时间、地点、参与人数、要求等信息完整呈现 |
-| 二维码分享 | 生成活动二维码，方便信众扫码快速报名 |
+---
 
-### 2️⃣ 住宿管理模块
+## System Architecture
 
-| 功能 | 描述 |
-|------|------|
-| 房间管理 | 支持楼栋、单元、房间、床位的四级层级管理 |
-| 床位管理 | 可视化床位状态（空闲、在住、维修），支持床位类型设置 |
-| 住宿申请 | 移动端自主申请住宿，填写入住/退房时间、人员信息 |
-| 住宿审核 | 管理员审核住宿申请，分配房间床位，自动生成入住记录 |
-| 入住登记 | 支持直接登记住宿人员信息，快速安排入住 |
-| 房态管理 | 实时查看房间业务状态，支持导出房态Excel报表 |
-| 住宿人员 | 住宿人员信息管理，支持查询、导出、黑名单管理 |
-| 退房管理 | 办理退房手续，释放床位资源 |
+### High-Level Architecture
 
-### 3️⃣ 课程培训模块
+```
+┌─────────────────────────────────────────────────────────────────────┐
+│                        Client Layer                                 │
+│  ┌──────────────────────┐  ┌──────────────────────────────────────┐│
+│  │  Admin Dashboard     │  │  Mobile H5 (WeChat / Browser)        ││
+│  │  Vue 3 + Element Plus│  │  Vue 3 + Vant 4 (Responsive)        ││
+│  │  Desktop-optimized   │  │  Touch-optimized, Tab navigation     ││
+│  └──────────┬───────────┘  └──────────────┬───────────────────────┘│
+└─────────────┼──────────────────────────────┼───────────────────────┘
+              │ /admin-api/*                 │ /app-api/*
+┌─────────────┼──────────────────────────────┼───────────────────────┐
+│             ▼       API Gateway Layer       ▼                      │
+│  ┌─────────────────────────────────────────────────────────────────┐│
+│  │  Spring Security Filter Chain (Custom Dual-Pipeline)           ││
+│  │  ┌─────────────────────────┐  ┌──────────────────────────────┐ ││
+│  │  │ Admin Token Filter      │  │ Mobile Token Filter           │ ││
+│  │  │ (OAuth2 Bearer Token)   │  │ (fabao_token + Auto-Renewal) │ ││
+│  │  └─────────────────────────┘  └──────────────────────────────┘ ││
+│  │  UserType Ignore Filter → Path-based auth context resolution   ││
+│  └─────────────────────────────────────────────────────────────────┘│
+└─────────────────────────────┬───────────────────────────────────────┘
+                              │
+┌─────────────────────────────┼───────────────────────────────────────┐
+│                     Business Service Layer                          │
+│  ┌─────────────────────────────────────────────────────────────────┐│
+│  │  qinlan-module-fabaosi (Custom Business Module)                ││
+│  │                                                                ││
+│  │  ┌──────────┐ ┌──────────────┐ ┌────────┐ ┌────────────────┐  ││
+│  │  │ Activity │ │ Accommodation│ │ Course │ │ Buddhism Service│  ││
+│  │  │ & Form   │ │ (4-level)    │ │ & Train│ │ & Finance      │  ││
+│  │  │ Engine   │ │              │ │ ing    │ │                │  ││
+│  │  └──────────┘ └──────────────┘ └────────┘ └────────────────┘  ││
+│  │  ┌──────────┐ ┌──────────────┐ ┌────────┐ ┌────────────────┐  ││
+│  │  │ Fixed    │ │ Material &   │ │ Event  │ │ Volunteer &    │  ││
+│  │  │ Asset    │ │ Warehouse    │ │ Record │ │ Recruitment    │  ││
+│  │  └──────────┘ └──────────────┘ └────────┘ └────────────────┘  ││
+│  └─────────────────────────────────────────────────────────────────┘│
+└─────────────────────────────┬───────────────────────────────────────┘
+                              │
+┌─────────────────────────────┼───────────────────────────────────────┐
+│                   Framework & Infrastructure Layer                   │
+│  ┌────────────┐ ┌──────────┐ ┌──────────┐ ┌────────┐ ┌──────────┐ │
+│  │ MyBatis    │ │ Redis /  │ │ Multi-   │ │ Quartz │ │ File     │ │
+│  │ Plus       │ │ Redisson │ │ Tenant   │ │ Jobs   │ │ Storage  │ │
+│  └────────────┘ └──────────┘ └──────────┘ └────────┘ └──────────┘ │
+│  ┌────────────┐ ┌──────────┐ ┌──────────┐ ┌────────────────────┐   │
+│  │ Excel      │ │ Security │ │ WebSocket│ │ IP / Tenant / MQ   │   │
+│  │ (FastExcel)│ │ & Audit  │ │          │ │ Starters             │   │
+│  └────────────┘ └──────────┘ └──────────┘ └────────────────────┘   │
+└─────────────────────────────┬───────────────────────────────────────┘
+                              │
+              ┌───────────────┼───────────────┐
+              ▼               ▼               ▼
+          ┌──────┐      ┌─────────┐    ┌──────────┐
+          │MySQL │      │ Redis   │    │ File Sys │
+          │5.7+  │      │ 5.0+    │    │ (Local)  │
+          └──────┘      └─────────┘    └──────────┘
+```
 
-| 功能 | 描述 |
-|------|------|
-| 课程管理 | 发布线上课程，支持音视频、讲义等多种教学资源 |
-| 时长管理 | 自动计算课程时长（秒数智能换算为时分秒格式） |
-| 学习记录 | 记录学员学习进度、学习时长，支持学习统计 |
-| 课程分类 | 入门级、进阶级等多级别课程管理 |
-| 移动端学习 | 支持移动端在线观看课程视频、音频 |
+### Module Dependency Graph
 
-### 4️⃣ 佛事服务模块
+```
+yudao-server (Bootstrap Container)
+├── qinlan-module-fabaosi        ← Core business module (all custom code)
+├── yudao-module-system          ← User, Role, Permission, Tenant, Dict
+├── yudao-module-infra           ← File Storage, Code Gen, Config, Job
+└── yudao-module-mp              ← WeChat Official Account Integration
 
-| 功能 | 描述 |
-|------|------|
-| 佛事活动 | 发布佛事活动信息，包括时间、地点、内容等 |
-| 佛事登记 | 信众可在线登记佛事需求 |
-| 财务管理 | 佛事费用管理，支持财务信息记录 |
+yudao-framework (Starter Collection)
+├── yudao-spring-boot-starter-web
+├── yudao-spring-boot-starter-security
+├── yudao-spring-boot-starter-mybatis
+├── yudao-spring-boot-starter-redis
+├── yudao-spring-boot-starter-biz-tenant
+├── yudao-spring-boot-starter-biz-data-permission
+├── yudao-spring-boot-starter-excel
+├── yudao-spring-boot-starter-job
+├── yudao-spring-boot-starter-protection
+├── yudao-spring-boot-starter-mq
+└── yudao-spring-boot-starter-websocket
+```
 
-### 5️⃣ 志工招募模块
+---
 
-| 功能 | 描述 |
-|------|------|
-| 志工招募 | 发布志工招募信息，招募条件、岗位要求 |
-| 在线报名 | 志工在线报名，填写个人信息、学佛经历等 |
-| 招募审核 | 管理员审核志工报名，管理志工信息 |
+## Key Features
 
-### 6️⃣ 动态表单模块
+### 1. Activity Management & Dynamic Form Engine
 
-| 功能 | 描述 |
-|------|------|
-| 表单设计器 | 可视化拖拽设计表单，支持多种字段类型 |
-| 字段管理 | 基础字段定义，支持字段复用 |
-| 表单关联 | 表单与活动、培训等业务场景关联 |
-| 数据收集 | 自动收集表单提交数据，支持数据导出 |
+- **Multi-type activity publishing**: Dharma assemblies, meditation retreats, cultural events, charity activities
+- **Visual form designer**: Drag-and-drop field palette → design canvas → field settings panel (3-pane layout)
+- **EAV (Entity-Attribute-Value) data model**: `Form → FormField → FormSubmission → FormSubmissionValue` — supports unlimited field types without schema changes
+- **Reusable field definitions**: Define fields once, reference across multiple forms
+- **Form-to-activity binding**: Each activity can attach a custom registration form
+- **Submission workflow**: Submit → Review → Approve/Reject → Statistics
+- **Blacklist integration**: Automatic blocking of blacklisted users (by name OR phone) during submission
+- **QR code generation**: Per-activity QR codes for offline promotion
 
-### 7️⃣ 用户管理模块
+### 2. Accommodation Management (4-Level Hierarchical System)
 
-| 功能 | 描述 |
-|------|------|
-| 用户注册 | 支持手机号验证码注册、微信授权登录 |
-| 用户审核 | 管理员审核用户注册信息 |
-| 用户档案 | 用户信息管理，包括姓名、性别、生日、学历、地址等 |
-| 密码管理 | 支持密码重置 |
-| 黑名单管理 | 违规用户加入黑名单，限制报名等功能 |
+The most architecturally complex module — manages temple lodging with hotel-grade precision:
 
-### 8️⃣ 微信集成模块
+```
+Room Type (e.g., "Male Monastics Hall")
+  └── Building (e.g., "West Pavilion")
+       └── Unit (e.g., "Unit 1")
+            └── Room (e.g., "101")
+                 └── Bed (e.g., "Bed 1", with position: upper/lower)
+```
 
-| 功能 | 描述 |
-|------|------|
-| 微信授权 | 支持微信公众号授权登录 |
-| 链接管理 | 微信链接管理，追踪来源渠道 |
+- **Dynamic hierarchical tree navigation**: Left-panel tree with inline CRUD actions at each level
+- **Multi-level bed mounting**: Beds can be attached at Room, Unit, Building, or RoomType level
+- **Automatic bed path calculation**: `BedPathCalculator` traverses the hierarchy upward to build human-readable paths (e.g., "Female Layperson Hall / West Pavilion / Unit 1 / 101 / Bed 2")
+- **Gender inheritance**: Beds auto-inherit gender constraints from their parent node
+- **Real-time room status dashboard**: Color-coded grid showing bed states (Vacant/Occupied/Dirty/Reserved/Disabled) across all rooms
+- **Daily snapshot system**: Scheduled job (`RoomDailySnapshotJob`) generates daily statistical snapshots; historical queries read from snapshots, today's data computed in real-time
+- **Monthly statistics**: Aggregated dashboard showing daily counts of monks/laity by gender, with drill-down to resident details
+- **Check-in/Check-out workflow**: Full order lifecycle (Reserved → Checked In → Checked Out / Cancelled / Voided)
+- **Bed occupancy tracking**: Complete audit trail with check-in time, expected/actual checkout, temporary leave tracking
+- **Bed swap support**: Bidirectional order synchronization when swapping beds between residents
+- **Time-overlap conflict detection**: Prevents double-booking with dual-source overlap checking
+- **Excel export**: Room status reports and resident lists exportable to formatted Excel
 
-## 💡 系统特色
+### 3. Online Course Platform
 
-* **寺院业务深度定制**：针对佛教寺院的业务特点，提供活动、住宿、课程、佛事、志工等全方位管理
-* **移动端优先**：提供完善的移动端支持，信众可随时随地报名活动、申请住宿、学习课程
-* **灵活表单设计**：可视化表单设计器，满足各种业务场景的数据收集需求
-* **住宿精细化管理**：楼栋-单元-房间-床位四级管理，实时房态监控，智能床位分配
-* **多租户支持**：支持SaaS多租户，可为不同寺院提供独立的管理空间
-* **权限精细控制**：基于角色的权限管理，按钮级别权限控制
-* **数据导出能力**：支持住宿人员、房态、报名表单等数据导出Excel
+- **Course management**: Multi-type courses (audio/video/text) with cover images, tags, and sort ordering
+- **Course collections**: Curated playlists grouping related courses, with drag-and-drop reordering (Vue Draggable)
+- **Training class binding**: Courses linked to training programs with open/enrollment-closed status
+- **Audio duration auto-detection**: Backend `ffprobe` integration for VBR MP3 files — writes content to temp file, runs ffprobe, extracts precise duration in seconds
+- **HTTP Range streaming**: Custom `AudioStreamController` supports 206 Partial Content responses with 64KB buffer streaming — enables instant seek on mobile without full download
+- **Document conversion**: `DocumentConverterUtil` converts Word (.docx) and PowerPoint (.pptx) to PDF using Apache POI + iText, with Chinese font support
+- **Study records & view tracking**: Per-user progress tracking with click/view counts
+- **Mobile-optimized course list**: Tag-based filtering, keyword search, infinite scroll with Vant `van-list`, localStorage caching (30-day TTL)
 
-## 🛠️ 技术架构
+### 4. Buddhism Services
 
-## 🛠️ 技术架构
+- **Buddhism activity management**: Dharma events with financial information tracking (toggle-able)
+- **Buddhism service registration**: Public registration with custom form submissions
+- **Finance tracking**: Per-activity financial records with dedicated management interface
 
-### 后端技术栈
+### 5. Fixed Asset & Warehouse Management
 
-| 技术 | 说明 | 版本 |
-|------|------|------|
-| Spring Boot | 应用开发框架 | 2.7.18 |
-| MyBatis Plus | MyBatis 增强工具包 | 3.5.7 |
-| MySQL | 数据库服务器 | 5.7 / 8.0+ |
-| Redis | 缓存数据库 | 5.0 / 6.0 / 7.0 |
-| Spring Security | Spring 安全框架 | 5.7.11 |
-| Druid | JDBC 连接池、监控组件 | 1.2.23 |
-| Redisson | Redis 客户端 | 3.32.0 |
-| MapStruct | Java Bean 转换 | 1.6.3 |
-| Lombok | 消除冗长的 Java 代码 | 1.18.34 |
-| SpringDoc | Swagger 文档 | 1.7.0 |
+- **Fixed asset lifecycle**: Purchase → In Service → Changed → Disposed, with full change history
+- **Excel bulk import**: Smart parser that skips non-data sheets, auto-maps columns, handles category/dept/location resolution
+- **Asset change tracking**: Every modification (quantity, location, status, category) recorded with before/after snapshots
+- **Hierarchical classification**: Asset categories, departments, and locations as independent tree structures
+- **Material management**: Category-based material tracking with inbound/outbound flows
+- **Warehouse operations**: Stock management, inventory checks with item-level reconciliation
+- **Change type enum system**: Semantic string enums (e.g., `TRANSFER`, `SCRAP`, `REPAIR`) instead of magic numbers
 
-### 前端技术栈
+### 6. Event Recording & Statistics
 
-| 技术 | 说明 |
-|------|------|
-| Vue 3 | 前端框架 |
-| Element Plus | UI 组件库 |
-| Vue Router | 路由管理 |
-| Vuex | 状态管理 |
-| Axios | HTTP 客户端 |
-| Vite | 构建工具 |
+- **Temple event log**: Record significant daily events with date, category, and description
+- **Auto week calculation**: Weekday and week-number automatically computed from event date
+- **Statistical views**: Weekly/monthly/annual aggregation with trend visualization
+- **Excel import**: Batch import events from spreadsheets
 
-## 📂 项目结构
+### 7. User & Authentication System
+
+- **Dual user model**: Admin users (RBAC) + Mobile app users (lightweight token-based)
+- **Mobile registration**: Phone number + SMS verification code, with profile fields (name, gender, education, native place, address)
+- **WeChat OAuth**: WeChat Official Account authorization for in-app browser access
+- **Token auto-renewal**: 365-day sliding window — token renewed on every API call
+- **Multi-source token extraction**: Header (`X-Fabao-Token`) → Cookie (`fabao_token`) → Authorization Bearer
+- **User audit workflow**: Pending → Approved/Rejected registration status
+- **Blacklist management**: Global and per-business-type blacklists with name+phone OR matching
+
+### 8. Volunteer & Recruitment Management
+
+- **Volunteer recruitment**: Position-based recruitment with custom requirements
+- **Application review**: Submission list with approve/reject workflow
+- **Recruitment types**: Distinguished by role (e.g., `RecruitTypeEnum`)
+
+---
+
+## Architecture Design Highlights
+
+### 1. Custom Dual-Pipeline Security Architecture
+
+The most significant architectural challenge — bridging two fundamentally different authentication models within a single Spring Security configuration:
+
+```
+Request → FabaosiUserTypeIgnoreFilter (HIGHEST_PRECEDENCE)
+              │ Sets userType=ALL for /app-api/fabaosi/mobile-* paths
+              ▼
+         Spring Security Filter Chain
+              │
+              ├── FabaosiAppUserTokenFilter (Custom mobile token auth)
+              │     Extracts fabao_token → validates → auto-renews → sets LoginUser
+              │
+              └── TokenAuthenticationFilter (Standard admin OAuth2)
+                    Validates Bearer token → sets LoginUser with full RBAC context
+```
+
+**Key design decisions:**
+- `FabaosiUserTypeIgnoreFilter` runs BEFORE Spring Security's `DelegatingFilterProxy`, using `getRequestURI()` (not `getServletPath()`) to correctly match paths in embedded Tomcat
+- Mobile API security chain (`/app-api/fabaosi/**`) is configured with `HIGHEST_PRECEDENCE` and `permitAll()` — actual authorization is handled at the Service layer
+- Token auto-renewal ensures WeChat in-app sessions survive browser close/reopen without re-login
+
+### 2. Hierarchical Accommodation Domain Model
+
+The accommodation system uses a **polymorphic parent-child hierarchy** where beds can be mounted at any of 4 levels:
+
+```java
+BedDO.parentType → BedParentTypeEnum (ROOM | UNIT | BUILDING | ROOM_TYPE)
+BedDO.parentId   → ID of the parent entity at that level
+```
+
+`BedPathCalculator` implements a **bottom-up traversal algorithm** that walks the entity graph from bed → room → unit → building → roomType, collecting path segments and reversing them for display. This design allows the same bed management logic to work regardless of the physical building structure.
+
+### 3. EAV Dynamic Form Engine
+
+Instead of creating new database tables for each form type, the system uses an Entity-Attribute-Value pattern:
+
+```
+FormDO (form metadata)
+  ├── FormFieldDO (form-field associations with sort order)
+  │     └── FormFieldDefDO (field definition: type, options, validation rules)
+  └── FormSubmissionDO (user submission with biz_type, status, activity linkage)
+        └── FormSubmissionValueDO (individual field values per submission)
+```
+
+This enables:
+- Zero-schema-change form creation
+- Multiple business types (activity registration, accommodation request, feedback, zhunian) sharing the same engine
+- Admin-side visual form designer with drag-and-drop canvas
+- Excel export of submission data with dynamic column mapping
+
+### 4. Audio Streaming with HTTP Range Support
+
+Custom `AudioStreamController` implementing partial content delivery:
+
+```
+Client → GET /audio/stream?path=xxx (Range: bytes=102400-204799)
+Server → 206 Partial Content
+         Content-Range: bytes 102400-204799/5242880
+         Content-Length: 102400
+         [64KB buffer stream via RandomAccessFile]
+```
+
+This solves the mobile UX problem of waiting for full file download before seeking. Combined with backend `ffprobe` duration detection, the frontend can display accurate progress bars immediately.
+
+### 5. Room Status Snapshot System
+
+A **CQRS-inspired pattern** for the room dashboard:
+
+- **Write model**: Real-time mutations (check-in, check-out, bed swap) update operational tables
+- **Read model**: `RoomDailySnapshotJob` runs at 00:05 daily, materializing the previous day's statistics into `room_daily_snapshot` and `daily_stats_summary` tables
+- **Query strategy**: Historical dates read from snapshot tables (fast); today computed in real-time by aggregating live data
+- **Manual refresh**: Admin can trigger on-demand snapshot regeneration for any date
+
+### 6. String-Based Enum System (No Magic Numbers)
+
+All business states use semantic string constants stored in the database:
+
+```java
+// BedStatusEnum
+String VACANT = "VACANT";      // Not "0"
+String OCCUPIED = "OCCUPIED";  // Not "1"
+String RESERVED = "RESERVED";  // Not "2"
+
+// CheckinOrderStatusEnum
+String CHECKED_IN = "CHECKED_IN";
+String CANCELLED = "CANCELLED";
+```
+
+This ensures database readability, simplifies debugging, and eliminates ambiguity in status transitions.
+
+---
+
+## Technology Stack
+
+### Backend
+
+| Technology | Version | Purpose |
+|---|---|---|
+| Java | 8 | Runtime (JDK 8 compatibility) |
+| Spring Boot | 2.7.18 | Application framework |
+| Spring Security | 5.7.11 | Authentication & authorization |
+| MyBatis Plus | 3.5.7 | ORM with enhanced CRUD |
+| MySQL | 5.7 / 8.0+ | Primary database |
+| Redis + Redisson | 5.0+ / 3.32.0 | Caching & distributed locks |
+| Druid | 1.2.23 | Connection pool & SQL monitoring |
+| MapStruct | 1.6.3 | Type-safe bean mapping |
+| Lombok | 1.18.42 | Boilerplate reduction |
+| SpringDoc | 1.7.0 | OpenAPI 3 documentation |
+| Apache POI | 5.2.3 | Excel/Word/PPT parsing |
+| iText | 5.5.13.3 | PDF generation |
+| FastExcel | - | High-performance Excel I/O |
+| FFmpeg (ffprobe) | - | Audio duration detection |
+| Quartz | - | Scheduled job execution |
+
+### Frontend (Admin)
+
+| Technology | Purpose |
+|---|---|
+| Vue 3 (Composition API) | UI framework |
+| Element Plus | Desktop component library |
+| Vue Router | Client-side routing |
+| Pinia / Vuex | State management |
+| Axios | HTTP client with interceptors |
+| Vite | Build tool |
+| Vue Draggable | Drag-and-drop list ordering |
+
+### Frontend (Mobile)
+
+| Technology | Purpose |
+|---|---|
+| Vue 3 | UI framework |
+| Vant 4 | Mobile component library |
+| Responsive CSS | Adaptive layouts |
+| localStorage + TTL | Client-side caching |
+| Cookie + Header | Dual token persistence |
+
+---
+
+## Project Structure
 
 ```
 ruoyi-vue-pro/
-├── qinlan-module-fabaosi/        # 法宝寺业务模块（核心业务代码）
+├── qinlan-module-fabaosi/              # ★ Core business module
+│   └── src/main/java/com/qinlan/module/fabaosi/
+│       ├── controller/
+│       │   ├── admin/                  # Admin REST APIs (13 sub-modules)
+│       │   │   ├── accommodation/      # Bed, Room, Building, Checkin, Audit...
+│       │   │   ├── activity/           # Activity CRUD & submission
+│       │   │   ├── course/             # Course & collection management
+│       │   │   ├── fixedasset/         # Fixed asset lifecycle
+│       │   │   ├── form/               # Dynamic form designer
+│       │   │   ├── material*/          # Material & warehouse ops
+│       │   │   └── ...
+│       │   └── app/                    # Mobile REST APIs
+│       │       ├── activity/           # Mobile activity browsing
+│       │       ├── audio/              # HTTP Range streaming
+│       │       ├── course/             # Mobile course & study
+│       │       ├── user/               # Mobile auth & profile
+│       │       ├── wxauth/             # WeChat OAuth
+│       │       └── ...
+│       ├── service/                    # Business logic (30+ service impls)
+│       │   ├── accommodation/          # 11 sub-services (bed, room, audit...)
+│       │   ├── course/                 # Course, Collection, Tag, StudyRecord
+│       │   ├── formsubmission/         # EAV form engine (3000+ lines)
+│       │   ├── fixedasset/             # Asset CRUD + Excel import
+│       │   └── ...
+│       ├── dal/                        # Data access layer
+│       │   ├── dataobject/             # 40+ DO entities
+│       │   └── mysql/                  # MyBatis Plus mappers
+│       ├── enums/                      # 16 string-based enum definitions
+│       ├── framework/                  # Custom framework extensions
+│       │   ├── security/               # Dual-pipeline auth filters
+│       │   ├── jackson/                # Flexible date deserializer
+│       │   └── web/                    # Global date converter
+│       ├── job/                        # Scheduled tasks (snapshot job)
+│       └── util/                       # Audio duration, document conversion
+│
+├── yudao-ui-admin-vue3/                # Frontend application
 │   └── src/
-│       ├── controller/           # REST API 控制器
-│       │   ├── admin/            # 管理后台接口
-│       │   └── app/              # 移动端接口
-│       ├── service/              # 业务服务层
-│       ├── dal/                  # 数据访问层
-│       │   ├── dataobject/       # 数据库实体（DO）
-│       │   └── mysql/            # MyBatis Mapper
-│       └── enums/                # 业务枚举
-├── yudao-ui-admin-vue3/          # 管理后台前端（Vue3）
-│   └── src/
-│       └── views/
-│           └── fabaosi/          # 法宝寺前端页面
-├── yudao-server/                 # Spring Boot 启动模块
-├── yudao-framework/              # 基础框架层（Starter集合）
-└── sql/                          # 数据库脚本
+│       ├── views/fabaosi/              # ★ 108 Vue components
+│       │   ├── accommodation/          # Room status, bed management, audit
+│       │   ├── mobile-activity/        # Mobile H5 pages (Vant-based)
+│       │   ├── course/                 # Course admin with audio detection
+│       │   ├── form/                   # Visual form designer
+│       │   ├── fixedAsset/             # Asset management with import
+│       │   └── ...
+│       └── api/fabaosi/                # 50 API modules (TypeScript)
+│
+├── yudao-framework/                    # Base framework (15 starters)
+├── yudao-module-system/                # User, Role, Permission, Tenant
+├── yudao-module-infra/                 # File, Config, Code Gen, Job
+├── yudao-module-mp/                    # WeChat integration
+├── yudao-server/                       # Bootstrap container
+└── sql/thisproject/                    # 150+ SQL migration scripts
 ```
 
-## 🗄️ 核心数据表
+---
 
-| 数据表 | 说明 |
-|--------|------|
-| fabaosi_activity | 活动信息表 |
-| fabaosi_form | 表单定义表 |
-| fabaosi_form_field | 表单字段表 |
-| fabaosi_form_submission | 表单提交表 |
-| fabaosi_form_submission_value | 表单提交值明细 |
-| fabaosi_building | 楼栋表 |
-| fabaosi_unit | 单元表 |
-| fabaosi_room | 房间表 |
-| fabaosi_bed | 床位表 |
-| fabaosi_resident | 住宿人员登记表 |
-| fabaosi_bed_occupancy | 床位入住记录表 |
-| fabaosi_course | 课程表 |
-| fabaosi_buddhism_activity | 佛事活动表 |
-| fabaosi_app_user | 移动端用户表 |
-| fabaosi_blacklist | 黑名单表 |
+## Database Schema (Key Tables)
 
-## 🚀 快速开始
+| Domain | Tables | Description |
+|---|---|---|
+| **Accommodation** | `fabaosi_building`, `fabaosi_unit`, `fabaosi_room`, `fabaosi_bed`, `fabaosi_bed_occupancy`, `fabaosi_resident`, `fabaosi_checkin_order`, `fabaosi_room_type`, `room_daily_snapshot`, `daily_stats_summary` | 4-level hierarchy with occupancy tracking |
+| **Activity & Form** | `fabaosi_activity`, `fabaosi_form`, `fabaosi_form_field`, `fabaosi_form_submission`, `fabaosi_form_submission_value`, `fabaosi_form_field_def` | Dynamic form engine with EAV pattern |
+| **Course** | `fabaosi_course`, `fabaosi_course_collection`, `fabaosi_course_collection_course`, `fabaosi_course_tag`, `fabaosi_course_study_record`, `fabaosi_course_view_record` | Course platform with collections |
+| **Asset & Material** | `fabaosi_fixed_asset`, `fabaosi_fixed_asset_change`, `fabaosi_fixed_asset_category`, `fabaosi_fixed_asset_dept`, `fabaosi_fixed_asset_location`, `fabaosi_material_inbound`, `fabaosi_material_outbound`, `fabaosi_warehouse`, `fabaosi_inventory_check` | Full asset lifecycle |
+| **User** | `fabaosi_app_user`, `fabaosi_app_user_token`, `fabaosi_blacklist` | Dual auth + blacklist |
+| **Buddhism** | `fabaosi_buddhism`, `fabaosi_buddhism_activity`, `fabaosi_finance_info` | Dharma services |
+| **Other** | `fabaosi_training`, `fabaosi_recruitment`, `fabaosi_volunteer_recruit`, `fabaosi_event_record`, `fabaosi_message`, `fabaosi_wechat_link` | Supporting modules |
 
-### 环境要求
+---
 
-* JDK 8+
-* MySQL 5.7+
-* Redis 5.0+
-* Node.js 16+
-* Maven 3.6+
+## Customization Challenges & Solutions
 
-### 后端启动
+### Challenge 1: WeChat Browser Session Persistence
+
+**Problem**: WeChat's in-app browser aggressively clears cookies on close, destroying user sessions.
+
+**Solution**: Triple-redundancy token strategy:
+1. `X-Fabao-Token` custom header (set by JS, survives cookie cleanup)
+2. `fabao_token` cookie (fallback for non-WeChat browsers)
+3. `Authorization: Bearer` standard header
+4. 365-day sliding window with auto-renewal on every request
+5. `check-status` API endpoint to reconstruct localStorage from token
+
+### Challenge 2: VBR MP3 Duration Detection
+
+**Problem**: Variable Bit Rate MP3 files report incorrect duration via browser `Audio.duration` (often `Infinity`).
+
+**Solution**: Backend `ffprobe` pipeline:
+1. Receive uploaded file content as byte array
+2. Write to OS temp file
+3. Execute `ffprobe -v quiet -show_entries format=duration`
+4. Parse output with regex extraction
+5. Delete temp file in `finally` block
+6. For local files: zero-copy path-based detection (no memory overhead for 200MB+ files)
+
+### Challenge 3: Bed Swap with Bidirectional Consistency
+
+**Problem**: When two residents swap beds, both orders and occupancy records must update atomically.
+
+**Solution**: `@Transactional` service method that:
+1. Validates both beds and orders exist with correct status
+2. Creates new occupancy records for the swap
+3. Updates bed status on both sides
+4. Closes old occupancy records with `CHECKED_OUT` status
+5. All within a single transaction with rollback on any failure
+
+### Challenge 4: Dynamic Form with Multiple Business Types
+
+**Problem**: Activity registration, accommodation requests, feedback, and zhunian all need different form fields but share the same submission workflow.
+
+**Solution**: `biz_type` discriminator on `FormSubmissionDO` — the `FormSubmissionServiceImpl` (3000+ lines) routes logic based on business type, with shared submission/approval/rejection infrastructure and type-specific validation and export logic.
+
+### Challenge 5: Room Status Dashboard Performance
+
+**Problem**: Real-time aggregation of bed status across hundreds of rooms is too slow for dashboard rendering.
+
+**Solution**: CQRS-inspired snapshot pattern:
+- Historical data served from pre-computed `room_daily_snapshot` table
+- Today's data computed in real-time via optimized queries
+- Scheduled job generates snapshots at 00:05 daily
+- Manual refresh available for on-demand regeneration
+
+---
+
+## Quick Start
+
+### Prerequisites
+
+- JDK 8+
+- MySQL 5.7+
+- Redis 5.0+
+- Node.js 16+ / pnpm
+- Maven 3.6+
+- FFmpeg (for audio duration detection)
+
+### Backend
 
 ```bash
-# 1. 克隆项目
-git clone <项目地址>
+# 1. Clone the repository
+git clone <repository-url>
 
-# 2. 导入数据库
-mysql -u root -p < sql/mysql/*.sql
+# 2. Initialize database
+mysql -u root -p < sql/thisproject/fabaosi-init.sql
 
-# 3. 修改配置
-# 编辑 yudao-server/src/main/resources/application-dev.yml
-# 配置数据库连接、Redis连接等
+# 3. Configure application
+# Edit yudao-server/src/main/resources/application-local.yaml
+# Set database connection, Redis connection, file storage path
 
-# 4. 启动后端
+# 4. Build & run
 cd yudao-server
-mvn spring-boot:run
+mvn clean package -DskipTests
+java -jar target/yudao-server.jar
 ```
 
-### 前端启动
+### Frontend
 
 ```bash
-# 1. 进入前端目录
 cd yudao-ui-admin-vue3
 
-# 2. 安装依赖
-npm install
+# Install dependencies
+pnpm install
 
-# 3. 启动开发服务器
-npm run dev
+# Start dev server
+pnpm run dev
 ```
 
-## 📱 移动端访问
+### Mobile Access
 
-移动端采用响应式设计，支持以下访问方式：
+- **Browser**: Navigate to the frontend URL (responsive design auto-detects mobile)
+- **WeChat**: Configure Official Account menu to point to the H5 entry URL
+- **QR Code**: Each activity generates a scannable QR code for direct access
 
-* **H5网页**：浏览器直接访问前端地址
-* **微信内访问**：支持公众号内嵌访问，支持微信授权登录
-* **响应式适配**：完美适配各种手机屏幕尺寸
+---
 
-## 🔐 权限说明
+## Development Conventions
 
-系统采用基于角色的权限控制（RBAC）：
+| Convention | Rule |
+|---|---|
+| Status fields | String enums only (e.g., `"VACANT"`, `"CHECKED_IN"`). **No magic numbers.** |
+| Page size limit | Maximum `pageSize = 200` for all list APIs |
+| Backend code | `qinlan-module-fabaosi/` only |
+| Frontend code | `yudao-ui-admin-vue3/src/views/fabaosi/` |
+| Multi-tenant | DO classes extend `TenantBaseDO` |
+| Date handling | Flexible deserializer supports both `yyyy-MM-dd HH:mm:ss` and `yyyy-MM-dd` |
+| Error codes | Centralized in `ErrorCodeConstants` |
 
-* **角色管理**：可创建不同角色（如超级管理员、活动管理员、住宿管理员等）
-* **菜单权限**：控制用户可访问的菜单页面
-* **按钮权限**：控制页面内的操作按钮（新增、编辑、删除等）
-* **数据权限**：控制用户可查看的数据范围（全部、本部门、本部门及以下、仅本人）
+---
 
-## 📊 系统特色功能详细说明
+## License
 
-### 住宿管理流程
-
-```
-移动端申请住宿 → 提交表单 → 管理员审核 → 分配房间床位 → 生成入住记录 → 办理入住
-                                                              ↓
-用户退房 ← 释放床位 ← 办理退房 ← 管理员确认
-```
-
-### 活动报名流程
-
-```
-发布活动 → 设计报名表单 → 用户报名 → 管理员审核 → 统计报名人数
-                                        ↓
-                            允许住宿？ → 是 → 跳转住宿申请
-```
-
-### 课程学习流程
-
-```
-发布课程 → 上传音视频/讲义 → 用户学习 → 记录学习进度 → 学习统计
-```
-
-## 📝 开发规范
-
-* **状态字段**：使用枚举值（字符串），不使用魔法数字
-* **分页限制**：获取列表时最大pageSize为200
-* **代码位置**：后端代码在 `qinlan-module-fabaosi` 目录，前端代码在 `yudao-ui-admin-vue3/src/views/fabaosi` 目录
-* **多租户**：DO类需继承 `TenantBaseDO`，引入多租户依赖
-
-## 🔒 使用协议
-
-**本项目不开源，仅供内部使用。**
-
-本项目为法宝寺定制开发的内部管理系统，所有代码和业务逻辑均为内部资产，未经许可不得外传或用于其他用途。
-
-## 📧 联系方式
-
-如有问题或建议，欢迎通过以下方式联系：
-
-* 提交 Issue
-* 发送邮件至项目维护者
+This project is **proprietary software** developed for Fabaosi Temple. All source code and business logic are internal assets. Unauthorized redistribution is prohibited.

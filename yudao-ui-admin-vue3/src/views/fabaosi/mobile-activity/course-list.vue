@@ -401,6 +401,73 @@ const trainingId = computed(() => {
   return tid ? Number(tid) : undefined
 })
 
+// ==================== localStorage 缓存层（30天有效期）====================
+const CACHE_PREFIX = 'course_list_cache_'
+const CACHE_TTL = 30 * 24 * 60 * 60 * 1000 // 30天
+
+interface CourseListCache {
+  courses: MobileCourseVO[]
+  collections: MobileCollectionVO[]
+  tags: CourseTag[]
+  timestamp: number
+  maxUpdateTime: string // 所有课程和合集中最大的 updateTime
+  trainingId?: number
+}
+
+const getCacheKey = (tid?: number) => `${CACHE_PREFIX}${tid || 'default'}`
+
+const getCachedData = (tid?: number): CourseListCache | null => {
+  try {
+    const raw = localStorage.getItem(getCacheKey(tid))
+    if (!raw) return null
+    const cache: CourseListCache = JSON.parse(raw)
+    if (Date.now() - cache.timestamp > CACHE_TTL) {
+      localStorage.removeItem(getCacheKey(tid))
+      return null
+    }
+    return cache
+  } catch {
+    return null
+  }
+}
+
+const setCachedData = (tid?: number) => {
+  try {
+    // 计算所有课程和合集中最大的 updateTime
+    let maxUpdateTime = ''
+    for (const c of list.value) {
+      if (c.updateTime && c.updateTime > maxUpdateTime) maxUpdateTime = c.updateTime
+    }
+    for (const c of collectionList.value) {
+      if (c.updateTime && c.updateTime > maxUpdateTime) maxUpdateTime = c.updateTime
+    }
+    const cache: CourseListCache = {
+      courses: list.value,
+      collections: collectionList.value,
+      tags: tagList.value,
+      timestamp: Date.now(),
+      maxUpdateTime,
+      trainingId: tid
+    }
+    localStorage.setItem(getCacheKey(tid), JSON.stringify(cache))
+  } catch {
+    // localStorage 满了或不可用，忽略
+  }
+}
+
+const clearCachedData = (tid?: number) => {
+  try {
+    localStorage.removeItem(getCacheKey(tid))
+  } catch {
+    // 忽略
+  }
+}
+
+// 记录上一次的 trainingId，用于检测参数变化
+let lastCachedTrainingId: number | undefined = undefined
+// 后台静默刷新 Promise（跨页面导航保持有效）
+let silentRefreshPromise: Promise<void> | null = null
+
 // 课程类型字典（内置映射）
 const courseTypeMap: Record<string, string> = {
   'LECTURE': '讲义',
@@ -498,31 +565,53 @@ onMounted(async () => {
   const isLoggedIn = await checkAndRedirectToLogin(route.fullPath)
   if (!isLoggedIn) return
 
-  // 加载课程标签
-  if (trainingId.value) {
+  const tid = trainingId.value
+  lastCachedTrainingId = tid
+
+  // 1. 先从 localStorage 恢复缓存数据（秒开）
+  const cached = getCachedData(tid)
+  if (cached && cached.courses.length > 0) {
+    list.value = cached.courses
+    collectionList.value = cached.collections || []
+    tagList.value = cached.tags || []
+    finished.value = true
+    noMoreData.value = true
+    hasLoaded = true
+    currentPage.value = Math.ceil(cached.courses.length / 20)
+  }
+
+  // 2. 加载课程标签（轻量请求，始终刷新）
+  if (tid) {
     try {
-      const tags = await MobileCourseApi.getPublicTagList(trainingId.value)
+      const tags = await MobileCourseApi.getPublicTagList(tid)
       tagList.value = tags || []
     } catch (error) {
-      console.error('[CourseList][onMounted] 加载课程标签失败:', error)
+      console.error('[CourseList] 加载课程标签失败:', error)
     }
   }
 
-  // 加载我的课程学习状态（已登录时）
+  // 3. 加载我的课程学习状态
   try {
-    const statusList = await MobileCourseApi.getMyCourseStatus(trainingId.value)
+    const statusList = await MobileCourseApi.getMyCourseStatus(tid)
     const map: Record<number, MyCourseStatusVO> = {}
     for (const item of (statusList || [])) {
       map[item.courseId] = item
     }
     myCourseStatusMap.value = map
   } catch (error) {
-    console.error('[CourseList][onMounted] 课程状态加载异常:', error)
+    console.error('[CourseList] 课程状态加载异常:', error)
   }
 
-  pageReady = true // 异步初始化完成，允许 onLoad 执行
-  if (!hasLoaded) {
-    onLoad()
+  pageReady = true
+
+  // 4. 如果有缓存数据，不重新加载列表；否则首次加载
+  if (!cached || cached.courses.length === 0) {
+    if (!hasLoaded) {
+      onLoad()
+    }
+  } else {
+    // 有缓存，启动后台静默刷新（检查是否有新数据）
+    startSilentRefresh(tid, cached.maxUpdateTime)
   }
 })
 
@@ -565,6 +654,8 @@ let loadRequestSeq = 0
 
 // 选择标签筛选（直接走后台查询，支持翻页）
 const selectTag = (tagId: number | null) => {
+  // 切换标签时清除缓存（筛选条件变了）
+  clearCachedData(trainingId.value)
   // 自增请求序列号，使所有在途请求失效，防止旧标签的脏数据写入
   loadRequestSeq++
   selectedTagId.value = tagId
@@ -687,6 +778,8 @@ const onLoad = async () => {
       finished.value = true
     }
     hasLoaded = true
+    // 写入 localStorage 缓存
+    setCachedData(trainingId.value)
   } catch (error) {
     if (mySeq !== loadRequestSeq) {
       return // 已失效，丢弃
@@ -708,23 +801,120 @@ const onLoad = async () => {
   }
 }
 
+// 后台静默刷新：比较 updateTime 判断是否有新数据，跨页面导航仍保持有效
+const startSilentRefresh = (tid: number | undefined, cachedMaxUpdateTime: string) => {
+  if (silentRefreshPromise) return // 已有静默刷新在运行
+  silentRefreshPromise = (async () => {
+    try {
+      // 获取第一页课程（最新的20条）
+      const [freshCourses, freshCollections] = await Promise.all([
+        MobileCourseApi.getPublicList(tid, 1, 200, undefined, selectedTagId.value ?? undefined),
+        MobileCourseApi.getPublicCollectionList(tid, selectedTagId.value ?? undefined)
+      ])
+      // 计算新数据的最大 updateTime
+      let freshMaxUpdateTime = ''
+      for (const c of (freshCourses || [])) {
+        if (c.updateTime && c.updateTime > freshMaxUpdateTime) freshMaxUpdateTime = c.updateTime
+      }
+      for (const c of (freshCollections || [])) {
+        if (c.updateTime && c.updateTime > freshMaxUpdateTime) freshMaxUpdateTime = c.updateTime
+      }
+      // 比较 updateTime，有新数据才更新
+      if (freshMaxUpdateTime > cachedMaxUpdateTime) {
+        list.value = freshCourses || []
+        collectionList.value = freshCollections || []
+        finished.value = (freshCourses || []).length < 200
+        currentPage.value = Math.ceil((freshCourses || []).length / 20)
+        noMoreData.value = finished.value
+        // 更新 localStorage 缓存
+        setCachedData(tid)
+      }
+    } catch {
+      // 静默刷新失败不影响现有显示
+    } finally {
+      silentRefreshPromise = null
+    }
+  })()
+}
+
 onActivated(() => {
-  if (hasLoaded && pageReady) {
-    loadRequestSeq++ // 失效之前页面的在途请求
+  // trainingId 变化时，需要重置并重新加载
+  const tid = trainingId.value
+  if (tid !== lastCachedTrainingId) {
+    lastCachedTrainingId = tid
+    hasLoaded = false
+    pageReady = false
     list.value = []
     collectionList.value = []
     finished.value = false
-    hasLoaded = false
     currentPage.value = 0
     noMoreData.value = false
     isFetching = false
     loading.value = false
-    // 等 van-list 内部状态同步后再触发加载
-    nextTick(() => {
-      onLoad()
-    })
+    // 重新走初始化逻辑
+    reinitialize()
+    return
+  }
+
+  // trainingId 未变：keep-alive 保留了状态，有数据就什么都不做
+  if (hasLoaded && pageReady && list.value.length > 0) {
+    return
+  }
+
+  // 兆底：数据为空但初始化已完成
+  if (!hasLoaded && pageReady) {
+    onLoad()
   }
 })
+
+// trainingId 变化时重新初始化
+const reinitialize = async () => {
+  const isLoggedIn = await checkAndRedirectToLogin(route.fullPath)
+  if (!isLoggedIn) return
+
+  const tid = trainingId.value
+
+  // 尝试从缓存恢复
+  const cached = getCachedData(tid)
+  if (cached && cached.courses.length > 0) {
+    list.value = cached.courses
+    collectionList.value = cached.collections || []
+    tagList.value = cached.tags || []
+    finished.value = true
+    noMoreData.value = true
+    hasLoaded = true
+    currentPage.value = Math.ceil(cached.courses.length / 20)
+    pageReady = true
+    startSilentRefresh(tid, cached.maxUpdateTime)
+    return
+  }
+
+  // 无缓存，加载标签
+  if (tid) {
+    try {
+      const tags = await MobileCourseApi.getPublicTagList(tid)
+      tagList.value = tags || []
+    } catch (error) {
+      console.error('[CourseList] 加载标签失败:', error)
+    }
+  }
+
+  try {
+    const statusList = await MobileCourseApi.getMyCourseStatus(tid)
+    const map: Record<number, MyCourseStatusVO> = {}
+    for (const item of (statusList || [])) {
+      map[item.courseId] = item
+    }
+    myCourseStatusMap.value = map
+  } catch (error) {
+    console.error('[CourseList] 课程状态加载失败:', error)
+  }
+
+  pageReady = true
+  if (!hasLoaded) {
+    onLoad()
+  }
+}
 
 onUnmounted(() => {
   if (searchDebounceTimer) {

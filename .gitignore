@@ -67,3 +67,4 @@ yudao-ui-admin-vue3/dist*/
 yudao-ui-admin-vue3/pnpm-debug*
 yudao-ui-admin-vue3/auto-*.d.ts
 yudao-ui-admin-vue3/.history/
+/sql

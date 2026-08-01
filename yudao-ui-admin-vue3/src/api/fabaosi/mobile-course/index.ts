@@ -62,6 +62,7 @@ export interface MobileCourseVO {
   attachmentFile?: string
   attachmentName?: string
   createTime?: string
+  updateTime?: string
 }
 
 // 移动端合集 VO
@@ -77,6 +78,7 @@ export interface MobileCollectionVO {
   courseCount?: number
   courseIds?: number[]
   createTime?: string
+  updateTime?: string
 }
 
 // 学习记录请求

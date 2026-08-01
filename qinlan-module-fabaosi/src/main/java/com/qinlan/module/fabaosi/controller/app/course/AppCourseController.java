@@ -153,6 +153,7 @@ public class AppCourseController {
         respVO.setStatus(course.getStatus());
         respVO.setSortOrder(course.getSortOrder());
         respVO.setCreateTime(course.getCreateTime());
+        respVO.setUpdateTime(course.getUpdateTime());
         respVO.setCourseTagId(course.getCourseTagId());
         respVO.setLectureContentType(course.getLectureContentType());
         respVO.setAttachmentFile(course.getAttachmentFile());
@@ -226,6 +227,7 @@ public class AppCourseController {
             vo.setStatus(course.getStatus());
             vo.setSortOrder(course.getSortOrder());
             vo.setCreateTime(course.getCreateTime());
+            vo.setUpdateTime(course.getUpdateTime());
             vo.setCourseTagId(course.getCourseTagId());
             vo.setLectureContentType(course.getLectureContentType());
             vo.setAttachmentFile(course.getAttachmentFile());

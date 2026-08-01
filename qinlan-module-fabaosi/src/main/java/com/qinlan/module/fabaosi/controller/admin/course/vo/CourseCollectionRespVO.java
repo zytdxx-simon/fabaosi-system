@@ -46,4 +46,7 @@ public class CourseCollectionRespVO {
     @Schema(description = "课程ID列表", example = "[1, 2, 3]")
     private List<Long> courseIds;
 
+    @Schema(description = "更新时间")
+    private LocalDateTime updateTime;
+
 }

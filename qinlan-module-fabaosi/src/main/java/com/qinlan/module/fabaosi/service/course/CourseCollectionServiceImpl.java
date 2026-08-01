@@ -333,6 +333,7 @@ public class CourseCollectionServiceImpl implements CourseCollectionService {
         respVO.setCourseTagId(collection.getCourseTagId());
         respVO.setCreator(collection.getCreator());
         respVO.setCreateTime(collection.getCreateTime());
+        respVO.setUpdateTime(collection.getUpdateTime());
         return respVO;
     }
 

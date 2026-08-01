@@ -136,7 +136,7 @@ const routes: RouteRecordRaw[] = [
         meta: {
           title: '课程列表',
           requiresAuth: true,  // 需要验证移动端session
-          keepAlive: false
+          keepAlive: true
         }
       },
       {
