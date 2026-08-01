@@ -1,0 +1,20 @@
+CREATE TABLE IF NOT EXISTS `fabaosi_activity` (
+    `id` bigint NOT NULL AUTO_INCREMENT COMMENT '编号',
+    `title` varchar(255) NOT NULL COMMENT '标题',
+    `description` varchar(1024) DEFAULT NULL COMMENT '描述',
+    `graphic_content` text DEFAULT NULL COMMENT '图文内容',
+    `introduction` text NOT NULL COMMENT '活动介绍',
+    `participant_count` int NOT NULL DEFAULT 0 COMMENT '参与人数',
+    `requirements` varchar(1024) DEFAULT NULL COMMENT '要求',
+    `need_accommodation` bit(1) NOT NULL DEFAULT b'0' COMMENT '是否住宿',
+    `registration_form_id` bigint DEFAULT NULL COMMENT '关联报名表单编号',
+    `creator` varchar(64) DEFAULT '' COMMENT '创建者',
+    `create_time` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '创建时间',
+    `updater` varchar(64) DEFAULT '' COMMENT '更新者',
+    `update_time` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP COMMENT '更新时间',
+    `deleted` bit(1) NOT NULL DEFAULT b'0' COMMENT '是否删除',
+    `tenant_id` bigint NOT NULL DEFAULT 0 COMMENT '租户编号',
+    PRIMARY KEY (`id`),
+    KEY `idx_title` (`title`),
+    KEY `idx_registration_form_id` (`registration_form_id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='活动';

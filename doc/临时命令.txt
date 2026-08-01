@@ -1,0 +1,555 @@
+新部署的：文件路径修改：
+/opt/admsys/backend/upload
+https://adm.fabaosi.cn
+
+CREATE DATABASE IF NOT EXISTS ziliao DEFAULT CHARACTER SET utf8mb4 DEFAULT COLLATE utf8mb4_unicode_ci;
+
+https://adm.fabaosi.cn/mobile/activity/list
+systemctl enable redis-server
+systemctl start redis-server
+
+vi /etc/apache2/sites-available/adm.fabaosi.cn.conf
+
+
+我现在用h3c的交换机把4台电脑和服务器连接到一起了，服务器默认取得了192.168.1.10的ip地址，我换有个路由器没有用上，但是我发现，我再连接一个网线到交换机，取的ip确是192.168.77.2，并且ping不通1.10的地址，有时候获取的是1网段的。这个怎么解决
+
+apache2ctl configtest
+systemctl reload apache2
+
+
+a2enmod rewrite proxy proxy_http proxy_wstunnel ssl headers
+a2ensite adm.fabaosi.cn
+a2ensite adm.fabaosi.cn-le-ssl
+apache2ctl configtest
+systemctl restart apache2
+
+
+chown -R www-data:www-data /opt/admsys/frontend/dist-prod
+chmod -R 755 /opt/admsys/frontend/dist-prod
+find /opt/admsys/frontend -type f -exec chmod 644 {} \;
+
+systemctl reload apache2
+chmod 755 /opt/admsys
+chmod 755 /opt/admsys/frontend
+
+https://adm.fabaosi.cn/mobile/activity/list
+
+RewriteEngine on
+RewriteCond %{SERVER_NAME} =adm.fabaosi.cn
+RewriteRule ^ https://%{SERVER_NAME}%{REQUEST_URI} [END,NE,R=permanent]
+
+
+# 1. 停止当前构建（Ctrl+C）
+
+# 2. 清理缓存
+Remove-Item -Recurse -Force node_modules\.cache -ErrorAction SilentlyContinue
+Remove-Item -Recurse -Force dist-prod -ErrorAction SilentlyContinue
+
+# 3. 重新构建并计时
+$startTime = Get-Date
+pnpm build:prod
+$endTime = Get-Date
+$duration = ($endTime - $startTime).TotalSeconds
+Write-Host "`n构建耗时: $duration 秒"
+
+
+
+  029-63603070
+  支付宝搜索：陕西省住房公积金管理中心-
+  手机银行-浦发银行app--调限额，非柜面限额。
+  
+  需要到线下门店开通限额转账的。
+  
+  /app-api/fabaosi/mobile-form-submission/mobile-form/detail │
+│   
+现在要实现“住宿管理”模块，1。房间床位管理菜单，需要管理。参考如图。首先是住房类型：女众居士寮房/男众居士寮房/女众板房 大类，然后大类下面分为楼栋，例如女众居士楼一楼、女众居士楼二楼、女众正觉楼。楼栋下面分为西二1、西二2等这些应该是“单元”，然后是房号，房号里面有N个床，一个床下面有N个位置，例如有些床有上铺、下铺、中铺。 每个床铺的占用情况，例如现在是哪位在居住，居住人的姓名，性别，年龄
+
+Set-ExecutionPolicy -ExecutionPolicy RemoteSigned -Scope CurrentUser
+
+# 然后执行构建
+cd d:\zhangyt\zhangyt\code\fabaosi\ruoyi-vue-pro\yudao-ui-admin-vue3
+
+
+30 23 * * * /opt/databaseback/web/backup_fabaosi.sh >> /opt/databaseback/web/backup_log.txt 2>&1
+
+1. 在点击活动报名等 移动端页面，需要认证的这些功能，判断如果要认证，则跳转到移动端登录界面（新增移动端登录页面，可以模仿现在的登录页面，只有手机号和密码，以及注册，后面判断的是fabaosi_app_user表），输入手机号和密码登录，（有注册链接，可以注册：
+包括：姓名，手机号，密码，生日，性别，学佛经历这些信息。注册到fabaosi_app_user表）
+手机号登录后，给用户的微信内置浏览器里种一个长期有效的登录凭证（Cookie/Token），之后用户在公众号里打开任何页面，服务器都能通过这个凭证识别用户身份，自动登录。
+流程是这样的：
+用户第一次访问 → 未登录 → 弹出手机号验证码登录
+登录成功 → 服务器生成一个长期 Token（比如有效期 30 天），写入数据库并返回给前端
+前端把 Token 存入浏览器的 Cookie 或 localStorage，设置过期时间（比如 30 天）
+用户下次在同一个微信公众号里打开任何菜单 / 页面 → 浏览器自动带上 Token 请求服务器
+服务器校验 Token 有效 → 直接自动登录，不用再输手机号。
+并且在每次用户访问时自动续期，这样用户只要经常用公众号，就几乎不用再登录。
+删除现在的需要获取微信openid的逻辑。
+
+
+在报名成功后，判断此活动是否允许住宿，如果允许住宿，则显示“申请住宿”按钮，点击后，显示住宿对应的表单
+
+git 提交到gitee，comment：住宿完成以及移动端登录
+
+佛事，活动，培训，招聘，我的
+
+
+我要做一个寺庙的H5的微网站，包含：佛事，活动，培训，招聘，我的这些功能，佛事里面查看寺院的佛事活动列表，包括祈福、超度、供斋、建寺、塑佛像、助印、放生、供僧、供灯等活动。活动里面查看发布的活动列表，点击某个活动，查看活动的图文，视频信息。点击“我要报名”，显示报名需要填写的表单，填写完成表单提交。培训里面有班级列表：净缘培训、净信培训、净行培训、净果培训班级的介绍，图文并茂的介绍内容。查看培训介绍后，报名加入此培训学习，填写报名表格。提交后台审核。招聘中查看寺院的招聘信息，可以在线填写应聘表。以及查看长期志工招募信息，包括接待、安单、洗碗、行堂、插花、摄影、编校、音频处理、视频制作、会务、活动策划等志工信息列表。  我的里面查看我的注册信息，以及报名的信息，住宿的请求，参加的培训等的反馈。
+
+
+ activity_type VARCHAR(50) COMMENT '活动类型（法会/禅修/文化/公益）',
+start_time DATETIME COMMENT '活动开始时间',
+ end_time DATETIME COMMENT '活动结束时间',
+location VARCHAR(200) COMMENT '活动地点',
+ status VARCHAR(50) COMMENT '活动状态（REGISTRATION_OPEN报名中/UPCOMING即将开始/REGISTRATION_CLOSED结束报名）';
+
+
+参考如图，我的报名列表中应该是如图上面列表的样式。下面是我的住宿，显示 活动名称-住宿  张先生  13699998888 男 。 如果没有通过，显示待确认。 已经通过，显示“已安排”，下面是安排地址：房间名称：显示完整的路径 （参考床位视图页面新增床位的时候，下拉列表中，如何拼装完整路径：女众居士寮房/女众居士楼一楼/西一3/1号房间）
+
+
+仔细看这两张图片中的样式，先还原到第一版的样式（后台代码如果正确不用还原），我的报名的样式仔细看住宿申请的样式仔细看。当然内容仍然是上面你给出的内容，样式要和这个图片中的细节一样！
+
+
+如图是D:\zhangyt\zhangyt\code\fabaosi\ruoyi-vue-pro\yudao-ui-admin-vue3\src\views\fabaosi\mobile-activity\profile.vue 文件，请参考如图的样式，注意每个细节，来修改这个文件。图一是上半部分，图二是下半部分
+
+# 查看Java进程的运行用户
+ps aux | grep java
+
+我的页面，住宿申请，显示活动名称-住宿人（如果没有关联活动，则显示自我申请），姓名，性别。入住开始：时间，预计离开：时间。
+如果已经审核通过并安排了住宿，则显示状态“已安排”，并显示安排的床位：拼接的完整的路径
+（参考床位视图页面新增床位的时候，下拉列表中，如何拼装完整路径：女众居士寮房/女众居士楼一楼/西一3/1号房间）
+
+
+移动端“我的”页面，我的活动，应该列出这个手机号报名的所有活动列表，以及确认状态，点击某个后，弹层可以查看这个报名活动中自己填写的报名信息，可以参考弹层（点击退出的那个弹层样式）只是里面只有一个按钮，关闭
+
+住宿审核的页面，列表中需要显示性别，选择通过的时候，需要弹层显示选择房间，上面显示姓名，性别，下面选择该性别下面的房间，需要通过性别来过滤房间列表。并且是空闲状态的房间。
+
+-- 修复 BUILDING 层级床位的 parent_id
+UPDATE fabaosi_bed SET parent_id = room_id 
+WHERE parent_type = 'BUILDING' AND parent_id = 0 AND room_id = 4;
+
+-- 恢复被误删的单元和房间
+UPDATE fabaosi_unit SET deleted = 0 WHERE building_id = 4 AND deleted = 1;
+UPDATE fabaosi_room SET deleted = 0 WHERE unit_id IN (SELECT id FROM fabaosi_unit WHERE building_id = 4);
+
+public\imgs\logo-white.png
+
+
+主要是用于黄金价格的查询和美元/盎司转为人民币元每克，以及记录每次投资买入，卖出价格，就算盈利。
+
+黄金估值宝
+--名字要改，
+
+https://metals-api.com/api/latest?access_key=YOUR_ACCESS_KEY
+https://metals-api.com/api/latest?access_key=YOUR_ACCESS_KEY&base=USD&symbols=XAU
+
+做黄金价格查询和投资的小程序，整个风格，适配黄金投资的。
+首页：显示黄金的实时价格，美元/盎司 ，元/克。 国际暗盘：美元/盎司 ，元/克。 国内回收价格：元/克。在一页显示。
+价格工具：输入当___美元一盎司时候，对应____元/克，中间一个按钮，切换为，输入当____元/克对应___美元一盎司，
+      计算回收____多少克，现在对应____元.
+投资记录： 记录：买入或者卖出。
+      分类：积存金/纸黄金：  
+	               记录买入xx克，再这条上点击卖出，输入卖出价格，计算对应收益。（一个卡片块）
+	               同理：先记录卖出xx克，再这条上点击买入，输入买入价格，计算对应收益。
+	
+
+做黄金价格查询和投资的小程序，整个风格，适配黄金投资的。
+实时金价：显示黄金的实时价格，美元/盎司 ，元/克。 国际暗盘：美元/盎司 ，元/克。 国内回收价格：元/克。在一页显示。
+价格转换：输入当___美元一盎司时候，对应____元/克，中间一个按钮，切换为，输入当____元/克对应___美元一盎司，
+      计算回收____多少克，现在对应____元.
+投资记录： 记录：买入或者卖出。     
+	               记录买入xx克，再这条上点击卖出，输入卖出价格，计算对应收益。（一个卡片块）
+	               同理：先记录卖出xx克，再这条上点击买入，输入买入价格，计算对应收益。	
+				   
+				   992 10克
+				   curl -X GET 'https://www.goldapi.io/api/XAU/USD' -H 'x-access-token: goldapi-0240d2e9bc07e2b117041502b8e9785a-io'
+				   
+				   curl -X GET https://www.goldapi.io/api/XAU/USD -H "x-access-token: goldapi-0240d2e9bc07e2b117041502b8e9785a-io"
+				   
+				   选择第二个weixiao51.com,这个包含全路径
+				   然后点击request
+				   
+				   E:\20160523zhengshu\cert.pem
+				   E:\20160523zhengshu\privkey.pem 
+				   E:\20160523zhengshu\fullchain.pem
+				   E:\20160523zhengshu\chain.pem
+				   
+chmod -R 755 /opt/admsys/frontend
+chmod -R 755 /opt/admsys/frontend
+
+find /opt/admsys/frontend -type f -exec chmod 644 {} \;
+
+https://adm.fabaosi.cn/mobile/activity/list
+ls -la  /opt/admsys/frontend/dist-prod/config.js
+
+# 正确的配置（应该是这样的）
+SetEnvIf Authorization "(.+)" HTTP_AUTHORIZATION=$1
+RequestHeader set Authorization "%{HTTP_AUTHORIZATION}e" env=HTTP_AUTHORIZATION
+
+# 你注释掉之前的配置（有问题）
+SetEnvIf Authorization "(.+)" HTTP_AUTHORIZATION=$1
+RequestHeader set Authorization "%{HTTP:Authorization}e" env=HTTP_AUTHORIZATION
+关键区别：
+错误："%{HTTP:Authorization}e" - 使用了 HTTP: 前缀
+✅ 正确："%{HTTP_AUTHORIZATION}e" - 使用环境变量名，不带 HTTP: 前缀
+
+
+
+问题根因
+访问 https://adm.fabaosi.cn/mobile/buddhism 时，浏览器中存在管理后台的旧 Token（可能是从之前的管理后台登录 session 遗留在 localStorage/cookie 中的），导致路由守卫进入了管理后台初始化逻辑，触发：
+get-permission-info → 获取管理后台权限
+simple-list → 获取字典/菜单数据
+refresh-token → 管理后台 token 刷新
+这些管理后台 API 调用与移动端页面无关，并且可能因为 token 过期等原因引发循环刷新。
+修复内容
+修改了 src/permission.ts（两处）：1. 添加了移动端路由的优先判断（第78-80行）
+} else if (mobilePublicRoutes.some(path => to.path.startsWith(path))) {
+  // 移动端公开路由：即使有管理后台Token，也不执行管理后台初始化逻辑
+  next()
+}
+2. 优化了白名单为前缀匹配，简化维护：
+const mobilePublicRoutes = [
+  '/mobile/activity',      // 活动（列表、详情、报名）
+  '/mobile/user/login',    // 移动端登录
+  '/mobile/user/register', // 移动端注册
+  '/mobile/profile',       // 我的、编辑资料
+  '/mobile/buddhism',      // 佛事（列表、详情、活动详情）
+  '/mobile/training',      // 培训
+  '/mobile/recruit'        // 招聘（列表、详情、志工详情）
+]
+部署步骤
+# 1. 上传 dist-prod 到服务器
+scp -r dist-prod/* root@your-server:/opt/admsys/frontend/dist-prod/
+
+# 2. 在手机上清除浏览器缓存，或用无痕模式测试
+验证
+访问 https://adm.fabaosi.cn/mobile/buddhism，打开浏览器 DevTools → Network，确认：
+✅ 只有 /app-api/fabaosi/mobile-buddhism/... 等移动端 API 调用
+✅ 不再出现 /admin-api/system/auth/get-permission-info、/admin-api/system/menu/simple-list、/admin-api/system/auth/refresh-token 等管理后台请求
+
+
+http://39.107.99.235:1008/getQuote.php?code=PAXG,PAXS
+
+
+
+就是这个https://adm.fabaosi.cn/mobile/buddhism 不显示导航栏的问题，应该先排查是缓存问题，还是js或者样式问题，不要到处乱撞！在页面明显位置写一个22，33，看看是否出来，如果没有出来就是缓存问题，出来了，但是导航栏没有出来，那就是js或者样式问题，不要到处误导我像无头苍蝇一样乱撞，要想办法缩小排查范围！！！！
+
+如图是移动端“培训”页面的设计图，第二张是培训页面滚动到下面的截图。请实现如图的样式的前端页面，使用模拟数据，即如图的数据，重点是要实现和如图一模一样的样式，注意细节都要一样。
+
+
+
+
+----------------------
+Windows: C:\Windows\System32\drivers\etc\hosts
+修改 hosts 文件（推荐）
+Windows: C:\Windows\System32\drivers\etc\hosts
+Mac/Linux: /etc/hosts
+# 添加测试域名映射
+127.0.0.1 localhost
+127.0.0.1 tenant1.local
+127.0.0.1 tenant2.local
+127.0.0.1 www.tenant1.com
+127.0.0.1 www.tenant2.com
+使用方式：
+http://tenant1.local:8080  -> 访问租户1的网站
+http://tenant2.local:8080  -> 访问租户2的网站
+http://localhost:8080/admin  -> 访问后台管理
+
+第一次访问：http://localhost:8080/?tenantId=1
+后续访问：http://localhost:8080/  （自动使用租户1）
+切换租户：http://localhost:8080/?tenantId=2
+
+
+服务器：
+二、Apache 服务器配置
+方案1：虚拟主机配置（推荐）
+Apache配置文件：/etc/apache2/sites-available/multi-tenant.conf
+# 启用必要的模块
+a2enmod proxy
+a2enmod proxy_http
+a2enmod vhost_alias
+
+# 主配置
+<VirtualHost *:80>
+    ServerName admin.yourplatform.com
+    ServerAlias localhost
+    
+    # 后台管理
+    ProxyPass / http://localhost:8900/
+    ProxyPassReverse / http://localhost:8900/
+    
+    # 保留原始Host头
+    ProxyPreserveHost On
+</VirtualHost>
+
+# 通配符虚拟主机 - 所有其他域名
+<VirtualHost *:80>
+    ServerAlias *.yourplatform.com
+    ServerAlias *.local
+    
+    # 转发到Spring Boot应用
+    ProxyPass / http://localhost:8900/
+    ProxyPassReverse / http://localhost:8900/
+    
+    # 关键：保留原始Host头，让应用识别租户
+    ProxyPreserveHost On
+    
+    # 日志（按域名分离）
+    LogFormat "%v %h %l %u %t \"%r\" %>s %b" vhost
+    CustomLog ${APACHE_LOG_DIR}/tenant-access.log vhost
+</VirtualHost>
+启用站点：
+sudo a2ensite multi-tenant.conf
+sudo systemctl reload apache2
+# 启用必要的模块
+a2enmod proxy
+a2enmod proxy_http
+a2enmod vhost_alias
+
+# 主配置
+<VirtualHost *:80>
+    ServerName admin.yourplatform.com
+    ServerAlias localhost
+    
+    # 后台管理
+    ProxyPass / http://localhost:8900/
+    ProxyPassReverse / http://localhost:8900/
+    
+    # 保留原始Host头
+    ProxyPreserveHost On
+</VirtualHost>
+
+# 通配符虚拟主机 - 所有其他域名
+<VirtualHost *:80>
+    ServerAlias *.yourplatform.com
+    ServerAlias *.local
+    
+    # 转发到Spring Boot应用
+    ProxyPass / http://localhost:8900/
+    ProxyPassReverse / http://localhost:8900/
+    
+    # 关键：保留原始Host头，让应用识别租户
+    ProxyPreserveHost On
+    
+    # 日志（按域名分离）
+    LogFormat "%v %h %l %u %t \"%r\" %>s %b" vhost
+    CustomLog ${APACHE_LOG_DIR}/tenant-access.log vhost
+</VirtualHost>
+
+
+
+
+# 加载模块
+LoadModule proxy_module modules/mod_proxy.so
+LoadModule proxy_http_module modules/mod_proxy_http.so
+
+# 租户1的虚拟主机
+<VirtualHost *:80>
+    ServerName www.tenant1.com
+    ProxyPreserveHost On           # 关键：保留原始Host头
+    
+    ProxyPass / http://localhost:8900/
+    ProxyPassReverse / http://localhost:8900/
+</VirtualHost>
+
+# 租户2的虚拟主机
+<VirtualHost *:80>
+    ServerName www.tenant2.com
+    ProxyPreserveHost On
+    
+    ProxyPass / http://localhost:8900/
+    ProxyPassReverse / http://localhost:8900/
+</VirtualHost>
+
+# 后台管理（可选，也可以直接用 localhost:8900 访问）
+<VirtualHost *:80>
+    ServerName admin.yourplatform.com
+    ProxyPreserveHost On
+    
+    ProxyPass / http://localhost:8900/
+    ProxyPassReverse / http://localhost:8900/
+</VirtualHost>
+
+
+访问路由规划：
+┌──────────────────────────────────────────────────┐
+│ localhost:8900/         → 重定向到 /admin/login   │  ← 后台登录入口
+│ localhost:8900/admin/** → 后台管理页面（现有）       │
+│                                                      │
+│ [开发环境 - 租户网站]                                  │
+│ localhost:8900/?tenantId=1  → 租户1网站             │  ← 利用现有机制
+│ localhost:8900/?tenantId=2  → 租户2网站             │
+│                                                      │
+│ [生产环境 - 租户网站]                                  │
+│ www.tenant1.com → Apache反代 → 后端(Host头识别租户)  │  ← 无路径前缀
+│ www.tenant2.com → Apache反代 → 后端(Host头识别租户)  │
+└──────────────────────────────────────────────────┘
+mobile 手机号，
+name  姓名，
+sex  性别，
+birthday 生日，
+education 文化程度，
+address 地址。
+
+14:01
+15:22
+18:20
+
+
+
+CREATE DATABASE ziliao CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
+
+
+
+
+
+所有资料上传时，必须填写以下字段，作为数据库索引字段，用于检索、筛选、分类展示：
+资料标题（必填）
+讲法法师（下拉选择/手动输入均可）
+讲法日期（精确到年月）
+资料类型（必填：数据字典：ziyuan_type）
+所属分类（必填，下拉树形）
+关键词标签（手动输入多标签，输入一个确定，标签名显示出来用漂亮样式，旁边有小x来删除）
+资料简介（选填）
+文件时长/页数（系统自动读取，无需手动填写）
+上传人 （自动取登录人）
+上传时间（自动取当前时间）
+文件位置（支持手动输入位置，和上传后自动形成文件位置）
+
+
+专题合集，此模块 支持法师手动创建合集，将不同时间、不同形态的同系列资源聚合。
+     创建合集：合集名称，讲法法师，标签，合集描述。所属分类。
+	           可以选择多个资源加入合集。
+
+
+资料搜索：
+  可以通过讲法法师，讲法日期（选择年月，匹配开始结束在任何一个这个月即可），资料类型，所属分类。 关键词标签。资料简介（里面的关键字）标签 ，上传人，上传时间 ，合集名称， 合集的标签等来搜索。
+  
+  搜索列出所有的资料，在列里面把关键字用红字标出。点击可以预览资源，文本打开，音频，视频播放。可以下载资源。
+  
+  mvn clean install -DskipTests
+  
+  sudo apt install -y fonts-noto-cjk fonts-wqy-microhei fonts-wqy-zenhei
+
+增加：
+档案类别：J:经典类  Z：祖典类 T：专题类 Q :其他类
+档案编号：
+
+fc-list :lang=zh
+
+  
+  FFmpeg 未安装于本机。我将创建可配置路径的服务，生产环境可通过包管理器安装。先看看项目配置：
+探索中
+部署前需要做的
+数据库迁移：执行 alter_resource_file_add_video_cache_path.sql
+安装 FFmpeg：生产服务器安装 FFmpeg（apt install ffmpeg / yum install ffmpeg），Windows 开发机可下载放入 C:\ffmpeg\bin\ 并配置 fabaosi.ffmpeg-path
+重启后端服务
+
+vsftpd /etc/vsftpd.conf
+
+
+vsftpd -t /etc/vsftpd.conf
+vsftpd -t /etc/vsftpd.conf
+sudo vsftpd -olisten=NO -v /etc/vsftpd.conf
+
+
+sudo locale-gen zh_CN.UTF-8
+sudo update-locale
+source /etc/default/locale
+# 校验输出全部为zh_CN.UTF-8
+locale
+source /etc/default/locale
+
+
+# -M 不创建/home/ftpuser；-s /usr/sbin/nologin 禁止ssh远程登录
+sudo useradd -M -s /usr/sbin/nologin ftpuser
+# 设置FTP登录密码，执行后输入两次密码
+sudo passwd ftpuser
+
+user_config_dir=/etc/vsftpd/user_conf
+
+sudo update-locale LANG=zh_CN.UTF-8 LANGUAGE=zh_CN:zh LC_ALL=zh_CN.UTF-8
+
+# 放行自定义FTP控制端口2121
+sudo ufw allow 6821/tcp
+# 放行被动数据端口段不变
+sudo ufw allow 40000:41000/tcp
+# 重载防火墙规则生效
+sudo ufw reload
+# 查看放行端口确认
+sudo ufw status
+
+
+# 校验无OOPS报错
+sudo vsftpd -olisten=NO /etc/vsftpd.conf
+# 重启vsftpd
+sudo systemctl restart vsftpd
+# 查看监听端口是否变为2121
+ss -tlnp | grep vsftpd
+
+sudo vi /etc/vsftpd.conf
+sudo usermod -s /bin/bash ftpuser
+
+# 创建家目录
+sudo mkdir /home/ftpuser
+# 归属匹配ftpuser
+sudo chown ftpuser:ftpuser /home/ftpuser
+# 权限规范
+sudo chmod 755 /home/ftpuser
+
+
+
+# 顶层/data
+sudo chmod 755 /data
+# 子目录/data/ziliao
+sudo chmod 755 /data/ziliao
+# 上传根目录
+sudo chmod 755 /data/ziliao/upload
+# 归属全部给到ftpuser
+sudo chown -R ftpuser:ftpuser /data/ziliao/upload
+
+sudo cat /etc/vsftpd/user_conf/ftpuser
+
+
+# 校验无OOPS报错
+sudo vsftpd -olisten=NO /etc/vsftpd.conf
+# 重启服务
+sudo systemctl restart vsftpd
+
+
+java -Dfile.encoding=UTF-8 -jar target/directory-scanner-1.0.0.jar
+
+
+
+java -Dfile.encoding=UTF-8 -jar target/video-converter-1.0.0.jar
+
+java -Dfile.encoding=UTF-8 -jar target/yudao-server.jar
+
+
+新增制度，发布人，发布时间，直接用当前登录人和当前时间，列表中去掉创建时间字段，另外时间的值需要格式化，不能显示1781851997000这种
+
+tools目录下的那个工具，导出excel的时候，对于讲法法师字段，应该是在文件夹或者文件名，即这个文件的全路径里面，提取“法师”二字，然后搜索前面，如果遇到数字，空格，符号等即可以停止中间的即这个法师的名字，如图“2019-Q-024-028德开法师分享”则提取到“德开法师”。      对于资料编号字段，提取例如”2019-Q-006-006智随法师德阳开示“则提取 2019-Q-006-006就是资料编号，”2019-T-002-012《禅宗与净土》“2019-T-002-012就是资料编号。  规则是： 4位年份-1位字母-3位编号-3位编号。  其中1位字母是 J --表示经典类， Z 表示祖典类，T 表示专题类，Q 表示其他类。这个写到”资料类型“字段，其中J 就是这个数据字典的值。
+
+尊敬的智随法师，宗谛法师，宏悟法师，现在外网的：学习班功能，住宿，助念等功能开发完成。
+内网的，资料库功能，管理制度，物资管理和会议管理基本开发完成。
+申请能否明天周日（6-21日）进行培训现有功能，将外网功能用起来。
+内网功能开始测试，并整理上传现有资料。
+
+
+
+chown -R user:user /data/ziliao/upload
+chmod -R 775 /data/ziliao/upload
+
+主讲视频和音频
+
+2023/《往生论注_玄义》/正讲视频/11.25（上）.mp4
+
+
+2024-Z-001-006《观经疏》要义
+
+
+
+/media/user/新加卷/2024-Z-001-006《观经疏》要义/主讲视频和音频
+/data/ziliao/upload/2024/2024-Z-001-006《观经疏》要义/主讲视频和音频
+
+
+西一1-2号床 下铺
+
