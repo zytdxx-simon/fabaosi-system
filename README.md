@@ -541,5 +541,5 @@ pnpm run dev
 
 ## License
 
-This project is **proprietary software** developed for Fabaosi Temple. All source code and business logic are internal assets. Unauthorized redistribution is prohibited.
+This project is **proprietary software** developed for  Temple. All source code and business logic are internal assets. Unauthorized redistribution is prohibited.
 >>>>>>> master
