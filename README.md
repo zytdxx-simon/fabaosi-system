@@ -2,7 +2,7 @@
 # fabaosi-system
 Full-stack Buddhist temple management platform. Spring Boot 2.7 + Vue 3 + MySQL. Features: Flexibly handle complex accommodation management businesses, EAV form engine with visual designer, HTTP Range audio streaming, dual auth pipeline (OAuth2 + mobile token), course platform with ffprobe, asset lifecycle, WeChat H5 integration. mobile-first responsive design.
 =======
-# Fabaosi Temple Management Platform
+# Temple Management Platform
 
 <p align="center">
   <img src="https://img.shields.io/badge/Spring_Boot-2.7.18-6DB33F?style=flat-square&logo=spring-boot" alt="Spring Boot">
